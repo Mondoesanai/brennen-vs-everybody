@@ -1,0 +1,375 @@
+// App controller: owns client state, routes server phases to screens, swaps
+// 3D scenes, and hosts the per-game clients.
+import { connect, on, send, net, serverNow } from '../net.js';
+import { setScene } from '../render/engine.js';
+import { StageScene } from '../render/stage.js';
+import { h, toast } from './dom.js';
+import { unlockAudio, sfx, speak, haptic } from '../audio.js';
+import { SCREENS } from './screens.js';
+import { createGameClient } from '../games/index.js';
+import { GAMES, sub } from '../../../shared/games.js';
+import { transitionIn } from './transition.js';
+
+export class App {
+  constructor() {
+    this.ui = document.getElementById('ui');
+    this.overlay = document.getElementById('overlay');
+    this.device = detectDevice();
+    this.s = null;
+    this.preview = null;
+    this.joined = false;
+    this.route = parseRoute();
+    this.draftName = localStorage.getItem('bve_name') || '';
+    this.joinError = null;
+    this.screenKey = null;
+    this.screen = null;
+    this.game = null;
+    this.stage = new StageScene();
+    this.reduced = localStorage.getItem('bve_reduced') === '1' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.body.classList.toggle('reduced', this.reduced);
+    document.body.classList.toggle('pc', this.device === 'pc');
+    document.body.classList.toggle('phone', this.device === 'phone');
+    this.lastPhaseKey = null;
+    this.giftDone = false;
+  }
+
+  start() {
+    setScene(this.stage);
+    window.addEventListener('resize', () => requestAnimationFrame(() => this.measureInsets()));
+    new ResizeObserver(() => this.measureInsets()).observe(this.ui);
+    window.addEventListener('pointerdown', unlockAudio, { capture: true });
+    window.addEventListener('keydown', unlockAudio, { capture: true });
+    // Hybrid devices: switch control hints to whatever input is actually used.
+    window.addEventListener('touchstart', () => this.setDevice('phone'), { passive: true, capture: true });
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+      if (e.key.length === 1 || e.key.startsWith('Arrow') || e.key === ' ') this.setDevice('pc');
+    }, { capture: true });
+    window.addEventListener('popstate', () => {
+      this.route = parseRoute();
+      this.render();
+    });
+    on('status', (st) => {
+      this.renderConn();
+      if (st === 'open') this.onOpen();
+    });
+    on('hello', (m) => {
+      this.giftDone = m.giftDone;
+      this.giftStarName = m.starName;
+    });
+    on('peek', (m) => this.onPeek(m));
+    on('created', (m) => {
+      this.go(`/r/${m.code}`);
+      this.preview = m.preview;
+      this.isCreator = true;
+      this.render();
+    });
+    on('joined', (m) => {
+      this.joined = true;
+      this.joinError = null;
+      if (this.route.code !== m.code) this.go(`/r/${m.code}`, true);
+    });
+    on('joinErr', (m) => {
+      this.joinError = m;
+      this.joinPending = false;
+      if (m.code === 'missing') this.preview = null;
+      this.render();
+      if (m.code === 'star_taken') send({ t: 'peek', code: this.route.code });
+    });
+    on('released', (m) => {
+      this.joined = false;
+      this.s = null;
+      this.joinError = { code: 'released', message: m.message };
+      this.teardownGame();
+      send({ t: 'peek', code: this.route.code });
+      this.render();
+    });
+    on('left', () => {
+      this.joined = false;
+      this.s = null;
+      this.teardownGame();
+      this.go('/');
+      this.render();
+    });
+    on('state', (m) => this.onState(m.s));
+    on('gi', (m) => this.onGameInit(m));
+    on('g', (m) => this.game?.onSnap?.(m.d));
+    on('ev', (m) => this.onEvent(m));
+    on('err', (m) => toast(m.message, { ms: 3200 }));
+    connect(this.device);
+    this.render();
+  }
+
+  setDevice(d) {
+    if (this.device === d) return;
+    this.device = d;
+    document.body.classList.toggle('pc', d === 'pc');
+    document.body.classList.toggle('phone', d === 'phone');
+    if (this.joined) send({ t: 'device', device: d });
+    this.screen?.onDevice?.(d);
+    this.game?.onDevice?.(d);
+  }
+
+  onOpen() {
+    if (this.route.code) send({ t: 'peek', code: this.route.code });
+    this.render();
+  }
+
+  onPeek(m) {
+    if (m.missing) {
+      this.preview = null;
+      this.joinError = { code: 'missing', message: `There's no room called ${m.code}. Check the code with your host.` };
+    } else {
+      this.preview = m.preview;
+      if (this.joinError?.code === 'missing') this.joinError = null;
+    }
+    this.render();
+  }
+
+  go(path, replace = false) {
+    if (location.pathname + location.search === path) return;
+    const q = new URLSearchParams(location.search);
+    const kq = new URLSearchParams();
+    for (const k of ['as', 'fx']) if (q.get(k)) kq.set(k, q.get(k));
+    const keep = kq.toString() ? `?${kq}` : '';
+    if (replace) history.replaceState({}, '', path + keep);
+    else history.pushState({}, '', path + keep);
+    this.route = parseRoute();
+  }
+
+  // ───── state helpers ─────
+  get me() {
+    return this.s?.players.find((p) => p.id === this.s.you) || null;
+  }
+  get isHost() {
+    return this.s && this.s.hostId === this.s.you;
+  }
+  get isStar() {
+    return this.s && this.s.starId === this.s.you;
+  }
+  get starName() {
+    return this.s?.starName || this.preview?.starName || 'Brennan';
+  }
+  player(id) {
+    return this.s?.players.find((p) => p.id === id) || null;
+  }
+  name(id) {
+    return this.player(id)?.name || 'Someone';
+  }
+  remaining() {
+    const e = this.s?.phase?.endsAt;
+    return e ? Math.max(0, (e - serverNow()) / 1000) : null;
+  }
+  sub(text, vars = {}) {
+    return sub(text, { star: this.starName, ...vars });
+  }
+  gameDef() {
+    return GAMES[this.s?.match?.game] || null;
+  }
+
+  onState(s) {
+    const prev = this.s;
+    this.s = s;
+    this.joined = true;
+    this.joinPending = false;
+    const phaseKey = `${s.match?.n || 0}:${s.match?.round ?? -1}:${s.phase.name}`;
+    if (phaseKey !== this.lastPhaseKey) {
+      this.lastPhaseKey = phaseKey;
+      this.onPhaseChange(prev, s);
+    }
+    this.stage.setStarName(s.starName);
+    this.stage.setPlayers(s.players.filter((p) => !p.waiting || s.phase.name === 'lobby'), s.you);
+    this.render();
+  }
+
+  onPhaseChange(prev, s) {
+    const name = s.phase.name;
+    if (['results', 'lobby', 'final'].includes(name)) this.teardownGame();
+    if (name === 'intro') {
+      transitionIn(this, s);
+      sfx.whoosh();
+      if (s.settings.narration && this.isHost && s.phase.line) setTimeout(() => speak(s.phase.line), 900);
+    }
+    if (name === 'countdown') sfx.count();
+    if (name === 'offer' && s.offer) {
+      sfx.glitch();
+      haptic([20, 40, 20]);
+    }
+    if (name === 'results') {
+      sfx.fanfare();
+      if (s.settings.narration && this.isHost && s.result?.receipts?.[0]) setTimeout(() => speak(s.result.receipts[0].text), 1600);
+    }
+    if (name === 'gift') sfx.ding();
+    // stage choreography per phase
+    const st = this.stage;
+    if (name === 'pairing') st.setGroups(null);
+    if (name === 'lobby' || name === 'intro' || name === 'howto') {
+      st.setGroups(null);
+      st.all('idle');
+    }
+  }
+
+  onGameInit(m) {
+    if (!this.game || this.game.id !== m.game) {
+      this.teardownGame();
+      this.game = createGameClient(m.game, this);
+    }
+    this.game.onInit(m.d);
+    this.render();
+  }
+
+  teardownGame() {
+    if (this.game) {
+      this.game.dispose?.();
+      this.game = null;
+      setScene(this.stage);
+    }
+  }
+
+  onEvent(m) {
+    const s = this.s;
+    switch (m.e) {
+      case 'joined':
+        if (m.star && s && m.id !== s.you) {
+          toast(`${(this.starName || 'BRENNAN').toUpperCase()} HAS ARRIVED`, { ms: 2600 });
+          sfx.fanfare();
+        } else sfx.pop();
+        break;
+      case 'paired': {
+        const [a, b] = m.ids;
+        sfx.pop();
+        if (s && m.ids.includes(s.you)) haptic(25);
+        this.stage.act(a, 'fistbump');
+        this.stage.act(b, 'fistbump');
+        setTimeout(() => {
+          this.stage.act(a, 'idle');
+          this.stage.act(b, 'idle');
+        }, 1100);
+        this.screen?.onEvent?.(m);
+        break;
+      }
+      case 'requested':
+        haptic(15);
+        sfx.click();
+        this.screen?.onEvent?.(m);
+        break;
+      case 'groups':
+        this.stage.setGroups(m.groups);
+        break;
+      case 'pledge':
+        toast(`${this.name(m.id)}: “${m.text}”`, { ms: 2400 });
+        break;
+      case 'react':
+        this.screen?.onReact?.(m);
+        this.stage.express(m.id, { laugh: 'joy', shock: 'surprised', eyeroll: 'smug', clap: 'happy', sus: 'guilty' }[m.r] || 'happy', 1.6);
+        break;
+      case 'host':
+        if (s && m.id === s.you) toast('You are the host now.');
+        break;
+      default:
+        this.game?.onEvent?.(m);
+    }
+  }
+
+  screenFor() {
+    if (!this.joined || !this.s) {
+      if (net.status !== 'open' && !this.preview) return 'boot';
+      return this.route.code ? 'join' : 'home';
+    }
+    const s = this.s;
+    const me = this.me;
+    if (!me) return this.route.code ? 'join' : 'home';
+    const ph = s.phase.name;
+    if (ph === 'lobby') return 'lobby';
+    if (me.waiting) return 'waiting';
+    if (ph === 'countdown' || ph === 'play') return 'play';
+    if (ph === 'reveal') return 'reveal';
+    return ph;
+  }
+
+  render() {
+    const key = this.screenFor();
+    if (key !== this.screenKey) {
+      const old = this.screen;
+      this.screenKey = key;
+      const factory = SCREENS[key] || SCREENS.boot;
+      this.screen = factory(this);
+      const el = this.screen.el;
+      el.classList.add('screen', `screen-${key}`);
+      if (old) {
+        old.el.classList.add('leaving');
+        old.unmount?.();
+        setTimeout(() => old.el.remove(), 220);
+      }
+      this.ui.appendChild(el);
+      this.screen.mounted?.();
+      setTimeout(() => this.measureInsets(), 560);
+    }
+    this.screen.update?.();
+    this.renderConn();
+    this.stage.setFraming(key === 'home' || key === 'join' || key === 'boot' ? 'home' : 'cast');
+    if (!this.insetQueued) {
+      this.insetQueued = true;
+      requestAnimationFrame(() => {
+        this.insetQueued = false;
+        this.measureInsets();
+      });
+    }
+  }
+
+  /** Frame the 3D stage around whatever panel the current screen shows. */
+  measureInsets() {
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    let right = 0;
+    let bottom = 0;
+    for (const el of this.screen?.el.querySelectorAll('[data-occlude]') || []) {
+      let r = el.getBoundingClientRect();
+      // A full-height scroll column occludes only where its content starts.
+      if (el.dataset.occlude === 'kids' && el.firstElementChild) {
+        const kids = [...el.children].map((k) => k.getBoundingClientRect()).filter((k) => k.width && k.height);
+        if (kids.length) {
+          const top = Math.max(r.top, Math.min(...kids.map((k) => k.top)));
+          const left = Math.min(...kids.map((k) => k.left));
+          r = { left, top, width: r.right - left, height: r.bottom - top };
+        }
+      }
+      if (!r.width || !r.height) continue;
+      if (r.left > W * 0.4 && r.height > H * 0.35) right = Math.max(right, W - r.left + 16);
+      else if (r.top > H * 0.2) bottom = Math.max(bottom, H - r.top + 4);
+    }
+    const bar = this.screen?.el.querySelector('.topbar');
+    const barBottom = bar ? Math.round(bar.getBoundingClientRect().bottom) : 0;
+    const top = bar ? Math.max(56, barBottom) : 0;
+    this.stage.setInsets({ right, bottom, top });
+    this.stage.labels.setClip({ top: barBottom + 4, right, bottom });
+  }
+
+  renderConn() {
+    const c = document.getElementById('conn');
+    if (!c) return;
+    const bad = net.status === 'reconnecting' || (net.status === 'connecting' && (this.joined || this.preview));
+    c.classList.toggle('on', bad);
+    if (bad && !c.firstChild) c.appendChild(h('div', { class: 'pill' }, h('span', { class: 'spinner' }), h('span', { text: 'Reconnecting… your seat is saved' })));
+  }
+
+  setReduced(on) {
+    this.reduced = on;
+    localStorage.setItem('bve_reduced', on ? '1' : '0');
+    document.body.classList.toggle('reduced', on);
+  }
+}
+
+function parseRoute() {
+  const m = location.pathname.match(/^\/r\/([A-Za-z]{4,6})/);
+  const q = new URLSearchParams(location.search);
+  return { code: m ? m[1].toUpperCase() : null, path: location.pathname, group: location.pathname === '/new', gift: location.pathname === '/gift' || q.has('gift') };
+}
+
+function detectDevice() {
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  const fine = matchMedia('(pointer: fine)').matches;
+  if (fine && !coarse) return 'pc';
+  if (coarse && !fine) return 'phone';
+  return window.innerWidth >= 900 ? 'pc' : 'phone';
+}

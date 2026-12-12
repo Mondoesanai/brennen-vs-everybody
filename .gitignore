@@ -1,0 +1,7 @@
+node_modules/
+public/
+data/
+tools/
+test-results/
+shots/
+*.log
