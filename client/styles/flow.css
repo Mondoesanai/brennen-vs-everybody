@@ -1196,3 +1196,147 @@ body.tvmode .excuse-bubble .eb-txt {
   font-size: 18px;
   padding: 2px 10px;
 }
+
+/* ═════════ TV: the Trust finale ═════════ */
+.tvt-card {
+  gap: 12px;
+}
+.tvt-big {
+  font-size: clamp(44px, 5.2vw, 92px);
+  margin: 0;
+}
+.tvt-clock {
+  position: absolute;
+  top: 18px;
+  right: 28px;
+}
+.tvt-duel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 28px;
+}
+.tvt-side {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-width: 260px;
+}
+.tvt-name {
+  font-size: 34px;
+}
+.tvt-role {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  opacity: 0.7;
+}
+.tvt-chip {
+  min-width: 200px;
+  padding: 10px 22px;
+  border-radius: 18px;
+  font-family: var(--display);
+  font-size: 40px;
+  text-align: center;
+  color: var(--cream);
+  background: rgba(255, 244, 224, 0.12);
+  border: 3px dashed rgba(255, 244, 224, 0.4);
+}
+.tvt-chip.flip {
+  border-style: solid;
+  animation: tvt-flip 0.6s var(--spring) both;
+}
+.tvt-chip.gold { background: var(--gold); color: var(--ink, #120b33); border-color: var(--gold); }
+.tvt-chip.blue { background: #7ad0ff; color: var(--ink, #120b33); border-color: #7ad0ff; }
+.tvt-chip.lime { background: var(--lime); color: var(--ink, #120b33); border-color: var(--lime); }
+.tvt-chip.coral { background: var(--coral, #ff6b57); color: var(--cream); border-color: var(--coral, #ff6b57); }
+@keyframes tvt-flip {
+  0% { transform: rotateX(90deg) scale(0.8); }
+  70% { transform: rotateX(-10deg) scale(1.12); }
+  100% { transform: rotateX(0) scale(1); }
+}
+.tvt-lock {
+  min-height: 20px;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: var(--lime);
+}
+.tvt-jury {
+  margin: 0;
+  min-height: 1em;
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--gold);
+}
+
+/* ═════════ TV: live board during play ═════════ */
+.tvl {
+  gap: var(--s3);
+}
+.tvl-verb {
+  color: var(--lime);
+}
+.tvl-call {
+  margin: 0;
+  min-height: 1.1em;
+  font-size: clamp(34px, 3.4vw, 56px);
+  line-height: 1.05;
+  color: var(--gold);
+}
+.tvl-call.pop {
+  animation: verb-in 0.5s var(--spring) both;
+}
+.tvl-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.tvl-row {
+  display: grid;
+  grid-template-columns: 34px auto minmax(90px, 1fr) 2fr auto;
+  grid-template-areas: 'rank faces name bar val' 'rank faces name bar tag';
+  align-items: center;
+  column-gap: 12px;
+  padding: 8px 14px;
+  border-radius: 16px;
+  background: rgba(255, 244, 224, 0.06);
+}
+.tvl-row.lead {
+  background: rgba(197, 242, 58, 0.14);
+  box-shadow: inset 0 0 0 2px rgba(197, 242, 58, 0.6);
+}
+.tvl-row.star .tvl-name {
+  color: var(--gold);
+}
+.tvl-rank { grid-area: rank; font-size: 30px; }
+.tvl-faces { grid-area: faces; display: flex; }
+.tvl-faces .face + .face { margin-left: -12px; }
+.tvl-name { grid-area: name; font-weight: 800; font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tvl-bar {
+  grid-area: bar;
+  height: 16px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(18, 11, 51, 0.6);
+}
+.tvl-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--coral, #ff6b57), var(--gold));
+  transform-origin: left center;
+  transition: transform 0.25s linear;
+}
+.tvl-row.lead .tvl-fill {
+  background: linear-gradient(90deg, var(--lime), var(--gold));
+}
+.tvl-val { grid-area: val; font-size: 26px; text-align: right; }
+.tvl-tag { grid-area: tag; font-size: 12px; font-weight: 900; letter-spacing: 0.12em; color: var(--lime); text-align: right; }
+.tvl[hidden],
+.tvm-play-card[hidden] {
+  display: none;
+}

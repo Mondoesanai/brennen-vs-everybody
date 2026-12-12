@@ -80,6 +80,19 @@ export class RaceGame {
     if (!this.midRanks && t >= this.duration / 2) this.midRanks = this.rankNow();
   }
 
+  /**
+   * The TV's live board. Public facts only, best first.
+   * @returns {{ title?: string, callout?: { ids: string[], text: string }, rows: { ids: string[], text: string, pct: number, tag?: string }[] }}
+   */
+  liveBoard() {
+    const L = this.course.length;
+    const order = [...this.runners].sort((a, b) => (a[1].finishedAt ?? Infinity) - (b[1].finishedAt ?? Infinity) || b[1].d - a[1].d);
+    const rows = order.map(([id, r]) => ({ ids: [id], text: r.finishedAt != null ? `${r.finishedAt.toFixed(1)}s` : `${Math.round(r.d)} m`, pct: Math.min(1, r.d / L), tag: r.finishedAt != null ? 'DONE' : '' }));
+    const lead = order[0];
+    const callout = lead && lead[1].d > 5 ? { ids: [lead[0]], text: lead[1].finishedAt != null ? 'WINS THE RACE!' : 'IS IN FRONT!' } : null;
+    return { title: 'FIRST TO THE FINISH', callout, rows };
+  }
+
   rankNow() {
     const arr = [...this.runners].sort((a, b) => b[1].d - a[1].d).map(([id]) => id);
     return Object.fromEntries(arr.map((id, i) => [id, i + 1]));

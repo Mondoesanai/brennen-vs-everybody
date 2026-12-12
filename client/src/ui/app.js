@@ -78,6 +78,7 @@ export class App {
       this.isCreator = true;
       this.render();
     });
+    on('live', (m) => this.screen?.onLive?.(m.d));
     on('watching', () => {
       this.joined = true;
       this.joinError = null;
@@ -431,6 +432,8 @@ export class App {
         break;
       default:
         this.game?.onEvent?.(m);
+        // the TV runs no game module; its screen can still stage the big moments
+        this.screen?.onGameEvent?.(m);
     }
   }
 

@@ -603,7 +603,8 @@ export function resultsScreen(app) {
     gap.style.display = 'none';
     reactBar.classList.add('tv-floats'); // no buttons on the TV, but the room's reactions float up big
   }
-  body.append(youCard, gap, receipts, h('div', { class: 'results-cols' }, h('div', { class: 'panel results-panel' }, h('p', { class: 'eyebrow', text: 'This round' }), roundPanel), h('div', { class: 'panel results-panel' }, h('p', { class: 'eyebrow', text: 'Overall' }), board)), ...(excuse.childNodes.length ? [excuse] : []), reactBar, ...(hostNext ? [hostNext] : []));
+  // the excuse sits right under his score, where he'll see it without scrolling
+  body.append(youCard, ...(excuse.childNodes.length ? [excuse] : []), gap, receipts, h('div', { class: 'results-cols' }, h('div', { class: 'panel results-panel' }, h('p', { class: 'eyebrow', text: 'This round' }), roundPanel), h('div', { class: 'panel results-panel' }, h('p', { class: 'eyebrow', text: 'Overall' }), board)), reactBar, ...(hostNext ? [hostNext] : []));
 
   // stage acting from real results
   const winners = new Set(r.rows.filter((row) => row.rank === 1).flatMap((row) => row.ids));

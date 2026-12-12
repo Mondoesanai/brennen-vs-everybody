@@ -5,7 +5,7 @@
 import { h, btn, setText } from './dom.js';
 import { icon } from './icons.js';
 import { send } from '../net.js';
-import { unlockAudio, audioReady, music } from '../audio.js';
+import { unlockAudio, audioReady, music, crowd, sfx } from '../audio.js';
 import { muteButton } from './screens-entry.js';
 import { face } from './screens-match.js';
 import { inviteUrl } from './screens-lobby.js';
@@ -231,14 +231,24 @@ export function tvWaitScreen(app) {
 
 // ───── countdown + play: eyes on your phones ─────
 export function tvPlayScreen(app) {
+  if (app.s?.match?.game === 'trust') return tvTrustScreen(app);
   const bar = tvBar(app);
   const g = app.gameDef();
   const t = TEACH[g?.id] || {};
   const big = h('h1', { class: 'display tvm-big tvm-play-big' });
   const verb = h('p', { class: 'tvm-sub' });
   const clock = h('div', { class: 'tvm-bigclock display' });
-  const el = h('section', { class: 'tvm-play' }, bar.el, h('div', { class: 'tvm-play-card', 'data-occlude': '' }, big, verb, clock));
+  const card = h('div', { class: 'tvm-play-card', 'data-occlude': '' }, big, verb, clock);
+  // the live board: who's ahead right now, streamed by the game (see liveBoard)
+  const lvTitle = h('p', { class: 'eyebrow' });
+  const lvClock = h('span', { class: 'tvm-clock display' });
+  const lvCall = h('h2', { class: 'tvl-call display' });
+  const lvRows = h('ol', { class: 'tvl-rows' });
+  const live = h('div', { class: 'tvm-card sheet tvl', 'data-occlude': '', hidden: true }, h('div', { class: 'ht-head' }, h('div', {}, h('p', { class: 'eyebrow tvl-verb', text: app.sub(t.verb || g?.title || '') }), lvTitle), lvClock), lvCall, lvRows);
+  const el = h('section', { class: 'tvm-play' }, bar.el, card, live);
   app.stage.all('idle');
+  const rowEls = new Map();
+  let lastCall = '';
   return {
     el,
     update() {
@@ -247,6 +257,165 @@ export function tvPlayScreen(app) {
       setText(big, ph === 'countdown' ? 'EYES ON YOUR PHONES!' : app.sub(t.verb || g?.title || ''));
       setText(verb, ph === 'countdown' ? app.sub(t.verb || '') : app.sub(t.win || ''));
       setText(clock, ph === 'play' ? clockText(app) : '');
+      setText(lvClock, ph === 'play' ? clockText(app) : '');
+    },
+    onLive(d) {
+      if (!d?.rows) return;
+      if (live.hidden) {
+        live.hidden = false;
+        card.hidden = true;
+      }
+      setText(lvTitle, d.title || app.sub(t.win || ''));
+      const call = d.callout?.text ? `${d.callout.ids.map((id) => app.name(id).toUpperCase()).join(' + ')} ${d.callout.text}` : '';
+      if (call !== lastCall) {
+        lastCall = call;
+        lvCall.textContent = call;
+        lvCall.classList.remove('pop');
+        void lvCall.offsetWidth;
+        if (call) lvCall.classList.add('pop');
+      }
+      const rows = d.rows.slice(0, 8);
+      const keep = new Set();
+      rows.forEach((r, i) => {
+        const key = r.ids.join('+');
+        keep.add(key);
+        let el2 = rowEls.get(key);
+        if (!el2) {
+          const bar2 = h('span', { class: 'tvl-fill' });
+          el2 = h('li', { class: 'tvl-row' + (r.ids.includes(app.s.starId) ? ' star' : '') }, h('span', { class: 'tvl-rank display' }), h('span', { class: 'tvl-faces' }, ...r.ids.map((id) => face(app, id, 44))), h('span', { class: 'tvl-name', text: r.ids.map((id) => app.name(id)).join(' + ') }), h('span', { class: 'tvl-bar' }, bar2), h('span', { class: 'tvl-val display' }), h('span', { class: 'tvl-tag' }));
+          el2.fill = bar2;
+          rowEls.set(key, el2);
+        }
+        el2.querySelector('.tvl-rank').textContent = String(i + 1);
+        el2.querySelector('.tvl-val').textContent = r.text || '';
+        el2.querySelector('.tvl-tag').textContent = r.tag || '';
+        el2.fill.style.transform = `scaleX(${Math.max(0.02, Math.min(1, r.pct ?? 0)).toFixed(3)})`;
+        el2.classList.toggle('lead', i === 0);
+      });
+      for (const [k, e2] of rowEls) if (!keep.has(k)) (e2.remove(), rowEls.delete(k));
+      lvRows.replaceChildren(...rows.map((r) => rowEls.get(r.ids.join('+'))));
+    },
+  };
+}
+
+// ───── the finale on the TV: the pick, the locks, and the big reveal ─────
+// Everything here comes from public events (tr_pick, tr_lock, tr_reveal);
+// nobody's choice shows before the reveal.
+function tvTrustScreen(app) {
+  const bar = tvBar(app);
+  const STAR = () => app.starName.toUpperCase();
+  const starId = app.s.starId;
+  const big = h('h1', { class: 'display tvm-big tvt-big' });
+  const sub = h('p', { class: 'tvm-sub' });
+  const clock = h('span', { class: 'tvm-clock display tvt-clock' });
+  const duel = h('div', { class: 'tvt-duel' });
+  const banner = h('div', { class: 'tvt-banner display' });
+  const jury = h('p', { class: 'tvt-jury' });
+  const el = h('section', { class: 'tvm-play' }, bar.el, h('div', { class: 'tvm-play-card tvt-card', 'data-occlude': '' }, clock, big, sub, duel, banner, jury));
+  app.stage.all('idle');
+  let partner = null;
+  let revealing = false;
+  const timers = [];
+  const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+  const side = (id, label) => {
+    const chip = h('span', { class: 'tvt-chip', text: '?' });
+    const lock = h('span', { class: 'tvt-lock', text: '' });
+    const n = h('div', { class: 'tvt-side' }, face(app, id, 120), h('span', { class: 'tvt-name display', text: app.name(id).toUpperCase() }), h('span', { class: 'tvt-role', text: label }), chip, lock);
+    n.chip = chip;
+    n.lock = lock;
+    return n;
+  };
+  let starSide = null;
+  let partSide = null;
+  const paintPick = () => {
+    setText(big, `WHO WILL ${STAR()} TRUST?`);
+    setText(sub, `${app.starName} picks ONE friend. Everybody else: yell “PICK ME!”`);
+    duel.replaceChildren(...(app.s.match?.roster || []).filter((id) => id !== starId).map((id) => h('div', { class: 'tvm-face small suspect' }, face(app, id, 64), h('span', { text: app.name(id) }))));
+  };
+  const paintPicked = () => {
+    starSide = side(starId, 'TRUST or PROTECT?');
+    partSide = side(partner, 'HELP or STEAL?');
+    duel.replaceChildren(starSide, h('span', { class: 'vs-badge display', text: 'VS' }), partSide);
+    setText(big, `${STAR()} PICKED ${app.name(partner).toUpperCase()}!`);
+    setText(sub, 'They both choose in secret. Everyone else: guess on your phone. Right = +100.');
+  };
+  paintPick();
+  const onReveal = (o) => {
+    if (revealing || !o?.partner) return;
+    revealing = true;
+    partner = o.partner;
+    if (!partSide) paintPicked();
+    const P = app.name(o.partner).toUpperCase();
+    banner.textContent = '';
+    jury.textContent = '';
+    setText(big, 'THE MOMENT OF TRUTH…');
+    setText(sub, '');
+    crowd.drumroll();
+    music.duck?.(true);
+    later(() => setText(big, `${STAR()}…`), 1600);
+    later(() => {
+      const trusted = o.star === 'trust';
+      starSide.chip.textContent = trusted ? 'TRUSTED' : 'PROTECTED';
+      starSide.chip.className = 'tvt-chip flip ' + (trusted ? 'gold' : 'blue');
+      crowd.ooh();
+      app.stage.express(starId, trusted ? 'happy' : 'smug', 3);
+    }, 3000);
+    later(() => {
+      setText(big, `AND ${P}…`);
+      crowd.drumroll();
+    }, 4600);
+    later(() => {
+      const stole = o.choice === 'steal';
+      partSide.chip.textContent = stole ? 'STOLE' : 'HELPED';
+      partSide.chip.className = 'tvt-chip flip ' + (stole ? 'coral' : 'lime');
+      const k = o.key;
+      const lines = { split: 'THEY SPLIT IT!', stolen: `${P} TOOK ${fmt(o.pay?.partner || o.stake || 0)}!`, safe: 'SAFE… AND BORING.', caught: 'CAUGHT RED-HANDED!' };
+      setText(big, lines[k] || '');
+      banner.textContent = '';
+      ({
+        stolen: () => (sfx.glitch(), crowd.boo(), setTimeout(() => crowd.ooh(), 500)),
+        caught: () => (sfx.bonk(), crowd.laugh(), crowd.applause()),
+        split: () => (crowd.cheer(), crowd.applause(true)),
+        safe: () => (crowd.aww(), setTimeout(() => crowd.laugh(), 500)),
+      })[k]?.();
+      const faces = { stolen: ['hurt', 'smug'], caught: ['smug', 'guilty'], split: ['joy', 'joy'], safe: ['happy', 'happy'] }[k] || ['happy', 'happy'];
+      app.stage.express(starId, faces[0], 4);
+      app.stage.express(o.partner, faces[1], 4);
+      const pay = (n) => (n > 0 ? `+${fmt(n)}` : n < 0 ? `−${fmt(-n)}` : '0');
+      setText(sub, `${app.starName} ${pay(o.pay?.star || 0)} · ${app.name(o.partner)} ${pay(o.pay?.partner || 0)}`);
+      music.duck?.(false);
+    }, 6400);
+    later(() => {
+      const right = o.right || [];
+      const guessed = (o.jury?.help?.length || 0) + (o.jury?.steal?.length || 0);
+      if (!guessed) return;
+      jury.textContent = right.length ? `${right.length} OF ${guessed} CALLED IT: ${right.map((id) => app.name(id)).join(', ')} (+100)` : `NOBODY CALLED IT. ${guessed} WRONG GUESS${guessed === 1 ? '' : 'ES'}.`;
+      if (right.length) sfx.good?.(1);
+    }, 8400);
+  };
+  return {
+    el,
+    update() {
+      bar.update();
+      setText(clock, revealing ? '' : clockText(app));
+    },
+    onGameEvent(m) {
+      if (m.e === 'tr_pick' && m.partner && !revealing) {
+        partner = m.partner;
+        paintPicked();
+        crowd.ooh();
+        app.stage.express(m.partner, 'surprised', 2.5);
+      } else if (m.e === 'tr_lock' && !revealing) {
+        const s = m.who === starId ? starSide : m.who === partner ? partSide : null;
+        if (s) {
+          s.lock.textContent = 'LOCKED IN';
+          sfx.click?.();
+        }
+      } else if (m.e === 'tr_reveal') onReveal(m);
+    },
+    unmount() {
+      timers.forEach(clearTimeout);
+      music.duck?.(false);
     },
   };
 }

@@ -979,6 +979,22 @@ export class Room {
         }
       }
     }
+    // TV watchers get a public "who's ahead" board (no secrets, no positions of
+    // hidden things), 4 times a second, from games that offer one.
+    if (this.watchers.size && this.game?.liveBoard && this.phase.name === 'play' && now - (this.lastLive || 0) >= 250) {
+      this.lastLive = now;
+      let d = null;
+      try {
+        d = this.game.liveBoard(now);
+      } catch (err) {
+        if (!this.liveErr) console.error('[liveBoard]', err);
+        this.liveErr = true;
+      }
+      if (d) {
+        const msg = JSON.stringify({ t: 'live', d });
+        for (const w of this.watchers) this.sendTo({ sock: w }, msg);
+      }
+    }
     if (this.phase.endsAt && now >= this.phase.endsAt && this.phase.name !== 'play') this.advance();
     this.flush();
   }
