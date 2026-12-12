@@ -1,5 +1,6 @@
 import { bootScreen, homeScreen, joinScreen } from './screens-entry.js';
 import { lobbyScreen } from './screens-lobby.js';
+import { tvHomeScreen, tvLobbyScreen, tvHowtoScreen, tvWaitScreen, tvPlayScreen } from './screens-tv.js';
 import {
   introScreen,
   howtoScreen,
@@ -33,4 +34,9 @@ export const SCREENS = {
   booth: boothScreen,
   final: finalScreen,
   waiting: waitingScreen,
+  tvHome: tvHomeScreen,
+  tvLobby: tvLobbyScreen,
+  tvHowto: tvHowtoScreen,
+  tvWait: tvWaitScreen,
+  tvPlay: tvPlayScreen,
 };

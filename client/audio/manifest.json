@@ -1,0 +1,529 @@
+{
+  "sfx": {
+    "applause_big": {
+      "file": "applause_big.mp3",
+      "dur": 3.5,
+      "gain": 0.75
+    },
+    "applause_small": {
+      "file": "applause_small.mp3",
+      "dur": 2.73,
+      "gain": 1.0
+    },
+    "laugh_crowd": {
+      "file": "laugh_crowd.mp3",
+      "dur": 3.4,
+      "gain": 0.7
+    },
+    "ooh_crowd": {
+      "file": "ooh_crowd.mp3",
+      "dur": 1.73,
+      "gain": 0.6
+    },
+    "aww_crowd": {
+      "file": "aww_crowd.mp3",
+      "dur": 1.937,
+      "gain": 0.75
+    },
+    "cheer_crowd": {
+      "file": "cheer_crowd.mp3",
+      "dur": 3.38,
+      "gain": 0.81
+    },
+    "boo_crowd": {
+      "file": "boo_crowd.mp3",
+      "dur": 2.03,
+      "gain": 0.65
+    },
+    "yay_kids": {
+      "file": "yay_kids.mp3",
+      "dur": 2.35,
+      "gain": 0.46
+    },
+    "airhorn": {
+      "file": "airhorn.mp3",
+      "dur": 1.61,
+      "gain": 0.51
+    },
+    "sad_trombone": {
+      "file": "sad_trombone.mp3",
+      "dur": 3.4,
+      "gain": 0.52
+    },
+    "boing": {
+      "file": "boing.mp3",
+      "dur": 0.6,
+      "gain": 0.65
+    },
+    "slide_up": {
+      "file": "slide_up.mp3",
+      "dur": 1.13,
+      "gain": 0.7
+    },
+    "slide_down": {
+      "file": "slide_down.mp3",
+      "dur": 1.15,
+      "gain": 0.47
+    },
+    "drumroll": {
+      "file": "drumroll.mp3",
+      "dur": 3.12,
+      "gain": 1.0
+    },
+    "rimshot": {
+      "file": "rimshot.mp3",
+      "dur": 1.87,
+      "gain": 0.92
+    },
+    "record_scratch": {
+      "file": "record_scratch.mp3",
+      "dur": 0.428,
+      "gain": 0.92
+    },
+    "cash_register": {
+      "file": "cash_register.mp3",
+      "dur": 1.36,
+      "gain": 1.0
+    },
+    "wrong_buzzer": {
+      "file": "wrong_buzzer.mp3",
+      "dur": 0.95,
+      "gain": 0.87
+    },
+    "correct_ding": {
+      "file": "correct_ding.mp3",
+      "dur": 1.3,
+      "gain": 0.99
+    },
+    "countdown_beep": {
+      "file": "countdown_beep.mp3",
+      "dur": 0.62,
+      "gain": 1.0
+    },
+    "go_horn": {
+      "file": "go_horn.mp3",
+      "dur": 1.45,
+      "gain": 0.63
+    },
+    "whistle": {
+      "file": "whistle.mp3",
+      "dur": 1.3,
+      "gain": 0.29
+    },
+    "whoosh": {
+      "file": "whoosh.mp3",
+      "dur": 0.341,
+      "gain": 0.98
+    },
+    "pop": {
+      "file": "pop.mp3",
+      "dur": 0.2,
+      "gain": 1.0
+    },
+    "bonk": {
+      "file": "bonk.mp3",
+      "dur": 1.3,
+      "gain": 0.9
+    },
+    "splat": {
+      "file": "splat.mp3",
+      "dur": 0.53,
+      "gain": 1.0
+    },
+    "gong": {
+      "file": "gong.mp3",
+      "dur": 3.01,
+      "gain": 0.68
+    },
+    "tick_tock": {
+      "file": "tick_tock.mp3",
+      "dur": 2.0,
+      "gain": 0.76,
+      "loop": true
+    },
+    "suspense_sting": {
+      "file": "suspense_sting.mp3",
+      "dur": 3.6,
+      "gain": 0.92
+    },
+    "fanfare_short": {
+      "file": "fanfare_short.mp3",
+      "dur": 2.36,
+      "gain": 0.72
+    },
+    "coin": {
+      "file": "coin.mp3",
+      "dur": 0.7,
+      "gain": 0.86
+    },
+    "click": {
+      "file": "click.mp3",
+      "dur": 0.08,
+      "gain": 1.0
+    },
+    "squeak": {
+      "file": "squeak.mp3",
+      "dur": 0.33,
+      "gain": 1.0
+    },
+    "crash": {
+      "file": "crash.mp3",
+      "dur": 1.56,
+      "gain": 1.0
+    }
+  },
+  "music": {
+    "lobby": {
+      "file": "music_lobby.mp3",
+      "dur": 50.087,
+      "loop": true,
+      "bpm": 115,
+      "gain": 0.6
+    },
+    "howto": {
+      "file": "music_howto.mp3",
+      "dur": 86.78,
+      "loop": true,
+      "bpm": 155,
+      "gain": 0.45
+    },
+    "play_a": {
+      "file": "music_play_a.mp3",
+      "dur": 60.952,
+      "loop": true,
+      "bpm": 126,
+      "gain": 0.5
+    },
+    "play_b": {
+      "file": "music_play_b.mp3",
+      "dur": 45.405,
+      "loop": true,
+      "bpm": 148,
+      "gain": 0.5
+    },
+    "play_c": {
+      "file": "music_play_c.mp3",
+      "dur": 70.245,
+      "loop": true,
+      "bpm": 164,
+      "gain": 0.5
+    },
+    "tense": {
+      "file": "music_tense.mp3",
+      "dur": 66.207,
+      "loop": true,
+      "bpm": 87,
+      "gain": 0.55
+    },
+    "results": {
+      "file": "music_results.mp3",
+      "dur": 49.655,
+      "loop": true,
+      "bpm": 116,
+      "gain": 0.6
+    },
+    "final": {
+      "file": "music_final.mp3",
+      "dur": 57.436,
+      "loop": true,
+      "bpm": 117,
+      "gain": 0.7
+    }
+  },
+  "credits": [
+    {
+      "key": "applause_big",
+      "title": "Ending show audience clapping (Mixkit #478)",
+      "creator": "Mixkit (Envato)",
+      "source_url": "https://assets.mixkit.co/active_storage/sfx/478/478.wav",
+      "license": "Mixkit Sound Effects Free License (mixkit.co/license/#sfxFree, read 2026-12-12): use in video games/web allowed, no attribution required; do not redistribute the sound on its own"
+    },
+    {
+      "key": "applause_small",
+      "title": "Small group light applause (Mixkit #517)",
+      "creator": "Mixkit (Envato)",
+      "source_url": "https://assets.mixkit.co/active_storage/sfx/517/517.wav",
+      "license": "Mixkit Sound Effects Free License (mixkit.co/license/#sfxFree, read 2026-12-12): use in video games/web allowed, no attribution required; do not redistribute the sound on its own"
+    },
+    {
+      "key": "laugh_crowd",
+      "title": "Big crowd laughing (Mixkit #460)",
+      "creator": "Mixkit (Envato)",
+      "source_url": "https://assets.mixkit.co/active_storage/sfx/460/460.wav",
+      "license": "Mixkit Sound Effects Free License (mixkit.co/license/#sfxFree, read 2026-12-12): use in video games/web allowed, no attribution required; do not redistribute the sound on its own"
+    },
+    {
+      "key": "ooh_crowd",
+      "title": "Crowd Ooohs and Ahhhs in Excitement",
+      "creator": "noah0189 (Freesound)",
+      "source_url": "https://freesound.org/people/noah0189/sounds/264499/",
+      "license": "CC0 1.0 (creativecommons.org/publicdomain/zero/1.0/), shown on the Freesound page 2026-12-12"
+    },
+    {
+      "key": "aww_crowd",
+      "title": "aww.wav",
+      "creator": "phmiller42 (Freesound)",
+      "source_url": "https://freesound.org/people/phmiller42/sounds/124996/",
+      "license": "CC0 1.0 (creativecommons.org/publicdomain/zero/1.0/), shown on the Freesound page 2026-12-12"
+    },
+    {
+      "key": "cheer_crowd",
+      "title": "Birthday crowd party cheer (Mixkit #531)",
+      "creator": "Mixkit (Envato)",
+      "source_url": "https://assets.mixkit.co/active_storage/sfx/531/531.wav",
+      "license": "Mixkit Sound Effects Free License (mixkit.co/license/#sfxFree, read 2026-12-12): use in video games/web allowed, no attribution required; do not redistribute the sound on its own"
+    },
+    {
+      "key": "boo_crowd",
+      "title": "Voice_Crowd_Small_Expression_Boo_Stereo",
+      "creator": "Nox_Sound (Freesound)",
+      "source_url": "https://freesound.org/people/Nox_Sound/sounds/752707/",
+      "license": "CC0 1.0 (creativecommons.org/publicdomain/zero/1.0/), shown on the Freesound page 2026-12-12"
+    },
+    {
+      "key": "yay_kids",
+      "title": "yay.mp3",
+      "creator": "Disarmenemyships (Freesound)",
+      "source_url": "https://freesound.org/people/Disarmenemyships/sounds/563845/",
+      "license": "CC0 1.0 (creativecommons.org/publicdomain/zero/1.0/), shown on the Freesound page 2026-12-12"
+    },
+    {
+      "key": "airhorn",
+      "title": "S026_Airhorn_Bright_Sound_Mono.wav",
+      "creator": "Pól (Freesound)",
+      "source_url": "https://freesound.org/people/P%C3%B3l/sounds/385922/",
+      "license": "CC0 1.0 (creativecommons.org/publicdomain/zero/1.0/), shown on the Freesound page 2026-12-12"
+    },
+    {
+      "key": "sad_trombone",
+      "title": "Sad game over trombone (Mixkit #471)",
+      "creator": "Mixkit (Envato)",
+      "source_url": "https://assets.mixkit.co/active_storage/sfx/471/471.wav",
+      "license": "Mixkit Sound Effects Free License (mixkit.co/license/#sfxFree, read 2026-12-12): use in video games/web allowed, no attribution required; do not redistribute the sound on its own"
+    },
+    {
+      "key": "boing",
+      "title": "Boing hit sound (Mixkit #2894)",
+      "creator": "Mixkit (Envato)",
+      "source_url": "https://assets.mixkit.co/active_storage/sfx/2894/2894.wav",
+      "license": "Mixkit Sound Effects Free License (mixkit.co/license/#sfxFree, read 2026-12-12): use in video games/web allowed, no attribution required; do not redistribute the sound on its own"
+    },
+    {
+      "key": "slide_up",
+      "title": "FX swanee whistle up.wav",
+      "creator": "v0idation (Freesound)",
+      "source_url": "https://freesound.org/people/v0idation/sounds/497092/",
+      "license": "CC0 1.0 (creativecommons.org/publicdomain/zero/1.0/), shown on the Freesound page 2026-12-12"
+    },
+    {
+      "key": "slide_down",
+      "title": "FX swanee whistle down.wav",
+      "creator": "v0idation (Freesound)",
+      "source_url": "https://freesound.org/people/v0idation/sounds/497093/",
+      "license": "CC0 1.0 (creativecommons.org/publicdomain/zero/1.0/), shown on the Freesound page 2026-12-12"
+    },
+    {
+      "key": "drumroll",
+      "title": "Drum Roll (Mixkit #566)",
+      "creator": "Mixkit (Envato)",
+      "source_url": "https://assets.mixkit.co/active_storage/sfx/566/566.wav",
+      "license": "Mixkit Sound Effects Free License (mixkit.co/license/#sfxFree, read 2026-12-12): use in video games/web allowed, no attribution required; do not redistribute the sound on its own"
+    },
+    {
+      "key": "rimshot",
+      "title": "Drum joke accent (Mixkit #579)",
+      "creator": "Mixkit (Envato)",
+      "source_url": "https://assets.mixkit.co/active_storage/sfx/579/579.wav",
+      "license": "Mixkit Sound Effects Free License (mixkit.co/license/#sfxFree, read 2026-12-12): use in video games/web allowed, no attribution required; do not redistribute the sound on its own"
+    },
+    {
+      "key": "record_scratch",
+      "title": "record_scratch.wav",
+      "creator": "ludvique (Freesound)",
+      "source_url": "https://freesound.org/people/ludvique/sounds/71853/",
+      "license": "CC0 1.0 (creativecommons.org/publicdomain/zero/1.0/), shown on the Freesound page 2026-12-12"
+    },
+    {
+      "key": "cash_register",
+      "title": "Cash Register Fake.wav",
+      "creator": "CapsLok (Freesound)",
+      "source_url": "https://freesound.org/people/CapsLok/sounds/184438/",
+      "license": "CC0 1.0 (creativecommons.org/publicdomain/zero/1.0/), shown on the Freesound page 2026-12-12"
+    },
+    {
+      "key": "wrong_buzzer",
+      "title": "Wrong long buzzer (Mixkit #954)",
+      "creator": "Mixkit (Envato)",
+      "source_url": "https://assets.mixkit.co/active_storage/sfx/954/954.wav",
+      "license": "Mixkit Sound Effects Free License (mixkit.co/license/#sfxFree, read 2026-12-12): use in video games/web allowed, no attribution required; do not redistribute the sound on its own"
+    },
+    {
+      "key": "correct_ding",
+      "title": "Correct answer tone (Mixkit #2870)",
+      "creator": "Mixkit (Envato)",
+      "source_url": "https://assets.mixkit.co/active_storage/sfx/2870/2870.wav",
+      "license": "Mixkit Sound Effects Free License (mixkit.co/license/#sfxFree, read 2026-12-12): use in video games/web allowed, no attribution required; do not redistribute the sound on its own"
+    },
+    {
+      "key": "countdown_beep",
+      "title": "Simple game countdown (Mixkit #921), first beep",
+      "creator": "Mixkit (Envato)",
+      "source_url": "https://assets.mixkit.co/active_storage/sfx/921/921.wav",
+      "license": "Mixkit Sound Effects Free License (mixkit.co/license/#sfxFree, read 2026-12-12): use in video games/web allowed, no attribution required; do not redistribute the sound on its own"
+    },
+    {
+      "key": "go_horn",
+      "title": "Basketball buzzer (Mixkit #1647)",
+      "creator": "Mixkit (Envato)",
+      "source_url": "https://assets.mixkit.co/active_storage/sfx/1647/1647.wav",
+      "license": "Mixkit Sound Effects Free License (mixkit.co/license/#sfxFree, read 2026-12-12): use in video games/web allowed, no attribution required; do not redistribute the sound on its own"
+    },
+    {
+      "key": "whistle",
+      "title": "Referee whistle blow, gymnasium.wav",
+      "creator": "SpliceSound (Freesound)",
+      "source_url": "https://freesound.org/people/SpliceSound/sounds/218318/",
+      "license": "CC0 1.0 (creativecommons.org/publicdomain/zero/1.0/), shown on the Freesound page 2026-12-12"
+    },
+    {
+      "key": "whoosh",
+      "title": "Quick swoosh accent (Mixkit #1464)",
+      "creator": "Mixkit (Envato)",
+      "source_url": "https://assets.mixkit.co/active_storage/sfx/1464/1464.wav",
+      "license": "Mixkit Sound Effects Free License (mixkit.co/license/#sfxFree, read 2026-12-12): use in video games/web allowed, no attribution required; do not redistribute the sound on its own"
+    },
+    {
+      "key": "pop",
+      "title": "Hard pop click (Mixkit #2364)",
+      "creator": "Mixkit (Envato)",
+      "source_url": "https://assets.mixkit.co/active_storage/sfx/2364/2364.wav",
+      "license": "Mixkit Sound Effects Free License (mixkit.co/license/#sfxFree, read 2026-12-12): use in video games/web allowed, no attribution required; do not redistribute the sound on its own"
+    },
+    {
+      "key": "bonk",
+      "title": "Cartoon dazzle hit and birds (Mixkit #746)",
+      "creator": "Mixkit (Envato)",
+      "source_url": "https://assets.mixkit.co/active_storage/sfx/746/746.wav",
+      "license": "Mixkit Sound Effects Free License (mixkit.co/license/#sfxFree, read 2026-12-12): use in video games/web allowed, no attribution required; do not redistribute the sound on its own"
+    },
+    {
+      "key": "splat",
+      "title": "Cartoon Splat",
+      "creator": "Breviceps (Freesound)",
+      "source_url": "https://freesound.org/people/Breviceps/sounds/445117/",
+      "license": "CC0 1.0 (creativecommons.org/publicdomain/zero/1.0/), shown on the Freesound page 2026-12-12"
+    },
+    {
+      "key": "gong",
+      "title": "Gong Brilliant Paiste 32\"",
+      "creator": "JensZygar (Freesound)",
+      "source_url": "https://freesound.org/people/JensZygar/sounds/486629/",
+      "license": "CC0 1.0 (creativecommons.org/publicdomain/zero/1.0/), shown on the Freesound page 2026-12-12"
+    },
+    {
+      "key": "tick_tock",
+      "title": "Tick tock clock timer (Mixkit #1045)",
+      "creator": "Mixkit (Envato)",
+      "source_url": "https://assets.mixkit.co/active_storage/sfx/1045/1045.wav",
+      "license": "Mixkit Sound Effects Free License (mixkit.co/license/#sfxFree, read 2026-12-12): use in video games/web allowed, no attribution required; do not redistribute the sound on its own"
+    },
+    {
+      "key": "suspense_sting",
+      "title": "DunDunDunnn.wav",
+      "creator": "copyc4t (Freesound)",
+      "source_url": "https://freesound.org/people/copyc4t/sounds/146434/",
+      "license": "CC BY 4.0 (creativecommons.org/licenses/by/4.0/) - attribution required: \"DunDunDunnn.wav\" by copyc4t, freesound.org/s/146434, CC BY 4.0 (trimmed)"
+    },
+    {
+      "key": "fanfare_short",
+      "title": "Successful horns fanfare (Mixkit #722)",
+      "creator": "Mixkit (Envato)",
+      "source_url": "https://assets.mixkit.co/active_storage/sfx/722/722.wav",
+      "license": "Mixkit Sound Effects Free License (mixkit.co/license/#sfxFree, read 2026-12-12): use in video games/web allowed, no attribution required; do not redistribute the sound on its own"
+    },
+    {
+      "key": "coin",
+      "title": "Winning a coin, video game (Mixkit #2069)",
+      "creator": "Mixkit (Envato)",
+      "source_url": "https://assets.mixkit.co/active_storage/sfx/2069/2069.wav",
+      "license": "Mixkit Sound Effects Free License (mixkit.co/license/#sfxFree, read 2026-12-12): use in video games/web allowed, no attribution required; do not redistribute the sound on its own"
+    },
+    {
+      "key": "click",
+      "title": "Cool interface click tone (Mixkit #2568)",
+      "creator": "Mixkit (Envato)",
+      "source_url": "https://assets.mixkit.co/active_storage/sfx/2568/2568.wav",
+      "license": "Mixkit Sound Effects Free License (mixkit.co/license/#sfxFree, read 2026-12-12): use in video games/web allowed, no attribution required; do not redistribute the sound on its own"
+    },
+    {
+      "key": "squeak",
+      "title": "Funny squeaky toy hits (Mixkit #2813)",
+      "creator": "Mixkit (Envato)",
+      "source_url": "https://assets.mixkit.co/active_storage/sfx/2813/2813.wav",
+      "license": "Mixkit Sound Effects Free License (mixkit.co/license/#sfxFree, read 2026-12-12): use in video games/web allowed, no attribution required; do not redistribute the sound on its own"
+    },
+    {
+      "key": "crash",
+      "title": "falling pots and pans.wav",
+      "creator": "reg7783 (Freesound)",
+      "source_url": "https://freesound.org/people/reg7783/sounds/133486/",
+      "license": "CC0 1.0 (creativecommons.org/publicdomain/zero/1.0/), shown on the Freesound page 2026-12-12"
+    },
+    {
+      "key": "lobby",
+      "title": "Happy Happy Game Show",
+      "creator": "Kevin MacLeod (incompetech.com)",
+      "source_url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Happy%20Happy%20Game%20Show.mp3",
+      "license": "CC BY 4.0 (creativecommons.org/licenses/by/4.0/) - attribution required: \"Happy Happy Game Show\" Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License"
+    },
+    {
+      "key": "howto",
+      "title": "Quirky Dog",
+      "creator": "Kevin MacLeod (incompetech.com)",
+      "source_url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Quirky%20Dog.mp3",
+      "license": "CC BY 4.0 (creativecommons.org/licenses/by/4.0/) - attribution required: \"Quirky Dog\" Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License"
+    },
+    {
+      "key": "play_a",
+      "title": "Rhinoceros",
+      "creator": "Kevin MacLeod (incompetech.com)",
+      "source_url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Rhinoceros.mp3",
+      "license": "CC BY 4.0 (creativecommons.org/licenses/by/4.0/) - attribution required: \"Rhinoceros\" Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License"
+    },
+    {
+      "key": "play_b",
+      "title": "Run Amok",
+      "creator": "Kevin MacLeod (incompetech.com)",
+      "source_url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Run%20Amok.mp3",
+      "license": "CC BY 4.0 (creativecommons.org/licenses/by/4.0/) - attribution required: \"Run Amok\" Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License"
+    },
+    {
+      "key": "play_c",
+      "title": "Upbeat Forever",
+      "creator": "Kevin MacLeod (incompetech.com)",
+      "source_url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Upbeat%20Forever.mp3",
+      "license": "CC BY 4.0 (creativecommons.org/licenses/by/4.0/) - attribution required: \"Upbeat Forever\" Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License"
+    },
+    {
+      "key": "tense",
+      "title": "Sneaky Snitch",
+      "creator": "Kevin MacLeod (incompetech.com)",
+      "source_url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Sneaky%20Snitch.mp3",
+      "license": "CC BY 4.0 (creativecommons.org/licenses/by/4.0/) - attribution required: \"Sneaky Snitch\" Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License"
+    },
+    {
+      "key": "results",
+      "title": "Pinball Spring",
+      "creator": "Kevin MacLeod (incompetech.com)",
+      "source_url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Pinball%20Spring.mp3",
+      "license": "CC BY 4.0 (creativecommons.org/licenses/by/4.0/) - attribution required: \"Pinball Spring\" Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License"
+    },
+    {
+      "key": "final",
+      "title": "Who Likes to Party",
+      "creator": "Kevin MacLeod (incompetech.com)",
+      "source_url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Who%20Likes%20to%20Party.mp3",
+      "license": "CC BY 4.0 (creativecommons.org/licenses/by/4.0/) - attribution required: \"Who Likes to Party\" Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License"
+    }
+  ]
+}

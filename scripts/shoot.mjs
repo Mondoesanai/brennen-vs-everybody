@@ -20,6 +20,7 @@ const T0 = Date.now();
 const FX = process.env.FX ? `?fx=${process.env.FX}` : '';
 const log = (...a) => console.log(`[${((Date.now() - T0) / 1000).toFixed(1)}s]`, ...a);
 let shotN = 0;
+let tvClient = null; // TV=1: a seatless shared screen, shot alongside the host
 
 async function newClient(name, kind = 'phone') {
   const ctx = await browser.newContext(kind === 'pc' ? { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 } : { ...devices['iPhone 13'], deviceScaleFactor: 2 });
@@ -46,6 +47,7 @@ async function shot(c, label) {
   await c.page.screenshot({ path: f }).catch((e) => log('shot failed', e.message));
   if (process.env.FX === 'low') await c.page.evaluate(() => window.__fx?.('low')).catch(() => {});
   log('shot', path.basename(f));
+  if (tvClient && c.name === 'host-pc') await shot(tvClient, label);
   return f;
 }
 
@@ -445,8 +447,24 @@ async function playRound(r, { shots = true } = {}) {
     await wait(6000);
     await shot(clients[2], `${game}-play-b`);
     await shot(bren, `${game}-play-b`);
+    // the last-ten-seconds banner, if this game runs on a clock
+    for (let i = 0; i < 300; i++) {
+      const left = await host.page.evaluate(() => (window.__app?.s?.phase?.name === 'play' ? window.__app.remaining() : -1)).catch(() => -1);
+      if (left == null || left < 0) break;
+      if (left <= 9.6) {
+        await shot(bren, `${game}-hurry`);
+        break;
+      }
+      await wait(200);
+    }
   }
   await waitFor(host, ['results'], 120000);
+  if (shots) {
+    await wait(1800);
+    log('stamp', JSON.stringify(await Promise.all([bren, host].map((c) => c.page.evaluate(() => document.querySelector('.win-stamp')?.className || 'none').catch((e) => e.message)))));
+    await shot(bren, `${game}-stamp`);
+    await shot(host, `${game}-stamp`);
+  }
   await driver;
   await wait(3200);
   if (process.env.PROBE) log('probe', JSON.stringify(await host.page.evaluate(process.env.PROBE).catch((e) => e.message)));
@@ -470,6 +488,15 @@ try {
   await host.page.waitForURL(/\/r\/[A-Z]{4}/);
   const code = host.page.url().match(/\/r\/([A-Z]{4})/)[1];
   log('room', code);
+  if (process.env.TV) {
+    const tv = await newClient('tv', 'pc');
+    await tv.page.setViewportSize({ width: 1600, height: 900 });
+    await tv.page.goto(`${BASE}/r/${code}?tv=1`);
+    await wait(1500);
+    await tv.page.getByRole('button', { name: /CLICK FOR MUSIC/ }).click({ timeout: 3000 }).catch(() => log('tv: no sound button'));
+    tvClient = tv;
+    log('tv watching', await tv.page.evaluate(() => window.__app?.s?.code));
+  }
   await wait(800);
   await shot(host, 'join');
   await click(host, 'JOIN AS EVERYONE ELSE');
@@ -540,7 +567,25 @@ try {
   }
   if (scenario !== 'race') {
     await waitFor(host, 'final', 90000);
-    await wait(2500);
+    // the awards reel: first card, then the star's closing card
+    await wait(1700);
+    const reel = await host.page.evaluate(() => [...document.querySelectorAll('.award-card')].map((c) => c.textContent));
+    log('awards', JSON.stringify(reel));
+    await shot(bren, 'awards-1');
+    await shot(host, 'awards-1');
+    for (let i = 0; i < 40; i++) {
+      const n = await host.page.evaluate(() => document.querySelector('.award-n')?.textContent || 'gone');
+      if (n !== 'gone' && /FINALLY/.test(n)) {
+        await wait(900);
+        log('awards last', await host.page.evaluate(() => document.querySelector('.award-card')?.textContent));
+        await shot(bren, 'awards-star');
+        await shot(host, 'awards-star');
+        break;
+      }
+      if (n === 'gone') break;
+      await wait(500);
+    }
+    await wait(5000);
     await shot(host, 'final');
     await shot(bren, 'final');
   }

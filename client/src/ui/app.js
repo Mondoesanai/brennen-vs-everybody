@@ -30,6 +30,9 @@ export class App {
     document.body.classList.toggle('reduced', this.reduced);
     document.body.classList.toggle('pc', this.device === 'pc');
     document.body.classList.toggle('phone', this.device === 'phone');
+    // TV mode: a shared screen that watches without a seat (Jackbox-style)
+    this.tv = this.route.tv;
+    document.body.classList.toggle('tvmode', this.tv);
     this.lastPhaseKey = null;
     this.giftDone = false;
     this.hype = { key: null, sec: null, banner: false };
@@ -64,9 +67,20 @@ export class App {
     });
     on('peek', (m) => this.onPeek(m));
     on('created', (m) => {
+      if (this.tv) {
+        history.replaceState({}, '', `/r/${m.code}?tv=1`);
+        this.route = parseRoute();
+        send({ t: 'watch', code: m.code });
+        return;
+      }
       this.go(`/r/${m.code}`);
       this.preview = m.preview;
       this.isCreator = true;
+      this.render();
+    });
+    on('watching', () => {
+      this.joined = true;
+      this.joinError = null;
       this.render();
     });
     on('joined', (m) => {
@@ -116,7 +130,8 @@ export class App {
   }
 
   onOpen() {
-    if (this.route.code) send({ t: 'peek', code: this.route.code });
+    if (this.tv && this.route.code) send({ t: 'watch', code: this.route.code });
+    else if (this.route.code) send({ t: 'peek', code: this.route.code });
     this.render();
   }
 
@@ -135,7 +150,7 @@ export class App {
     if (location.pathname + location.search === path) return;
     const q = new URLSearchParams(location.search);
     const kq = new URLSearchParams();
-    for (const k of ['as', 'fx']) if (q.get(k)) kq.set(k, q.get(k));
+    for (const k of ['as', 'fx', 'tv']) if (q.get(k)) kq.set(k, q.get(k));
     const keep = kq.toString() ? `?${kq}` : '';
     if (replace) history.replaceState({}, '', path + keep);
     else history.pushState({}, '', path + keep);
@@ -182,7 +197,8 @@ export class App {
       this.lastPhaseKey = phaseKey;
       this.onPhaseChange(prev, s);
     }
-    setHostHint(this.isHost);
+    // one speaker per room: the TV if there is one, otherwise the host
+    setHostHint(this.tv || (this.isHost && !s.tv));
     music.set(this.musicFor(s));
     this.stage.setStarName(s.starName);
     this.stage.setPlayers(s.players.filter((p) => !p.waiting || s.phase.name === 'lobby'), s.you);
@@ -244,7 +260,8 @@ export class App {
   /** The last ten seconds of a game: faster music, a clock, a banner. */
   hypeTick() {
     const s = this.s;
-    const left = s?.phase?.name === 'play' && s.match?.game !== 'trust' ? this.remaining() : null;
+    const over = document.querySelector('.ar-hud.over'); // arena K.O.: the round is already decided
+    const left = s?.phase?.name === 'play' && s.match?.game !== 'trust' && !over ? this.remaining() : null;
     const key = `${s?.match?.n}:${s?.match?.round}`;
     if (this.hype.key !== key) this.hype = { key, sec: null, banner: false };
     if (left == null || left <= 0 || left > 10.05) {
@@ -293,7 +310,7 @@ export class App {
   }
 
   showJob() {
-    if (!this.paintJob()) return;
+    if (this.tv || !this.paintJob()) return;
     const el = this.jobCard();
     clearTimeout(this.jobHideT);
     el.classList.remove('out');
@@ -339,7 +356,21 @@ export class App {
         if (m.star && s && m.id !== s.you) {
           toast(`${(this.starName || 'BRENNAN').toUpperCase()} HAS ARRIVED`, { ms: 2600 });
           sfx.fanfare();
-        } else sfx.pop();
+          crowd.cheer();
+        } else {
+          sfx.pop();
+          // everyone else gets a little roast on the way in (lobby only)
+          if (s && m.id !== s.you && s.phase?.name === 'lobby') {
+            const S = this.starName;
+            setTimeout(() => {
+              const n = this.name(m.id);
+              if (!this.player(m.id)) return;
+              const lines = [`${n} is here. ${S} looks worried.`, `${n} has entered the building. Hide the snacks.`, `${n} joined. ${S} is pretending not to care.`, `${n} is here to ruin ${S}'s night.`, `${n} showed up. Bold.`, `${n} has arrived. Respectfully: oh no.`];
+              toast(lines[(this.joinRoast = (this.joinRoast || 0) + 1) % lines.length], { ms: 2400 });
+              crowd.applause(false);
+            }, 350);
+          }
+        }
         break;
       case 'paired': {
         const [a, b] = m.ids;
@@ -362,8 +393,29 @@ export class App {
       case 'groups':
         this.stage.setGroups(m.groups);
         break;
+      case 'excuse': {
+        // a speech bubble for the whole room; the crowd is not convinced
+        const bub = document.createElement('div');
+        bub.className = 'excuse-bubble';
+        const who = document.createElement('span');
+        who.className = 'eb-who';
+        who.textContent = `${this.starName.toUpperCase()}’S EXCUSE`;
+        const txt = document.createElement('span');
+        txt.className = 'eb-txt display';
+        txt.textContent = `“${m.text}”`;
+        bub.append(who, txt);
+        document.body.appendChild(bub);
+        setTimeout(() => bub.remove(), 3500);
+        crowd.boo({ gain: 0.9 });
+        setTimeout(() => crowd.laugh(), 600);
+        this.stage.express(m.id, 'smug', 2.5);
+        break;
+      }
       case 'pledge':
         toast(`${this.name(m.id)}: “${m.text}”`, { ms: 2400 });
+        // "no comment" is the funniest possible answer; the room reacts
+        if (m.text === 'NO COMMENT') crowd.ooh();
+        this.stage.express(m.id, m.text === 'NO COMMENT' ? 'smug' : 'happy', 2);
         break;
       case 'react':
         this.screen?.onReact?.(m);
@@ -380,6 +432,7 @@ export class App {
   }
 
   screenFor() {
+    if (this.tv) return this.tvScreenFor();
     if (!this.joined || !this.s) {
       if (net.status !== 'open' && !this.preview) return 'boot';
       return this.route.code ? 'join' : 'home';
@@ -393,6 +446,18 @@ export class App {
     if (ph === 'countdown' || ph === 'play') return 'play';
     if (ph === 'reveal') return 'reveal';
     return ph;
+  }
+
+  tvScreenFor() {
+    if (!this.route.code) return net.status === 'open' ? 'tvHome' : 'boot';
+    if (!this.joined || !this.s) return this.joinError?.code === 'missing' ? 'tvHome' : 'boot';
+    const ph = this.s.phase.name;
+    if (ph === 'lobby') return 'tvLobby';
+    if (ph === 'howto') return 'tvHowto';
+    if (['pairing', 'producer', 'offer', 'booth', 'equip'].includes(ph)) return 'tvWait';
+    if (ph === 'countdown' || ph === 'play') return 'tvPlay';
+    if (ph === 'reveal') return 'reveal';
+    return ph; // intro, results, gift, final: the shared versions work for the TV
   }
 
   render() {
@@ -485,7 +550,7 @@ export class App {
 function parseRoute() {
   const m = location.pathname.match(/^\/r\/([A-Za-z]{4,6})/);
   const q = new URLSearchParams(location.search);
-  return { code: m ? m[1].toUpperCase() : null, path: location.pathname, group: location.pathname === '/new', gift: location.pathname === '/gift' || q.has('gift') };
+  return { code: m ? m[1].toUpperCase() : null, path: location.pathname, group: location.pathname === '/new', gift: location.pathname === '/gift' || q.has('gift'), tv: location.pathname === '/tv' || q.has('tv') };
 }
 
 function detectDevice() {

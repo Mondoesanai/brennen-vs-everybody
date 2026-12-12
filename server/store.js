@@ -47,6 +47,8 @@ function writeState(s) {
 }
 
 export function isGiftComplete(giftId) {
+  // On a host with no lasting disk (free cloud tiers), set BVE_GIFT_DONE=1 once the gift has been given.
+  if (process.env.BVE_GIFT_DONE === '1') return true;
   return Boolean(readState().giftsCompleted?.[giftId]);
 }
 

@@ -4,7 +4,7 @@ import { h, btn, setText, toast } from './dom.js';
 import { icon } from './icons.js';
 import { send } from '../net.js';
 import { setPortrait } from '../render/portraits.js';
-import { sfx, isMuted, setMuted, isSpeaker, setSpeaker } from '../audio.js';
+import { sfx, isMuted, setMuted, isSpeaker, setSpeaker, soundCredits } from '../audio.js';
 import { muteButton } from './screens-entry.js';
 import { GAMES, FIRST_MATCH_ORDER } from '../../../shared/games.js';
 
@@ -66,6 +66,24 @@ export function lineupSheet(app) {
     save,
     btn('AUTO (LET THE SHOW DECIDE)', { variant: 'ink', small: true, block: true, onClick: () => { send({ t: 'host', a: 'lineup', games: [] }); close(); } }),
   );
+  function creditsBlock() {
+    const list = h('ul', { class: 'credits-list' });
+    const d = h('details', { class: 'credits' }, h('summary', { text: 'Music & sound credits' }), list);
+    d.addEventListener('toggle', async () => {
+      if (!d.open || list.childElementCount) return;
+      const credits = await soundCredits();
+      // one line per creator + licence; titles listed under it
+      const groups = new Map();
+      for (const c of credits) {
+        const k = `${c.creator || 'Unknown'}|${c.license || ''}`;
+        if (!groups.has(k)) groups.set(k, { creator: c.creator || 'Unknown', license: c.license || '', url: c.source_url, titles: [] });
+        if (c.title) groups.get(k).titles.push(c.title);
+      }
+      if (!groups.size) list.append(h('li', { text: 'Built-in sounds.' }));
+      for (const g of groups.values()) list.append(h('li', {}, h('b', { text: g.creator }), ` · ${g.license}`, g.titles.length ? h('span', { class: 'credits-titles', text: g.titles.slice(0, 12).join(', ') + (g.titles.length > 12 ? '…' : '') }) : null));
+    });
+    return d;
+  }
   const wrap = h('div', { class: 'modal-wrap', onclick: (e) => { if (e.target === wrap) close(); } }, panel);
   wrap.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') close();
@@ -112,6 +130,7 @@ export function settingsSheet(app) {
     ...rows,
     s && s.phase.name !== 'lobby' && app.isHost ? btn('END MATCH, BACK TO LOBBY', { variant: 'ink', small: true, block: true, onClick: () => { if (confirm('End this match for everyone?')) { send({ t: 'host', a: 'lobby' }); close(); } } }) : null,
     s ? btn('LEAVE ROOM', { variant: 'ink', small: true, block: true, onClick: () => { send({ t: 'leave' }); close(); } }) : null,
+    creditsBlock(),
   );
   const wrap = h('div', { class: 'modal-wrap', onclick: (e) => { if (e.target === wrap) close(); } }, panel);
   wrap.addEventListener('keydown', (e) => {
@@ -219,6 +238,7 @@ export function lobbyScreen(app) {
       cta.append(
         btn('START THE SHOW', { variant: 'lime', big: true, block: true, icon: icon('play'), disabled: !ok, onClick: () => { send({ t: 'host', a: 'start' }); sfx.go(); } }),
         h('p', { class: 'cta-note', text: ok ? `${s.players.length} contestants. About ${Math.round(2 + 2.1 * (plannedLineup(s)?.length || 5))} minutes.` : s.canStart?.message || '' }),
+        isSpeaker() && !isMuted() ? h('p', { class: 'cta-note speaker-note', text: 'Music + crowd play from this screen. Turn it up!' }) : null,
       );
       if (!isGift && !star) cta.append(h('p', { class: 'muted small', text: 'Tap "Make star" next to someone to choose the featured contestant.' }));
     } else {

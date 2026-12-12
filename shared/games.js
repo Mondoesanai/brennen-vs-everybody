@@ -5,19 +5,21 @@
 export const GAME_IDS = ['race', 'signal', 'maze', 'pack', 'pass', 'custody', 'elevator', 'stack', 'arena', 'trust'];
 /** The closing twist after the arena (host can switch it off). */
 export const FINALE = 'trust';
+/** What the star can say after losing a round. Fixed list: shown to everyone. */
+export const EXCUSES = ['LAG.', 'I WAS LETTING YOU WIN.', 'MY THUMB SLIPPED.', 'THE SUN WAS IN MY EYES.'];
 // Later matches draw four of these, then the arena.
 export const REGULAR_GAMES = ['race', 'signal', 'maze', 'pack', 'pass', 'custody', 'elevator', 'stack'];
 export const FIRST_MATCH_ORDER = ['race', 'signal', 'maze', 'pack', 'arena'];
 
 // Kept tight on purpose: playtesters felt the gaps between games ("okay, what's next?").
 export const PHASE_TIMES = {
-  intro: 3.4, // the next-game reveal
+  intro: 5, // the next-game reveal
   howto: 16, // max; ends early when everyone is ready
   pairing: 10,
   booth: 8,
   producer: 8,
   offer: 7,
-  reveal: 2.6,
+  reveal: 3.6,
   countdown: 3.2,
   results: 12,
   gift: 60, // max; star (or host) continues
@@ -67,22 +69,22 @@ export const GAMES = {
     pairPrompt: 'Pick a partner you can talk to under pressure.',
     duration: 62,
     howto: {
-      role: 'Instructor or Executor. You switch.',
-      goal: 'Instructor memorizes the colors. Executor taps them in order.',
+      role: 'Watcher or Tapper. You switch every round.',
+      goal: 'Watcher memorizes the colors and shouts them. Tapper taps them in order.',
       phone: [
-        { icon: 'eye', text: 'Instructor: watch, then talk' },
-        { icon: 'tap', text: 'Executor: tap the moving buttons' },
+        { icon: 'eye', text: 'Watcher: watch, then SHOUT' },
+        { icon: 'tap', text: 'Tapper: tap what they shout' },
       ],
       pc: [
-        { icon: 'eye', text: 'Instructor: watch, then talk' },
-        { icon: 'mouse', text: 'Executor: click the moving buttons' },
+        { icon: 'eye', text: 'Watcher: watch, then SHOUT' },
+        { icon: 'mouse', text: 'Tapper: click what they shout' },
       ],
       penalty: 'A wrong button freezes your pad for a moment.',
       scoring: 'Teams ranked on correct steps, mistakes and time.',
     },
     deal: {
       offers: [
-        { tier: 1, cost: 1, reward: 300, text: 'Press ONE wrong button while you are the Executor.', short: 'ONE WRONG BUTTON', predicate: 'signal_wrong_press', flavor: 'Your partner has been informed that you are dependable.' },
+        { tier: 1, cost: 1, reward: 300, text: 'Press ONE wrong button while you are the Tapper.', short: 'ONE WRONG BUTTON', predicate: 'signal_wrong_press', flavor: 'Your partner has been informed that you are dependable.' },
       ],
     },
   },
@@ -128,14 +130,14 @@ export const GAMES = {
       phone: [
         { icon: 'hold', text: 'Hold to grab, drag to carry' },
         { icon: 'flick', text: 'Flick to shove' },
-        { icon: 'tilt', text: 'Tilt Captain tilts the phone' },
+        { icon: 'tilt', text: 'Whoever has the tilt holds ◀ ▶' },
       ],
       pc: [
         { icon: 'mouse', text: 'Click and drag to carry' },
         { icon: 'flick', text: 'Fling to shove' },
-        { icon: 'dial', text: 'Tilt Captain turns the dial (Q / E)' },
+        { icon: 'dial', text: 'Whoever has the tilt holds ◀ ▶ (Q / E)' },
       ],
-      penalty: 'Anything that drops down a side chute is gone.',
+      penalty: 'Anything that falls out a side hole is gone (−60).',
       scoring: 'Useful items score. Junk takes space. Teams ranked.',
     },
     deal: {

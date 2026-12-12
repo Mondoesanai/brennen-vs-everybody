@@ -91,7 +91,7 @@ const server = http.createServer(async (req, res) => {
     }
     return;
   }
-  if (p === '/' || /^\/r\/[A-Za-z]{4,6}\/?$/.test(p) || p === '/new' || p === '/gift') {
+  if (p === '/' || /^\/r\/[A-Za-z]{4,6}\/?$/.test(p) || p === '/new' || p === '/gift' || p === '/tv') {
     sendFile(res, path.join(publicDir, 'index.html'));
     return;
   }
@@ -174,6 +174,14 @@ wss.on('connection', (sock) => {
         if (pv.youAreIn) attach(sock, room, null, null);
         return;
       }
+      case 'watch': {
+        const room = rooms.get(msg.code.toUpperCase());
+        if (!room) return send(sock, { t: 'joinErr', code: 'missing', message: `There's no room called ${msg.code.toUpperCase()}.` });
+        if (sock.room && sock.room !== room) sock.room.disconnect(sock);
+        sock.room = room;
+        room.addWatcher(sock);
+        return send(sock, { t: 'watching', code: room.code });
+      }
       case 'join': {
         const room = rooms.get(msg.code.toUpperCase());
         if (!room) return send(sock, { t: 'joinErr', code: 'missing', message: `There's no room called ${msg.code.toUpperCase()}. Check the code with your host.` });
@@ -183,6 +191,7 @@ wss.on('connection', (sock) => {
 
     const room = sock.room;
     if (!room) return;
+    if (sock.watching) return; // a TV has no seat: it sends nothing but pings
     const p = room.playerByToken(sock.token);
     if (!p || p.sock !== sock) return;
     switch (msg.t) {
@@ -216,6 +225,8 @@ wss.on('connection', (sock) => {
         return room.onPairRequest(p, msg.target);
       case 'pledge':
         return room.onPledge(p, msg.text);
+      case 'excuse':
+        return room.onExcuse(p, msg.text);
       case 'producer':
         return room.onProducer(p, msg);
       case 'offer':
@@ -240,6 +251,7 @@ wss.on('connection', (sock) => {
 
 function attach(sock, room, name, seat) {
   if (sock.room && sock.room !== room) sock.room.disconnect(sock);
+  if (sock.watching) sock.room?.disconnect(sock);
   const existing = room.playerByToken(sock.token);
   if (!existing && name == null) return;
   if (existing?.sock && existing.sock !== sock && existing.sock.readyState === 1) {

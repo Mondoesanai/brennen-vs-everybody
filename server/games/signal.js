@@ -6,6 +6,14 @@
 import { GAMES } from '../../shared/games.js';
 import { SIGNAL, stageLength, isReversed, showDurationMs, makeSequence, teamScore } from '../../shared/signal.js';
 
+// Timing forgiveness for first-timers (timing only; sequences and scoring are untouched).
+// The first colors wait until the 3-2-1 "YOUR JOB" card has left the screen
+// (it stays up ~2.6 s into play); later stages give the new Watcher a beat
+// after the swap; and the swap screen stays up long enough to read.
+const FIRST_SHOW_DELAY_MS = 2400;
+const SHOW_DELAY_MS = 500;
+const BETWEEN_MS = 2200; // was SIGNAL.betweenMs (1500)
+
 export class SignalGame {
   constructor(room, { roster, groups, seed, deal, fast }) {
     this.room = room;
@@ -96,7 +104,8 @@ export class SignalGame {
     t.freezeUntil = 0;
     t.fieldSeed = (this.seed ^ (t.ti * 2654435761) ^ (t.stage * 40503)) >>> 0;
     t.st = 'show';
-    t.stT = at;
+    // stT may sit a moment in the future: clients show "GET READY" until then.
+    t.stT = at + (t.stage === 0 ? FIRST_SHOW_DELAY_MS : SHOW_DELAY_MS);
     t.stageAt = at;
     t.exGoneSince = null;
     this.teamEvent(t, { e: 'sig_stage', stage: t.stage, inst: t.inst, ex: t.ex, len: t.len, rev: t.rev });
@@ -161,7 +170,7 @@ export class SignalGame {
       if (t.st === 'show' && ms >= t.stT + showDurationMs(t.len)) {
         t.st = 'input';
         t.stT = ms;
-      } else if (t.st === 'between' && ms >= t.stT + SIGNAL.betweenMs) {
+      } else if (t.st === 'between' && ms >= t.stT + BETWEEN_MS) {
         this.nextStage(t, ms);
       } else if (t.st === 'input') {
         // Dropped executor: after a short grace the instructor, who saw the
@@ -223,7 +232,7 @@ export class SignalGame {
       tiebreak: t.stagesDone ? t.lastDoneT : 1e9,
       meta: {
         members: t.ids,
-        label: `${t.stagesDone} signal${t.stagesDone === 1 ? '' : 's'} · ${t.mistakes} miss${t.mistakes === 1 ? '' : 'es'}`,
+        label: `${t.stagesDone} round${t.stagesDone === 1 ? '' : 's'} · ${t.mistakes} miss${t.mistakes === 1 ? '' : 'es'}`,
         solo: t.ids.length === 1,
       },
     }));

@@ -1,7 +1,11 @@
 // Pack for Disaster — client. A backstage packing wall seen head-on: the open
-// suitcase hangs upper left, the pile sits on the floor, chutes on both sides.
-// Everyone on the team touches the same server-owned pile. The Tilt Captain's
-// phone (or dial) turns the one shared gravity.
+// suitcase hangs upper left, the pile sits on the floor, holes on both sides.
+// Everyone on the team touches the same server-owned pile. Whoever has the
+// tilt turns the one shared gravity with ◀ ▶ (Q / E), the dial or the phone.
+//
+// The HUD teaches by itself: every item wears a price tag (+150 / JUNK), one
+// big line at the bottom says what to do right now, and every pack, spill and
+// near miss gets a word, a sound and the crew reacting.
 import * as THREE from 'three';
 import Matter from 'matter-js';
 import { BaseScene, setScene, onFrame } from '../render/engine.js';
@@ -13,7 +17,7 @@ import { designById } from '../../../shared/characters.js';
 import { PACK, inBag, wrapAngle, tiltAngleFromMotion } from '../../../shared/pack.js';
 import { send, serverNow } from '../net.js';
 import { h, setText } from '../ui/dom.js';
-import { sfx, haptic } from '../audio.js';
+import { sfx, crowd, haptic } from '../audio.js';
 import { clock, ordinal } from '../ui/util.js';
 
 const S = 1 / 40; // px → world units
@@ -21,6 +25,30 @@ const X = (x) => (x - PACK.W / 2) * S;
 const Y = (y) => (PACK.H - y) * S;
 const DEPTH = 0.8;
 const area = (d) => (d.w || d.r * 2) * (d.h || d.r * 2);
+const _v = new THREE.Vector3();
+
+// World px around an item that still grabs it: [first try, fallback when nothing
+// is that close]. The server accepts up to 48 past the item's box.
+const PAD = { phone: [30, 44], pc: [12, 22] };
+const TILT_SPEED = 1.8; // rad/s while ◀ ▶ or Q / E is held
+const SOFT_DROP_MS = 240; // let go over the bag: hold still this long so it drops straight in
+const NAMES = {
+  water: 'WATER',
+  cooler: 'FOOD COOLER',
+  tent: 'TENT',
+  flashlight: 'FLASHLIGHT',
+  blanket: 'BLANKET',
+  firstaid: 'FIRST AID KIT',
+  marshmallows: 'MARSHMALLOWS',
+  bowling: 'BOWLING BALL',
+  fog: 'FOG MACHINE',
+  flamingo: 'FLAMINGO',
+  disco: 'DISCO BALL',
+};
+const PACK_WORDS = ['NAILED IT!', 'IN THE BAG!', 'PERFECT FIT!', 'CHA-CHING!', 'BEAUTIFUL!'];
+const JUNK_WORDS = ['WHY?!', 'THAT’S JUNK!', 'USELESS!', 'BOLD CHOICE!'];
+const FELL_WORDS = ['IT FELL OUT!', 'OOF!', 'NOOO!'];
+const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
 
 class PackScene extends BaseScene {
   constructor() {
@@ -277,8 +305,10 @@ function buildItem(def, starDesign, starName) {
   return cast(g);
 }
 
-function checkBadge() {
-  const m = new THREE.Mesh(G.circle(0.2, 24), new THREE.MeshBasicMaterial({ map: labelTex('✓', '#C5F23A', '#1B1147', 96, 96, 70), transparent: true, toneMapped: false, depthTest: false }));
+function checkBadge(useful = true) {
+  // junk in the bag gets a grey 0, not a tick: it counts for nothing
+  const tex = useful ? labelTex('✓', '#C5F23A', '#1B1147', 96, 96, 70) : labelTex('0', '#5B4F8F', '#FFF4E0', 96, 96, 62);
+  const m = new THREE.Mesh(G.circle(0.2, 24), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, depthTest: false }));
   m.renderOrder = 5;
   return m;
 }
@@ -304,8 +334,18 @@ export class PackClient {
     this.hud = null;
     this.items = new Map(); // i -> view
     this.hands = new Map(); // team index -> {glove, band}
-    this.my = { holding: null, px: 0, py: 0, pid: null, lastSent: 0, timer: 0 };
-    this.tilt = { target: 0, sent: 0, sentAt: 0, keys: 0, sensor: false, invert: null, raw: null };
+    this.my = { holding: null, px: 0, py: 0, pid: null, lastSent: 0, timer: 0, soft: 0 };
+    this.tilt = { target: 0, sent: 0, sentAt: 0, keys: 0, hold: 0, sensor: false, invert: null, raw: null };
+    this.shake = 0;
+    this.camBase = null;
+    this.lastBy = new Map(); // item -> whoever last let go of it (for the blame line)
+    this.streak = 0;
+    this.prevBoard = null;
+    this.flipped = false;
+    this.lastNear = 0;
+    this.lastNudge = 0;
+    this.target = null; // the item my prompt points at
+    this.danger = null; // an item sliding toward a hole
     this.ray = new THREE.Raycaster();
     this.plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
     this.onKey = this.onKey.bind(this);
@@ -374,7 +414,7 @@ export class PackClient {
       const hz = new THREE.MeshStandardMaterial({ map: hazardTexture(), roughness: 0.5 });
       const gapH = (chute.y1 - chute.y0) * S;
       sc.add(mesh(G.box(0.12, gapH + 0.3, DEPTH + 0.46), hz, { x: side * (w / 2 + 0.02), y: (H - (chute.y0 + chute.y1) / 2) * S }));
-      const sign = new THREE.Mesh(G.plane(1.3, 0.5), new THREE.MeshBasicMaterial({ map: labelTex('CHUTE', '#FFC23D', '#1B1147', 256, 96, 56), transparent: true, toneMapped: false }));
+      const sign = new THREE.Mesh(G.plane(1.3, 0.5), new THREE.MeshBasicMaterial({ map: labelTex('−60 HOLE', '#FFC23D', '#1B1147', 256, 96, 46), transparent: true, toneMapped: false }));
       sign.position.set(side * (w / 2 - 0.75), (H - chute.y0) * S + 0.4, -DEPTH / 2 + 0.02);
       sc.add(sign);
       // dark void beyond the gap
@@ -427,7 +467,7 @@ export class PackClient {
       const grp = buildItem(def, star?.design, star?.name);
       grp.visible = false;
       sc.add(grp);
-      const badge = checkBadge();
+      const badge = checkBadge(def.value > 0 || (def.portrait && this.dealPortrait));
       badge.visible = false;
       sc.add(badge);
       // the deal recipient sees their target marked with a gold ring
@@ -528,6 +568,7 @@ export class PackClient {
       off = { x: off.x + ((box.l + box.r) / 2 - (q.l + q.r) / 2), y: off.y + ((box.t + box.b) / 2 - (q.t + q.b) / 2) };
     }
     project(D);
+    this.camBase = cam.position.clone(); // screen shake wobbles around this
     this.sc.labels.setClip({ top: fr.t + 2, right: W - fr.r, bottom: H - fr.b });
   }
 
@@ -546,6 +587,7 @@ export class PackClient {
   onSnap(s) {
     if (s.g !== 'pack') return;
     this.snap = s;
+    this.crowdFromBoard(s.board);
     const t = s.team;
     if (!t) return;
     for (const row of t.it) {
@@ -584,9 +626,53 @@ export class PackClient {
     this.updateHud();
   }
 
+  /**
+   * The audience reacts to every team's packing, not just mine: the board in
+   * each snapshot carries all teams' scores and packed counts. crowd.* only
+   * makes sound on the one speaker device and rate-limits itself.
+   */
+  crowdFromBoard(board) {
+    if (!board) return;
+    const next = new Map(board.map(([k, score, n]) => [k, [score, n]]));
+    const prev = this.prevBoard;
+    this.prevBoard = next;
+    if (!prev || !this.playing()) return;
+    for (const [k, [score, n]] of next) {
+      const p = prev.get(k);
+      if (!p) continue;
+      const dn = n - p[1];
+      const ds = score - p[0];
+      if (dn > 0) ds > 0 ? crowd.cheer() : crowd.laugh(); // packed something (junk gets a laugh)
+      else if (dn < 0) ds < 0 ? crowd.aww() : crowd.ooh(); // it fell out of the bag
+      else if (ds <= -PACK.lostPenalty + 1) crowd.laugh(); // gone down a hole
+    }
+  }
+
+  /** Names for prompts and toasts: short, upper case, the star's portrait by name. */
+  itemName(def) {
+    if (def.portrait) return `${(this.app.starName || 'THE STAR').toUpperCase()}’S PORTRAIT`;
+    return NAMES[def.kind] || def.name.toUpperCase();
+  }
+
+  /** Worth packing for me: useful stuff, plus the portrait if it is my secret job. */
+  worth(def) {
+    return def.value > 0 || Boolean(def.portrait && this.dealPortrait);
+  }
+
+  crewDo(state, face, ms = 1100, special = null) {
+    for (const [id, ch] of this.crew) {
+      const sp = special?.[id];
+      ch.setState(sp?.[0] || state);
+      if (sp?.[1] || face) ch.express(sp?.[1] || face, ms / 1000 + 0.4);
+      clearTimeout(ch.pkT);
+      ch.pkT = setTimeout(() => ch.setState('sit'), ms);
+    }
+  }
+
   onEvent(m) {
     if (m.team && this.snap?.team && m.team !== this.snap.team.key) return;
     const v = m.item != null ? this.items.get(m.item) : null;
+    const nameOf = (id) => (id === this.me ? 'YOU' : this.app.name(id).toUpperCase());
     switch (m.e) {
       case 'pk_grab':
         if (m.by === this.me) {
@@ -595,47 +681,81 @@ export class PackClient {
         }
         break;
       case 'pk_drop':
+        if (v) this.lastBy.set(v.def.i, m.by);
         break;
       case 'pk_taken':
         this.my.holding = null;
-        this.toast(`${this.app.name(m.by)} HAS IT`, 'One pair of hands per item', 'info');
+        this.toast(`${nameOf(m.by)} HAS IT!`, 'Grab something else', 'info');
         sfx.buzz();
         break;
       case 'pk_packed': {
-        sfx.latch?.();
-        sfx.good?.(3);
-        haptic(14);
-        const val = v?.def.value || 0;
-        this.toast(val ? `+${val} ${v.def.name.toUpperCase()}` : `${(v?.def.name || 'IT').toUpperCase()} IS IN`, val ? 'Packed' : 'Worth nothing. Taking up space.', val ? 'good' : 'meh');
-        const by = m.by && this.crew.get(m.by);
-        for (const [id, ch] of this.crew) {
-          ch.setState(val ? 'cheer' : id === m.by ? 'guilty' : 'surprised');
-          setTimeout(() => ch.setState('sit'), 1100);
+        if (!v) break;
+        const def = v.def;
+        const mine = m.by === this.me;
+        const who = m.by && !mine ? this.app.name(m.by).toUpperCase() : null;
+        if (def.value > 0) {
+          this.streak++;
+          sfx.ding();
+          sfx.good(Math.min(10, this.streak * 2));
+          if (mine) haptic([12, 30, 18]);
+          const word = this.streak >= 3 ? `${this.streak} IN A ROW!` : pickOne(PACK_WORDS);
+          this.toast(who ? `${who}: ${word}` : word, `+${def.value} ${this.itemName(def)}`, 'good');
+          this.floatAt(v.x, v.y - 20, `+${def.value}`, 'good');
+          this.crewDo('cheer', 'joy', 1100, m.by ? { [m.by]: ['victory', 'joy'] } : null);
+        } else if (def.portrait) {
+          if (mine && this.dealPortrait) {
+            sfx.cash();
+            haptic([20, 40, 20]);
+            this.toast('SECRET JOB DONE!', 'Nobody suspects a thing', 'gold');
+          } else {
+            sfx.honk();
+            this.toast(`${this.itemName(def)} IS IN!`, 'Worth 0. Worth it?', 'meh');
+          }
+          this.floatAt(v.x, v.y - 30, 'LOL', 'meh');
+          this.crewDo('surprised', 'surprised', 1200, m.by ? { [m.by]: ['smug', 'smug'] } : null);
+        } else {
+          sfx.honk();
+          this.toast(pickOne(JUNK_WORDS), `${this.itemName(def)} = 0 points`, 'meh');
+          this.floatAt(v.x, v.y - 20, '+0', 'meh');
+          this.crewDo('surprised', 'surprised', 1100, m.by ? { [m.by]: ['guilty', 'guilty'] } : null);
         }
-        if (by && v?.def.portrait) by.express('smug', 2);
         break;
       }
       case 'pk_unpacked':
-        if (v?.def.value) this.toast(`${v.def.name.toUpperCase()} FELL OUT`, '', 'bad');
-        sfx.boing?.();
+        if (v && this.worth(v.def)) {
+          this.streak = 0;
+          sfx.slideDown();
+          haptic([20, 30, 20]);
+          this.toast(pickOne(FELL_WORDS), `${this.itemName(v.def)} fell out · −${v.def.value}`, 'bad');
+          if (v.def.value) this.floatAt(v.x, v.y - 20, `−${v.def.value}`, 'bad');
+          this.bump(0.2);
+          this.crewDo('defeat', 'sad', 1000);
+        } else sfx.boing?.();
         break;
-      case 'pk_lost':
+      case 'pk_lost': {
+        this.streak = 0;
+        const by = v ? this.lastBy.get(v.def.i) : null;
+        const useful = Boolean(v && this.worth(v.def));
         sfx.whoosh();
-        haptic([30, 40, 30]);
-        this.toast('DOWN THE CHUTE', v ? `${v.def.name} is gone · −${PACK.lostPenalty}` : '', 'bad');
-        for (const ch of this.crew.values()) {
-          ch.setState('surprised');
-          setTimeout(() => ch.setState('sit'), 1000);
-        }
+        setTimeout(() => sfx.crash(), 240);
+        if (useful) setTimeout(() => sfx.sad(), 600);
+        haptic([30, 40, 60]);
+        this.bump(0.55);
+        const blame = by ? `${by === this.me ? 'Your' : `${this.app.name(by)}’s`} fault · −${PACK.lostPenalty}` : `Gone · −${PACK.lostPenalty}`;
+        this.toast(v ? `BYE BYE, ${this.itemName(v.def)}!` : 'BYE BYE!', blame, 'bad');
+        if (v) this.floatAt(m.side === 'l' ? 30 : PACK.W - 30, (PACK.chute.y0 + PACK.chute.y1) / 2, `−${PACK.lostPenalty}`, 'bad');
+        this.crewDo('surprised', 'surprised', 1200, by ? { [by]: ['guilty', 'guilty'] } : null);
         break;
+      }
       case 'pk_captain':
         if (m.id === this.me) {
-          sfx.ding();
+          sfx.whistle();
           haptic([12, 30, 12]);
-          this.toast('YOU ARE TILT CAPTAIN', this.tilt.sensor ? 'Tilt your phone to move the pile' : this.app.device === 'pc' ? 'Q / E or the dial turns gravity' : 'Turn the dial to move the pile', 'gold');
+          this.toast('YOUR TURN TO TILT!', this.tilt.sensor ? 'Tilt your phone' : this.app.device === 'pc' ? 'Hold Q or E' : 'Hold ◀ or ▶', 'gold');
           this.tilt.target = this.snap?.team?.ang ?? 0;
-        } else this.toast(`${this.app.name(m.id).toUpperCase()} HAS THE TILT`, '', 'info');
-        this.renderPanel();
+        }
+        this.tilt.hold = 0;
+        this.tilt.keys = 0;
         break;
       default:
     }
@@ -645,11 +765,14 @@ export class PackClient {
   bindWorld(surface) {
     surface.addEventListener('pointerdown', (e) => {
       if (e.target.closest('button, .pk-panel, .pk-board, [data-topbar]')) return;
-      if (this.my.pid != null || !this.playing()) return;
+      if (this.my.pid != null || this.my.soft || !this.playing()) return;
       const p = this.toWorld(e.clientX, e.clientY);
       if (!p) return;
       const hit = this.pick(p.x, p.y);
-      if (!hit) return;
+      if (!hit) {
+        this.ripple(e.clientX, e.clientY);
+        return;
+      }
       e.preventDefault();
       try {
         surface.setPointerCapture(e.pointerId);
@@ -690,7 +813,28 @@ export class PackClient {
     else if (!this.my.timer) this.my.timer = setTimeout(flush, 33 - (now - this.my.lastSent));
   }
 
-  dropMine() {
+  /**
+   * Let go. Over the bag, the hand first holds still for a beat so the item
+   * drops straight in instead of flying off with the finger's last flick.
+   */
+  dropMine(now = false) {
+    if (!now && this.my.holding != null && this.my.pid != null) {
+      const v = this.items.get(this.my.holding);
+      if (v && !v.lost && this.overBag(v) && this.playing()) {
+        this.my.pid = null;
+        clearTimeout(this.my.timer);
+        this.my.timer = 0;
+        send({ t: 'in', k: 'drag', x: this.my.px, y: this.my.py });
+        clearTimeout(this.my.soft);
+        this.my.soft = setTimeout(() => {
+          this.my.soft = 0;
+          this.dropMine(true);
+        }, SOFT_DROP_MS);
+        return;
+      }
+    }
+    clearTimeout(this.my.soft);
+    this.my.soft = 0;
     if (this.my.holding != null || this.my.pid != null) {
       clearTimeout(this.my.timer);
       this.my.timer = 0;
@@ -704,13 +848,35 @@ export class PackClient {
     this.my.pid = null;
   }
 
-  /** Topmost item under a world point, with a forgiving touch radius. */
+  /** The item is over the open bag (where letting go drops it in). */
+  overBag(v) {
+    const b = PACK.bag;
+    return v.x > b.x0 - 4 && v.x < b.x1 + 4 && v.y < b.y1 - 6 && v.y > b.y0 - 150;
+  }
+
+  /** Half the item's height on screen, at its current angle (world px). */
+  halfH(v) {
+    const d = v.def;
+    if (d.shape === 'circle') return d.r;
+    return Math.abs((d.w / 2) * Math.sin(v.a)) + Math.abs((d.h / 2) * Math.cos(v.a));
+  }
+
+  /**
+   * The item under a world point. Forgiving: a thumb near an item gets it,
+   * and items a teammate is already carrying lose to free ones.
+   */
   pick(x, y) {
+    const [pad, wide] = PAD[this.app.device === 'pc' ? 'pc' : 'phone'];
+    const myIdx = this.team.indexOf(this.me);
+    const all = [...this.items.values()].filter((v) => !v.lost && v.init);
+    const free = all.filter((v) => v.holder < 0 || v.holder === myIdx);
+    return this.nearest(free, x, y, pad) || this.nearest(free, x, y, wide) || this.nearest(all, x, y, pad);
+  }
+
+  nearest(list, x, y, pad) {
     let best = null;
     let bestD = Infinity;
-    const pad = this.app.device === 'pc' ? 6 : 16;
-    for (const v of this.items.values()) {
-      if (v.lost || !v.init) continue;
+    for (const v of list) {
       const d = v.def;
       const dx = x - v.x;
       const dy = y - v.y;
@@ -783,13 +949,13 @@ export class PackClient {
         this.sensorUnavailable('No tilt readings from this device. Use the dial.');
       }
     }, 1500);
-    this.renderPanel();
+    this.buildPanel();
   }
 
   sensorUnavailable(msg) {
     this.tilt.sensor = false;
     this.tilt.noSensor = msg;
-    this.renderPanel();
+    this.buildPanel();
   }
 
   onMotion(e) {
@@ -803,12 +969,33 @@ export class PackClient {
     if (this.tilt.invert == null) this.tilt.invert = Math.abs(a) > 2.4;
     if (this.tilt.invert) a = wrapAngle(a + Math.PI);
     this.tilt.raw = a;
-    if (this.amCaptain()) this.setTilt(a);
+    // a held ◀ ▶ button wins over the phone's own tilt
+    if (this.amCaptain() && !this.tilt.hold) this.setTilt(a);
+  }
+
+  disableSensor() {
+    window.removeEventListener('devicemotion', this.onMotion);
+    this.tilt.sensor = false;
+    this.buildPanel();
+  }
+
+  /** Someone without the tilt pressed a tilt control: say who has it. */
+  nudgeNotCaptain() {
+    const now = performance.now();
+    if (now - this.lastNudge < 1500) return;
+    this.lastNudge = now;
+    const cap = this.snap?.team?.cap;
+    sfx.buzz();
+    this.toast(cap ? `${this.app.name(cap).toUpperCase()} IS TILTING` : 'NOT YOUR TURN', 'Your turn comes soon', 'info');
   }
 
   onKey(e) {
     if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
-    if (!this.playing() || !this.amCaptain()) return;
+    if (!this.playing()) return;
+    if (!this.amCaptain()) {
+      if (/^[qeQE]$/.test(e.key) && !e.repeat) this.nudgeNotCaptain();
+      return;
+    }
     if (e.key === 'q' || e.key === 'Q') {
       e.preventDefault();
       this.tilt.keys = -1;
@@ -826,65 +1013,111 @@ export class PackClient {
   }
 
   // ───── HUD ─────
+  // Phone: one sheet at the bottom with the big "do this now" line and the tilt
+  // controls. PC: the same sheet bottom-left, teams bottom-right. Price tags,
+  // hand names and pop-up words float over the 3D scene in their own layers.
   mountHud(root) {
     const pc = this.app.device === 'pc';
     const time = h('span', { class: 'chip pk-time display' });
     const val = h('span', { class: 'chip pk-val' });
     const place = h('span', { class: 'chip pk-place' });
     const deal = h('div', { class: 'pk-deal', 'data-topbar': '' });
-    const toast = h('div', { class: 'pk-toast' }, h('p', { class: 'pt-big display' }), h('p', { class: 'pt-sub' }));
+    const tagLayer = h('div', { class: 'pk-tags', 'aria-hidden': 'true' });
+    const floats = h('div', { class: 'pk-floats', 'aria-hidden': 'true' });
+    const toast = h('div', { class: 'pk-toast', role: 'status' }, h('p', { class: 'pt-big display' }), h('p', { class: 'pt-sub' }));
     const count = h('div', { class: 'pk-count display' });
     const panel = h('div', { class: 'pk-panel sheet', 'data-occlude': '' });
     const board = h('div', { class: 'pk-board', 'data-occlude': '' });
-    const hud = h('div', { class: 'pk-hud' + (pc ? ' pc' : '') }, h('div', { class: 'pk-top', 'data-topbar': '' }, time, val, place), deal, toast, count, panel, board);
+    const hud = h('div', { class: 'pk-hud' + (pc ? ' pc' : '') }, h('div', { class: 'pk-top', 'data-topbar': '' }, time, val, place), deal, tagLayer, floats, toast, count, panel, board);
     root.appendChild(hud);
     root.style.touchAction = 'none';
     this.bindWorld(root);
-    this.hud = { hud, time, val, place, deal, toast, count, panel, board };
-    this.renderPanel();
+    this.hud = { hud, time, val, place, deal, tagLayer, floats, toast, count, panel, board, tags: new Map(), who: new Map(), here: null };
+    this.buildPanel();
     this.updateHud();
     requestAnimationFrame(() => this.fitCamera());
     setTimeout(() => this.fitCamera(), 350);
     setTimeout(() => this.fitCamera(), 700);
-    panel.addEventListener('animationend', () => this.fitCamera());
+    panel.addEventListener('animationend', (ev) => {
+      if (ev.target === panel) this.fitCamera();
+    });
   }
 
   unmountHud() {
-    this.dropMine();
+    this.dropMine(true);
+    this.tilt.hold = 0;
     this.hud = null;
   }
 
   onDevice() {
-    this.renderPanel();
+    this.buildPanel();
   }
 
-  renderPanel() {
+  /** Built once per mount (and on device/sensor changes); frameHud keeps it live. */
+  buildPanel() {
     const e = this.hud;
     if (!e) return;
     const pc = this.app.device === 'pc';
-    const t = this.snap?.team;
-    const cap = this.amCaptain();
-    const capLine = h('div', { class: 'pk-cap' + (cap ? ' me' : '') });
-    const dial = h('div', { class: 'pk-dial' + (cap ? ' live' : ''), role: cap ? 'slider' : 'img', 'aria-label': 'Gravity direction' }, h('span', { class: 'pd-ring' }), h('span', { class: 'pd-ghost' }), h('span', { class: 'pd-needle' }, h('span', { class: 'pd-tip' })), h('span', { class: 'pd-hub' }));
-    if (cap) this.bindDial(dial);
-    const side = h('div', { class: 'pk-side' });
-    if (cap && !pc && !this.tilt.sensor && !this.tilt.noSensor && window.DeviceMotionEvent && !window.isSecureContext) {
-      side.append(h('p', { class: 'pk-help', text: 'Phone tilt needs the secure (https) link. Drag the dial: it does the same.' }));
-    } else if (cap && !pc && !this.tilt.sensor && !this.tilt.noSensor && window.DeviceMotionEvent) {
-      const b = h('button', { class: 'btn btn-gold small pk-enable', type: 'button' }, h('span', { class: 'face', text: 'ENABLE TILT' }));
-      b.addEventListener('click', () => this.enableSensor());
-      side.append(h('p', { class: 'pk-help', text: 'Enable tilt to move the pile with your phone.' }), b);
-    } else if (cap && this.tilt.sensor) side.append(h('p', { class: 'pk-help on', text: 'Tilt your phone. Upside down empties the bag.' }));
-    else if (cap) side.append(h('p', { class: 'pk-help', text: pc ? 'Q / E turn gravity · R resets · or drag the dial' : (this.tilt.noSensor ? `${this.tilt.noSensor}` : 'Drag the dial to turn gravity.') }));
-    else side.append(h('p', { class: 'pk-help', text: 'Everyone can grab. Only the captain tilts.' }));
-    // what scores
-    const list = h('div', { class: 'pk-list' }, ...(this.defs || []).filter((d) => d.value > 0).map((d) => h('span', { class: 'pk-chip', 'data-i': String(d.i) }, h('span', { class: 'pc-n', text: d.name }), h('span', { class: 'pc-v', text: String(d.value) }))), h('span', { class: 'pk-chip junk', text: 'Junk = 0' }));
-    e.panel.replaceChildren(h('div', { class: 'pk-row' }, dial, h('div', { class: 'pk-col' }, capLine, side)), list);
-    e.dial = dial;
-    e.capLine = capLine;
-    e.list = list;
+    const key = (k) => (pc ? h('span', { class: 'pk-key', text: k }) : null);
+    const doEl = h('p', { class: 'pk-do display', 'aria-live': 'polite' });
+    const capLine = h('span', { class: 'pk-cap display' });
+    const left = h('button', { class: 'pk-tbtn', type: 'button', 'aria-label': 'Tilt left' }, h('span', { class: 'pk-arrow', text: '◀' }), key('Q'));
+    const right = h('button', { class: 'pk-tbtn', type: 'button', 'aria-label': 'Tilt right' }, h('span', { class: 'pk-arrow', text: '▶' }), key('E'));
+    const level = h('button', { class: 'pk-tbtn pk-level', type: 'button', 'aria-label': 'Level it' }, h('span', { class: 'pk-lv', text: 'LEVEL' }), key('R'));
+    const dial = h('div', { class: 'pk-dial', role: 'img', 'aria-label': 'Which way things fall' }, h('span', { class: 'pd-ring' }), h('span', { class: 'pd-ghost' }), h('span', { class: 'pd-needle' }, h('span', { class: 'pd-tip' })), h('span', { class: 'pd-hub' }));
+    this.bindHold(left, -1);
+    this.bindHold(right, 1);
+    level.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      if (!this.amCaptain()) return this.nudgeNotCaptain();
+      this.setTilt(0, true);
+      sfx.pop();
+      haptic(10);
+    });
+    level.addEventListener('click', (ev) => {
+      // keyboard activation (Enter / Space on a focused button)
+      if (ev.detail === 0 && this.amCaptain()) this.setTilt(0, true);
+    });
+    this.bindDial(dial);
+    // real phone tilt: only offered where the browser allows it (secure link)
+    let sensor = null;
+    if (!pc && window.DeviceMotionEvent && window.isSecureContext && !this.tilt.noSensor) {
+      sensor = h('button', { class: 'pk-sensor' + (this.tilt.sensor ? ' on' : ''), type: 'button', text: this.tilt.sensor ? 'PHONE TILT: ON' : 'USE PHONE TILT' });
+      sensor.addEventListener('click', () => (this.tilt.sensor ? this.disableSensor() : this.enableSensor()));
+    }
+    const grav = h('div', { class: 'pk-grav' }, h('div', { class: 'pk-capRow' }, capLine, sensor), h('div', { class: 'pk-ctl' }, left, dial, right, level));
+    e.panel.replaceChildren(doEl, grav);
+    Object.assign(e, { doEl, capLine, grav, dial, doText: null });
     this.updateHud();
     requestAnimationFrame(() => this.fitCamera());
+  }
+
+  /** Hold-to-tilt button. Pressing it without the tilt says who has it. */
+  bindHold(btn, dir) {
+    let pid = null;
+    btn.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      if (!this.playing()) return;
+      if (!this.amCaptain()) return this.nudgeNotCaptain();
+      pid = ev.pointerId;
+      try {
+        btn.setPointerCapture(pid);
+      } catch {}
+      this.tilt.hold = dir;
+      btn.classList.add('held');
+      sfx.click();
+      haptic(8);
+    });
+    const up = (ev) => {
+      if (ev.pointerId !== pid) return;
+      pid = null;
+      btn.classList.remove('held');
+      if (this.tilt.hold === dir) {
+        this.tilt.hold = 0;
+        this.setTilt(this.tilt.target, true);
+      }
+    };
+    for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) btn.addEventListener(k, up);
   }
 
   bindDial(dial) {
@@ -898,6 +1131,8 @@ export class PackClient {
     };
     dial.addEventListener('pointerdown', (ev) => {
       ev.preventDefault();
+      if (!this.playing()) return;
+      if (!this.amCaptain()) return this.nudgeNotCaptain();
       pid = ev.pointerId;
       try {
         dial.setPointerCapture(pid);
@@ -920,13 +1155,59 @@ export class PackClient {
   toast(big, sub, kind) {
     const t = this.hud?.toast;
     if (!t) return;
+    // a small moment ("PHEW") never steps on a big one ("BYE BYE, TENT!") right away
+    const prio = { info: 0, meh: 1, good: 2, gold: 2, bad: 3 }[kind] ?? 1;
+    const now = performance.now();
+    if (prio < (this.toastPrio ?? 0) && now < (this.toastHold ?? 0)) return;
+    this.toastPrio = prio;
+    this.toastHold = now + 900;
     setText(t.querySelector('.pt-big'), big);
     setText(t.querySelector('.pt-sub'), sub || '');
+    t.className = `pk-toast ${kind || ''}`;
+    void t.offsetWidth; // restart the pop even when a toast is already up
     t.className = `pk-toast on ${kind || ''}`;
     clearTimeout(this.toastT);
     this.toastT = setTimeout(() => {
       if (this.hud?.toast === t) t.className = `pk-toast ${kind || ''}`;
-    }, 1500);
+    }, 1600);
+  }
+
+  /** World px → screen px (CSS), on the items' plane. */
+  screenAt(x, y, z = 0.5) {
+    _v.set(X(x), Y(y), z).project(this.sc.camera);
+    return [(_v.x * 0.5 + 0.5) * window.innerWidth, (-_v.y * 0.5 + 0.5) * window.innerHeight];
+  }
+
+  /** A goofy word that pops out of the scene and floats up ("+250", "−60"). */
+  floatAt(x, y, text, kind = '') {
+    const e = this.hud;
+    if (!e || this.app.reduced) return;
+    const [sx, sy] = this.screenAt(x, y, 0.8);
+    // several at once (the bag emptying) fan out instead of stacking
+    const now = performance.now();
+    const crowded = now - (this.lastFloat || 0) < 300;
+    this.lastFloat = now;
+    const jx = crowded ? (Math.random() - 0.5) * 70 : 0;
+    const jy = crowded ? (Math.random() - 0.5) * 30 : 0;
+    const el = h('span', { class: `pk-float display ${kind}`, text, style: { left: `${sx + jx}px`, top: `${sy + jy}px` } });
+    e.floats.appendChild(el);
+    const kill = () => el.remove();
+    el.addEventListener('animationend', kill);
+    setTimeout(kill, 1600);
+  }
+
+  /** A tap that missed everything still shows where it landed. */
+  ripple(cx, cy) {
+    const e = this.hud;
+    if (!e || this.app.reduced) return;
+    const el = h('span', { class: 'pk-ripple', style: { left: `${cx}px`, top: `${cy}px` } });
+    e.floats.appendChild(el);
+    el.addEventListener('animationend', () => el.remove());
+    setTimeout(() => el.remove(), 700);
+  }
+
+  bump(amount) {
+    if (!this.app.reduced) this.shake = Math.max(this.shake, amount);
   }
 
   updateHud() {
@@ -934,29 +1215,77 @@ export class PackClient {
     if (!e) return;
     const s = this.app.s;
     if (s.myDeal) {
-      setText(e.deal, this.dealPortrait ? `Secret deal: pack the portrait YOURSELF (gold ring) · +${s.myDeal.reward}` : `Secret deal: ${s.myDeal.text}`);
+      setText(e.deal, this.dealPortrait ? `SECRET: YOU pack ${this.app.starName}’s portrait · +${s.myDeal.reward}` : `Secret deal: ${s.myDeal.text}`);
       e.deal.style.display = '';
     } else e.deal.style.display = 'none';
     e.hud.classList.toggle('has-deal', Boolean(s.myDeal));
     const t = this.snap?.team;
-    setText(e.val, `PACKED ${t ? t.val.toLocaleString('en-US') : 0}${t?.lost ? ` · ${t.lost} LOST` : ''}`);
-    e.val.classList.toggle('lime', Boolean(t && t.val > 0));
-    // checklist
-    if (e.list && t) {
-      for (const chip of e.list.querySelectorAll('.pk-chip[data-i]')) {
-        const v = this.items.get(Number(chip.dataset.i));
-        chip.classList.toggle('ok', Boolean(v?.packed));
-        chip.classList.toggle('lost', Boolean(v?.lost));
-      }
-    }
+    const score = t ? t.score : 0;
+    setText(e.val, `${score.toLocaleString('en-US')} PTS`);
+    e.val.classList.toggle('lime', score > 0);
+    e.val.classList.toggle('neg', score < 0);
     // standings
     const board = this.snap?.board;
     if (board && this.teams.length) {
-      const rows = board.map(([key, score, n], i) => ({ key, score, n, ids: this.teams[i] || [] })).sort((a, b) => b.score - a.score);
+      const rows = board.map(([key, sc, n], i) => ({ key, score: sc, n, ids: this.teams[i] || [] })).sort((a, b) => b.score - a.score);
       const myRank = rows.findIndex((r) => r.ids.includes(this.me)) + 1;
       setText(e.place, rows.length > 1 ? `${ordinal(myRank)} of ${rows.length}` : 'Solo');
       e.board.replaceChildren(h('p', { class: 'pb-head', text: 'Teams' }), ...rows.map((r) => h('p', { class: 'pb-row' + (r.ids.includes(this.me) ? ' me' : '') }, h('span', { text: r.ids.map((id) => this.app.name(id)).join(' & ') }), h('b', { text: r.score.toLocaleString('en-US') }))));
     }
+  }
+
+  /**
+   * The one line that says what to do right now, for this player at this
+   * moment: [text, kind]. Kinds: go (lime), warn (coral, wobbles), meh, ''.
+   */
+  promptFor(t, gt) {
+    const phase = this.app.s?.phase?.name;
+    if (phase === 'countdown') return ['GET READY…', ''];
+    if (!t || phase !== 'play') return ['', ''];
+    const pc = this.app.device === 'pc';
+    const left = this.duration - gt / 1000;
+    const held = this.my.holding != null ? this.items.get(this.my.holding) : null;
+    if (held && !held.lost) {
+      if (left <= 3) return ['LET GO NOW!', 'warn'];
+      if (Math.abs(t.ang) > 1.9) {
+        if (this.amCaptain()) return [pc ? 'LEVEL IT! PRESS R!' : 'LEVEL IT! TAP LEVEL!', 'warn'];
+        return ['HOLD ON! IT’S UPSIDE DOWN!', 'warn'];
+      }
+      if (!this.worth(held.def)) return ['THAT’S JUNK! WORTH ZERO.', 'meh'];
+      const b = PACK.bag;
+      if (this.overBag(held)) return ['LET GO! DROP IT IN!', 'go'];
+      if (held.y + this.halfH(held) < b.y0 + 4) return ['NOW LEFT, OVER THE BAG ←', ''];
+      if (held.x < b.x1 + 30 && held.y > b.y1) return ['GO AROUND THE RIGHT SIDE ↗', ''];
+      return ['LIFT IT UP HIGH ↑', ''];
+    }
+    if (left <= 3) return ['HANDS OFF THE BAG!', 'warn'];
+    const items = [...this.items.values()];
+    // upside down: nothing can be packed until it's turned back
+    if (Math.abs(t.ang) > 1.9) {
+      if (this.amCaptain()) return [pc ? 'LEVEL IT! PRESS R!' : 'LEVEL IT! TAP LEVEL!', 'warn'];
+      return [`${this.app.name(t.cap).toUpperCase()}! TURN IT BACK!`, 'warn'];
+    }
+    if (this.danger) return ['IT’S SLIDING OUT! GRAB IT!', 'warn'];
+    const tg = this.pickTarget();
+    if (tg) return [`DRAG THE ${this.itemName(tg.def)} INTO THE BAG!`, 'go'];
+    const allIn = items.filter((v) => this.worth(v.def)).every((v) => v.packed || v.lost);
+    return [allIn ? 'ALL PACKED! KEEP IT LEVEL!' : 'GUARD THE BAG!', ''];
+  }
+
+  /**
+   * The item my prompt points at: the most valuable free one, sticky until it
+   * is packed or taken. Teammates get different picks so they don't collide.
+   */
+  pickTarget() {
+    const ok = (v) => v && v.init && !v.lost && !v.packed && v.holder < 0 && this.worth(v.def) && !inBag(v.x, v.y);
+    const cur = this.items.get(this.target);
+    if (ok(cur)) return cur;
+    const prio = (v) => (v.def.portrait ? 1000 : v.def.value);
+    const cands = [...this.items.values()].filter(ok).sort((a, b) => prio(b) - prio(a));
+    const myIdx = Math.max(0, this.team.indexOf(this.me));
+    const v = cands[myIdx % Math.max(1, cands.length)] || null;
+    this.target = v ? v.def.i : null;
+    return v;
   }
 
   gtMs() {
@@ -970,11 +1299,47 @@ export class PackClient {
     if (!this.defs) return;
     const t = this.snap?.team;
     const now = performance.now();
-    // keyboard tilt for PC captains (same rate limit as everyone)
-    if (this.tilt.keys && this.amCaptain()) this.setTilt(this.tilt.target + this.tilt.keys * 1.8 * dt);
+    // held ◀ ▶ buttons or Q / E (the server still limits how fast gravity turns)
+    const dir = this.tilt.hold || this.tilt.keys;
+    if (dir && this.amCaptain() && this.playing()) this.setTilt(this.tilt.target + dir * TILT_SPEED * dt);
     let anyPacked = false;
+    const playing = this.playing();
+    const myIdx = this.team.indexOf(this.me);
+    this.danger = null;
     for (const v of this.items.values()) {
       if (!v.init) continue;
+      // near the holes: warn while it slides, cheer if it comes back
+      if (!v.lost) {
+        // only something actually sliding toward a hole counts (not stuff
+        // falling past it when the room flips)
+        const { y0, y1 } = PACK.chute;
+        const vx = (v.x - (v.lx ?? v.x)) / Math.max(dt, 1e-3);
+        v.lx = v.x;
+        const side = v.x < PACK.W / 2 ? -1 : 1;
+        const gap = side < 0 ? v.x : PACK.W - v.x;
+        const atHole = playing && v.holder < 0 && v.y > y0 - 24 && v.y < y1 + 12;
+        const zone = atHole && (v.dz != null ? gap < 60 : gap < 44 && vx * side > 40);
+        if (zone) {
+          v.dz ??= now;
+          if (now - v.dz > 120) this.danger = v;
+        } else if (v.dz != null) {
+          if (playing && now - v.dz > 200 && now - this.lastNear > 2500) {
+            this.lastNear = now;
+            const saver = v.holder >= 0 ? this.team[v.holder] : null;
+            if (saver) {
+              sfx.ding();
+              this.toast(`${saver === this.me ? 'YOU' : this.app.name(saver).toUpperCase()} SAVED IT!`, 'Hero', 'good');
+              crowd.cheer();
+              if (saver === this.me) haptic([10, 20, 10]);
+            } else {
+              sfx.squeak();
+              this.toast('PHEW!', 'So close to the hole', 'info');
+              crowd.ooh();
+            }
+          }
+          v.dz = null;
+        }
+      }
       if (v.lost) {
         if (v.gone > 0 && v.gone < 1) {
           v.gone = Math.min(1, v.gone + dt * 2.5);
@@ -1013,12 +1378,109 @@ export class PackClient {
         v.ring.rotation.z = now / 900;
       }
     }
-    // the bag's lining breathes lime while anything is packed
-    this.lining.emissiveIntensity += ((anyPacked ? 0.1 + Math.sin(now / 300) * 0.03 : 0) - this.lining.emissiveIntensity) * Math.min(1, dt * 4);
+    // the bag's lining breathes lime while anything is packed, and flashes
+    // "here!" while I carry something worth packing
+    const carrying = this.my.holding != null && this.worth(this.items.get(this.my.holding)?.def || {});
+    const glow = carrying ? 0.35 + Math.sin(now / 140) * 0.15 : anyPacked ? 0.1 + Math.sin(now / 300) * 0.03 : 0;
+    this.lining.emissiveIntensity += (glow - this.lining.emissiveIntensity) * Math.min(1, dt * 6);
+    // upside down: everyone screams
+    if (t) {
+      const flip = Math.abs(t.ang) > 2.3;
+      if (flip && !this.flipped && playing) {
+        sfx.whoosh();
+        haptic([20, 30, 20]);
+        this.bump(0.3);
+        crowd.ooh();
+        this.toast('UPSIDE DOWN!!', [...this.items.values()].some((v) => v.packed && !v.lost) ? 'The bag is emptying!' : '', 'bad');
+        this.crewDo('surprised', 'surprised', 900);
+      }
+      this.flipped = flip;
+    }
+    // screen shake (never with reduced motion)
+    const cam = this.sc.camera;
+    if (this.camBase) {
+      if (this.shake > 0 && !this.app.reduced) {
+        this.shake = Math.max(0, this.shake - dt * 1.6);
+        cam.position.set(this.camBase.x + (Math.random() - 0.5) * this.shake * 0.7, this.camBase.y + (Math.random() - 0.5) * this.shake * 0.55, this.camBase.z);
+      } else if (!cam.position.equals(this.camBase)) {
+        this.shake = 0;
+        cam.position.copy(this.camBase);
+      }
+    }
     this.drawHands(t);
     for (const ch of this.crew.values()) ch.update(dt);
     this.sc.labels.update(this.sc.camera);
     this.frameHud(t);
+    this.frameTags(myIdx);
+  }
+
+  /** Price tags on items, names on teammates' hands, "DROP IT HERE" over the bag. */
+  frameTags(myIdx) {
+    const e = this.hud;
+    if (!e) return;
+    const playing = this.playing() || this.app.s?.phase?.name === 'countdown';
+    const reward = this.app.s?.myDeal?.reward;
+    const holding = this.my.holding != null;
+    const tg = !holding && this.playing() ? this.target : null;
+    for (const v of this.items.values()) {
+      let el = e.tags.get(v.def.i);
+      if (!el) {
+        el = h('span', { class: 'pk-tag' });
+        e.tagLayer.appendChild(el);
+        e.tags.set(v.def.i, el);
+      }
+      const mineHeld = v.holder >= 0 && v.holder === myIdx;
+      if (!playing || !v.init || v.lost || v.packed || mineHeld) {
+        if (el.style.display !== 'none') el.style.display = 'none';
+        continue;
+      }
+      if (el.style.display) el.style.display = '';
+      const worth = this.worth(v.def);
+      const deal = v.def.portrait && this.dealPortrait;
+      const isT = tg === v.def.i;
+      const danger = this.danger === v;
+      let text = deal ? `SECRET +${reward || ''}` : worth ? `+${v.def.value}` : 'JUNK';
+      if (isT) text = deal ? `SECRET JOB +${reward || ''}` : `${this.itemName(v.def)} +${v.def.value}`;
+      if (danger) text = worth ? `HELP! +${v.def.value}` : 'BYE?';
+      const cls = `pk-tag${worth ? '' : ' junk'}${deal ? ' gold' : ''}${isT ? ' hint' : ''}${danger ? ' danger' : ''}`;
+      if (el.className !== cls) el.className = cls;
+      setText(el, text);
+      const [sx, sy] = this.screenAt(v.x, v.y - this.halfH(v) + 4);
+      el.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -100%)`;
+    }
+    // teammates' hands carry their names, so "who has the tent" is never a question
+    const live = new Set();
+    for (const v of this.items.values()) {
+      if (v.lost || v.holder < 0 || v.holder === myIdx) continue;
+      const id = this.team[v.holder];
+      const hand = id && this.hands.get(id);
+      if (!hand) continue;
+      live.add(id);
+      let el = e.who.get(id);
+      if (!el) {
+        const p = this.app.player(id);
+        const color = designById(p?.design || 'coral')?.outfit || '#FF6B57';
+        el = h('span', { class: 'pk-who', text: this.app.name(id), style: { '--c': color } });
+        e.tagLayer.appendChild(el);
+        e.who.set(id, el);
+      }
+      const [sx, sy] = this.screenAt(hand.x, hand.y, 0.8);
+      el.style.display = '';
+      el.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -150%)`;
+    }
+    for (const [id, el] of e.who) if (!live.has(id) && el.style.display !== 'none') el.style.display = 'none';
+    // "DROP IT HERE" over the bag while I carry something worth packing
+    const carryingWorth = holding && this.worth(this.items.get(this.my.holding)?.def || {});
+    if (!e.here) {
+      e.here = h('span', { class: 'pk-here display', text: 'DROP IT HERE' });
+      e.tagLayer.appendChild(e.here);
+    }
+    if (carryingWorth && this.playing()) {
+      const b = PACK.bag;
+      const [sx, sy] = this.screenAt((b.x0 + b.x1) / 2, b.y0 - 6);
+      e.here.style.display = '';
+      e.here.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -100%)`;
+    } else if (e.here.style.display !== 'none') e.here.style.display = 'none';
   }
 
   drawHands(t) {
@@ -1093,17 +1555,41 @@ export class PackClient {
     const left = phase === 'play' ? Math.max(0, this.duration - gt / 1000) : this.duration;
     setText(e.time, clock(left));
     e.time.classList.toggle('urgent', phase === 'play' && left <= 10);
-    // gravity dial + captain line
+    // the one big "do this now" line
+    if (e.doEl) {
+      const [txt, kind] = this.promptFor(t, gt);
+      if (e.doText !== txt) {
+        e.doText = txt;
+        e.doEl.textContent = txt;
+        e.doEl.className = `pk-do display ${kind}`;
+        void e.doEl.offsetWidth;
+        e.doEl.classList.add('pop');
+      }
+    }
+    // who tilts the room, and the live tilt controls
     if (e.dial && t) {
       const ang = t.ang;
+      const cap = t.cap === this.me;
       e.dial.style.setProperty('--a', `${(ang * 180) / Math.PI}deg`);
       e.dial.style.setProperty('--g', `${(this.tilt.target * 180) / Math.PI}deg`);
       e.dial.classList.toggle('flipped', Math.abs(ang) > 2.2);
+      e.grav.classList.toggle('me', cap);
+      e.grav.classList.toggle('pc', this.app.device === 'pc');
       const secs = Math.max(0, Math.ceil((t.capEnd - gt) / 1000));
-      const capName = t.cap === this.me ? 'YOU' : this.app.name(t.cap);
-      const txt = t.hand ? `HANDING OVER…` : `${t.cap === this.me ? 'YOU ARE' : `${capName} IS`} TILT CAPTAIN · ${secs}s`;
-      if (e.capLine.textContent !== txt) e.capLine.textContent = txt;
-      if ((t.cap === this.me) !== e.capLine.classList.contains('me')) this.renderPanel();
+      const solo = this.team.length < 2;
+      const capName = this.app.name(t.cap).toUpperCase();
+      // who is up next (team order, the same rotation the server uses when everyone is here)
+      const seg = Math.round(t.capEnd / PACK.captainMs) - 1;
+      const next = this.team[(seg + 1) % Math.max(1, this.team.length)];
+      let txt;
+      if (phase === 'countdown') txt = cap ? 'YOU TILT THE ROOM FIRST' : `${capName} TILTS THE ROOM FIRST`;
+      else if (t.hand) txt = 'SWAPPING…';
+      else if (cap && this.tilt.sensor) txt = solo ? 'TILT YOUR PHONE!' : `TILT YOUR PHONE! · ${secs}s`;
+      else if (cap) txt = solo ? 'YOU TILT THE ROOM' : `YOU TILT THE ROOM · ${secs}s`;
+      else if (next === this.me && secs <= 3) txt = `YOUR TURN TO TILT IN ${secs}…`;
+      else txt = `${capName} TILTS THE ROOM · ${secs}s`;
+      setText(e.capLine, txt);
+      e.capLine.classList.toggle('soon', !cap && next === this.me && secs <= 3 && phase === 'play');
     }
   }
 
@@ -1161,7 +1647,8 @@ export class PackClient {
   }
 
   dispose() {
-    this.dropMine();
+    this.dropMine(true);
+    for (const ch of this.crew?.values?.() || []) clearTimeout(ch.pkT);
     window.removeEventListener('keydown', this.onKey);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.onBlur);
@@ -1176,20 +1663,25 @@ export class PackClient {
   }
 }
 
-// ───── how-to practice: a real little pile, the same grab and tilt ─────
+// ───── how-to practice: the real grab and the real ◀ ▶ tilt, in a tiny room ─────
+// Step 1: drag the WATER (+150) into the bag. Step 2: hold ▶ (or E) and watch
+// the room tip it right back out. Two seconds each, one line of instructions.
 export function packPractice(app) {
-  const { Engine, Bodies, Composite, Body, Constraint } = Matter;
-  const Wd = 240;
-  const Hd = 190;
+  const { Engine, Bodies, Composite, Constraint } = Matter;
+  const Wd = 220;
+  const Hd = 130;
+  const pc = app.device === 'pc';
   const canvas = h('canvas', { class: 'pp-canvas', width: Wd * 2, height: Hd * 2 });
-  const prompt = h('p', { class: 'sp-prompt' });
-  const dial = h('div', { class: 'pk-dial live small' }, h('span', { class: 'pd-ring' }), h('span', { class: 'pd-needle' }, h('span', { class: 'pd-tip' })), h('span', { class: 'pd-hub' }));
-  const line = h('p', { class: 'pp-line' });
-  const el = h('div', { class: 'practice pk-practice' }, h('p', { class: 'eyebrow', text: 'Try it: grab, carry, tilt' }), prompt, h('div', { class: 'pp-row' }, canvas, dial), line);
+  const prompt = h('p', { class: 'pp-prompt display' });
+  const mk = (dir) =>
+    h('button', { class: 'pk-tbtn pp-tbtn', type: 'button', 'aria-label': dir < 0 ? 'Tilt left' : 'Tilt right' }, h('span', { class: 'pk-arrow', text: dir < 0 ? '◀' : '▶' }), pc ? h('span', { class: 'pk-key', text: dir < 0 ? 'Q' : 'E' }) : null);
+  const left = mk(-1);
+  const right = mk(1);
+  const el = h('div', { class: 'practice pk-practice' }, h('p', { class: 'eyebrow', text: 'Try it: drag, then tilt' }), prompt, h('div', { class: 'pp-row' }, canvas, h('div', { class: 'pp-btns' }, left, right)));
   const engine = Engine.create();
   engine.gravity.scale = 0.001;
   const st = { isStatic: true };
-  const bag = { x0: 14, x1: 112, y0: 46, y1: 100 };
+  const bag = { x0: 12, x1: 92, y0: 44, y1: 96 };
   Composite.add(engine.world, [
     Bodies.rectangle(Wd / 2, Hd + 10, Wd + 40, 20, st),
     Bodies.rectangle(Wd / 2, -10, Wd + 40, 20, st),
@@ -1199,27 +1691,46 @@ export function packPractice(app) {
     Bodies.rectangle(bag.x0 - 4, (bag.y0 + bag.y1) / 2 + 4, 8, bag.y1 - bag.y0 + 8, st),
     Bodies.rectangle(bag.x1 + 4, (bag.y0 + bag.y1) / 2 + 4, 8, bag.y1 - bag.y0 + 8, st),
   ]);
-  const water = Bodies.rectangle(160, 160, 18, 38, { density: 0.0016, friction: 0.6, chamfer: { radius: 4 } });
-  const ball = Bodies.circle(200, 170, 15, { density: 0.006, friction: 0.3 });
-  const box = Bodies.rectangle(120, 170, 44, 30, { density: 0.0018, friction: 0.6, chamfer: { radius: 4 } });
+  const water = Bodies.rectangle(126, 108, 16, 34, { density: 0.0016, friction: 0.6, chamfer: { radius: 4 } });
+  const box = Bodies.rectangle(160, 114, 36, 26, { density: 0.0018, friction: 0.6, chamfer: { radius: 4 } });
+  const ball = Bodies.circle(203, 116, 12, { density: 0.006, friction: 0.3 });
   Composite.add(engine.world, [water, ball, box]);
   const bodies = [
-    { b: water, fill: '#7FD4FF', label: 'WATER' },
-    { b: box, fill: '#3B3566', label: 'FOG' },
-    { b: ball, fill: '#3A1E9E', label: '' },
+    { b: water, fill: '#7FD4FF', label: '', tag: '+150', good: true },
+    { b: box, fill: '#3B3566', label: 'FOG', tag: 'JUNK' },
+    { b: ball, fill: '#3A1E9E', label: '', tag: 'JUNK' },
   ];
   let grab = null;
   let angle = 0;
-  let packed = false;
-  let flipped = false;
+  let hold = 0;
+  let step = 0; // 0 drag the water in · 1 tilt · 2 done
   let packedSince = null;
+  let doneAt = 0;
+  let pop = null; // { text, x, y, t }
+  const paint = () => {
+    prompt.classList.toggle('done', step === 2);
+    el.classList.toggle('step1', step === 1);
+    if (step === 0) prompt.textContent = pc ? 'Click + drag the WATER (+150) into the bag' : 'Drag the WATER (+150) into the bag';
+    else if (step === 1) prompt.textContent = pc ? 'Nice! Now HOLD E to tilt the room' : 'Nice! Now HOLD ▶ to tilt the room';
+    else prompt.textContent = 'SPLASH! Tilting dumps the bag. Got it!';
+  };
+  paint();
   const toLocal = (e) => {
     const r = canvas.getBoundingClientRect();
     return { x: ((e.clientX - r.left) / r.width) * Wd, y: ((e.clientY - r.top) / r.height) * Hd };
   };
   canvas.addEventListener('pointerdown', (e) => {
     const p = toLocal(e);
-    const hit = Matter.Query.point(bodies.map((x) => x.b), p)[0] || bodies.map((x) => x.b).find((b) => Math.hypot(b.position.x - p.x, b.position.y - p.y) < 26);
+    // forgiving: the nearest item within a thumb's reach
+    let hit = null;
+    let best = 30;
+    for (const { b } of bodies) {
+      const d = Matter.Query.point([b], p).length ? 0 : Math.hypot(b.position.x - p.x, b.position.y - p.y);
+      if (d < best) {
+        best = d;
+        hit = b;
+      }
+    }
     if (!hit) return;
     e.preventDefault();
     try {
@@ -1232,72 +1743,86 @@ export function packPractice(app) {
   canvas.addEventListener('pointermove', (e) => {
     if (grab) grab.pointA = toLocal(e);
   });
-  const let_go = () => {
+  const letGo = () => {
     if (!grab) return;
     Composite.remove(engine.world, grab);
     grab = null;
   };
-  for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(k, let_go);
-  // the practice dial (and a real phone tilt, if allowed) turns gravity
-  let dpid = null;
-  dial.addEventListener('pointerdown', (e) => {
-    dpid = e.pointerId;
-    try {
-      dial.setPointerCapture(dpid);
-    } catch {}
-    turn(e);
-  });
-  const turn = (e) => {
-    if (e.pointerId !== dpid) return;
-    const r = dial.getBoundingClientRect();
-    angle = Math.atan2(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
-  };
-  dial.addEventListener('pointermove', turn);
-  for (const k of ['pointerup', 'pointercancel']) dial.addEventListener(k, () => (dpid = null));
-  const motion = (e) => {
-    const g = e.accelerationIncludingGravity;
-    if (!g) return;
-    const a = tiltAngleFromMotion(g.x, g.y, screen.orientation?.angle ?? 0);
-    if (a != null && dpid == null) angle = a;
-  };
-  window.addEventListener('devicemotion', motion);
+  for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(k, letGo);
+  // the same hold-to-tilt buttons as the real game
+  for (const [b, dir] of [[left, -1], [right, 1]]) {
+    let pid = null;
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      pid = e.pointerId;
+      try {
+        b.setPointerCapture(pid);
+      } catch {}
+      hold = dir;
+      b.classList.add('held');
+      sfx.click();
+    });
+    const up = (e) => {
+      if (e.pointerId !== pid) return;
+      pid = null;
+      b.classList.remove('held');
+      if (hold === dir) hold = 0;
+    };
+    for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(k, up);
+  }
   const keys = (e) => {
     if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
-    if (e.key === 'q' || e.key === 'Q') angle -= 0.35;
-    else if (e.key === 'e' || e.key === 'E') angle += 0.35;
+    if (e.key === 'q' || e.key === 'Q') hold = -1;
+    else if (e.key === 'e' || e.key === 'E') hold = 1;
     else if (e.key === 'r' || e.key === 'R') angle = 0;
   };
-  window.addEventListener('keydown', keys);
-  const ctx = canvas.getContext('2d');
-  const paint = () => {
-    const pc = app.device === 'pc';
-    if (!packed) prompt.textContent = pc ? 'Drag the WATER into the suitcase.' : 'Hold the WATER and drag it into the suitcase.';
-    else if (!flipped) prompt.textContent = pc ? 'Now press E until it is upside down.' : 'Now turn your phone upside down. (Or spin the dial.)';
-    else prompt.textContent = 'That is the game. Pack the useful stuff. Mind the chutes.';
+  const keysUp = (e) => {
+    if (['q', 'Q', 'e', 'E'].includes(e.key)) hold = 0;
   };
-  paint();
+  window.addEventListener('keydown', keys);
+  window.addEventListener('keyup', keysUp);
+  const ctx = canvas.getContext('2d');
+  const pill = (x, y, text, bg, fg) => {
+    ctx.font = '800 9px "DM Sans Variable", sans-serif';
+    const w = ctx.measureText(text).width + 10;
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.roundRect?.(x - w / 2, y - 12, w, 12, 6);
+    if (!ctx.roundRect) ctx.rect(x - w / 2, y - 12, w, 12);
+    ctx.fill();
+    ctx.fillStyle = fg;
+    ctx.textAlign = 'center';
+    ctx.fillText(text, x, y - 3);
+  };
   const off = onFrame((dt) => {
+    const now = performance.now();
+    angle = wrapAngle(angle + hold * TILT_SPEED * dt);
+    // after the demo dump, the room rights itself so they can play again
+    if (step === 2 && now - doneAt > 2200 && !hold) angle *= Math.max(0, 1 - dt * 4);
     engine.gravity.x = Math.sin(angle);
     engine.gravity.y = Math.cos(angle);
     Engine.update(engine, Math.min(33, dt * 1000));
     const p = water.position;
     const inside = p.x > bag.x0 && p.x < bag.x1 && p.y > bag.y0 && p.y < bag.y1 && !grab;
     if (inside && water.speed < 1) {
-      packedSince ??= performance.now();
-      if (!packed && performance.now() - packedSince > 600) {
-        packed = true;
+      packedSince ??= now;
+      if (step === 0 && now - packedSince > 500) {
+        step = 1;
         sfx.ding();
+        sfx.good(2);
+        pop = { text: '+150', x: p.x, y: p.y - 20, t: now, c: '#C5F23A' };
         app.stage.express(app.s.you, 'happy', 0.8);
         paint();
       }
     } else packedSince = null;
-    if (packed && !flipped && Math.abs(wrapAngle(angle)) > 2.5) {
-      flipped = true;
-      line.textContent = 'The producers appreciate your willingness to follow terrible instructions.';
-      sfx.boing?.();
+    if (step === 1 && Math.abs(angle) > 2.2) {
+      step = 2;
+      doneAt = now;
+      sfx.whoosh();
+      setTimeout(() => sfx.splat(), 250);
+      pop = { text: 'SPLASH!', x: Wd / 2, y: Hd / 2, t: now, c: '#FF6B57' };
       paint();
     }
-    dial.style.setProperty('--a', `${(angle * 180) / Math.PI}deg`);
     // draw
     ctx.setTransform(2, 0, 0, 2, 0, 0);
     ctx.fillStyle = '#271A86';
@@ -1308,32 +1833,51 @@ export function packPractice(app) {
     ctx.fillRect(bag.x0 - 8, bag.y1, bag.x1 - bag.x0 + 16, 8);
     ctx.fillRect(bag.x0 - 8, bag.y0, 8, bag.y1 - bag.y0 + 8);
     ctx.fillRect(bag.x1, bag.y0, 8, bag.y1 - bag.y0 + 8);
+    ctx.fillStyle = 'rgba(255,244,224,0.55)';
+    ctx.font = '11px "Lilita One", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('BAG', (bag.x0 + bag.x1) / 2, bag.y1 - 6);
+    // step 1: a bouncing arrow says "here"
+    if (step === 0) {
+      const bob = Math.sin(now / 160) * 3;
+      ctx.fillStyle = '#C5F23A';
+      ctx.beginPath();
+      const ax = grab ? (bag.x0 + bag.x1) / 2 : water.position.x;
+      const ay = grab ? bag.y0 - 8 + bob : water.position.y - 34 + bob;
+      ctx.moveTo(ax - 6, ay - 8);
+      ctx.lineTo(ax + 6, ay - 8);
+      ctx.lineTo(ax, ay);
+      ctx.fill();
+    }
     for (const { b, fill, label } of bodies) {
       ctx.save();
       ctx.translate(b.position.x, b.position.y);
-      ctx.rotate(b.angle);
       ctx.fillStyle = fill;
       if (b.circleRadius) {
         ctx.beginPath();
         ctx.arc(0, 0, b.circleRadius, 0, Math.PI * 2);
         ctx.fill();
       } else {
-        const w = b.bounds.max.x - b.bounds.min.x;
         const vs = b.vertices.map((v) => ({ x: v.x - b.position.x, y: v.y - b.position.y }));
-        ctx.rotate(-b.angle);
         ctx.beginPath();
         vs.forEach((v, i) => (i ? ctx.lineTo(v.x, v.y) : ctx.moveTo(v.x, v.y)));
         ctx.closePath();
         ctx.fill();
-        void w;
       }
       if (label) {
-        ctx.fillStyle = '#FFF4E0';
+        ctx.rotate(b.angle);
+        ctx.fillStyle = '#C5F23A';
         ctx.font = '9px "Lilita One", sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(label, 0, 3);
       }
       ctx.restore();
+    }
+    // price tags stay upright, like the real game's
+    for (const { b, tag, good } of bodies) {
+      if (b === water && step > 0 && step < 2) continue;
+      const top = b.bounds.min.y;
+      pill(b.position.x, top - 2, tag, good ? '#C5F23A' : 'rgba(18,11,51,0.85)', good ? '#1B1147' : 'rgba(255,244,224,0.7)');
     }
     if (grab) {
       ctx.strokeStyle = 'rgba(197,242,58,0.8)';
@@ -1343,15 +1887,38 @@ export function packPractice(app) {
       ctx.lineTo(grab.bodyB.position.x, grab.bodyB.position.y);
       ctx.stroke();
     }
+    // which way things fall
+    ctx.save();
+    ctx.translate(Wd - 16, 16);
+    ctx.rotate(-angle);
+    ctx.fillStyle = Math.abs(angle) > 1.2 ? '#FF6B57' : 'rgba(255,244,224,0.5)';
+    ctx.fillRect(-2, -8, 4, 10);
+    ctx.beginPath();
+    ctx.moveTo(-6, 2);
+    ctx.lineTo(6, 2);
+    ctx.lineTo(0, 10);
+    ctx.fill();
+    ctx.restore();
+    if (pop) {
+      const k = (now - pop.t) / 900;
+      if (k >= 1) pop = null;
+      else {
+        ctx.globalAlpha = 1 - k;
+        ctx.fillStyle = pop.c;
+        ctx.font = `${16 + 6 * Math.sin(Math.min(1, k * 3) * Math.PI * 0.5)}px "Lilita One", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText(pop.text, pop.x, pop.y - k * 18);
+        ctx.globalAlpha = 1;
+      }
+    }
   });
   return {
     el,
     dispose() {
       off();
-      window.removeEventListener('devicemotion', motion);
       window.removeEventListener('keydown', keys);
+      window.removeEventListener('keyup', keysUp);
       Engine.clear(engine);
     },
   };
 }
-

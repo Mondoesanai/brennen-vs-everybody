@@ -9,7 +9,9 @@ import { RACE, newRunner, applyTap, applyAction, stepRunner, isAir, isDuck, isSt
 import { GestureClassifier } from '../../../shared/gesture.js';
 import { send, serverNow, net } from '../net.js';
 import { h, setText } from '../ui/dom.js';
-import { sfx, haptic } from '../audio.js';
+import { sfx, haptic, crowd } from '../audio.js';
+
+const OOFS = ['OOF!', 'BONK!', 'SPLAT!', 'OUCH!', 'WHOOPS!', 'NOT LIKE THIS'];
 import { ordinal, clock } from '../ui/util.js';
 
 const W = 2.35; // lane width
@@ -349,6 +351,7 @@ export class RaceClient {
       if (!r) continue;
       if (r.hits != null && hits > r.hits && id !== you) {
         this.knock(r.lane, id);
+        crowd.laugh({ gap: 4, gain: 0.55 });
       }
       r.srv = { d, v, flags, fin, t: snap.t };
       r.hits = hits;
@@ -395,7 +398,8 @@ export class RaceClient {
   }
 
   hitFx() {
-    sfx.thud();
+    sfx.splat();
+    crowd.laugh({ gap: 4, gain: 0.55 });
     haptic(40);
     this.shake = this.app.reduced ? 0 : 0.35;
     this.me()?.ch.squash(-0.6);
@@ -544,6 +548,7 @@ export class RaceClient {
     if (this.finishedShown) return;
     this.finishedShown = true;
     sfx.fanfare();
+    crowd.airhorn();
     sfx.crowd(true);
     haptic([30, 50, 30]);
   }
@@ -562,13 +567,30 @@ export class RaceClient {
     const padLabel = h('span', { class: 'pad-label display', text: pc ? 'MASH SPACE' : 'TAP TAP TAP' });
     const speedRing = h('div', { class: 'speed-ring', html: '<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="sr-bg"/><circle cx="60" cy="60" r="52" class="sr-fg" pathLength="100"/></svg>' });
     const pad = h('div', { class: 'rh-pad' }, speedRing, h('div', { class: 'pad-btn' }, padLabel));
-    const hint = h('div', { class: 'rh-hint' }, pc ? 'W / ↑ jump · S / ↓ duck' : 'swipe ↑ jump · swipe ↓ duck');
+    const hint = h('div', { class: 'rh-hint' }, pc ? 'W / ↑ jump · S / ↓ duck' : 'or swipe ↑ / ↓');
+    // Big, obvious side buttons: nobody has to discover a swipe mid-race.
+    const sideBtn = (kind, arrow, label) => {
+      const b = h('button', { class: `rh-side ${kind}`, type: 'button', 'aria-label': label }, h('span', { class: 'rs-arrow', text: arrow }), h('span', { class: 'rs-label display', text: label }));
+      b.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        b.classList.remove('hit');
+        void b.offsetWidth;
+        b.classList.add('hit');
+        setTimeout(() => b.classList.remove('hit'), 140);
+        this.action(kind);
+      });
+      return b;
+    };
+    const duckBtn = sideBtn('duck', '↓', 'DUCK');
+    const jumpBtn = sideBtn('jump', '↑', 'JUMP');
     const flash = h('div', { class: 'rh-flash' });
-    const hud = h('div', { class: 'race-hud' + (pc ? ' pc' : '') }, h('div', { class: 'rh-top' }, time, place, rival), rail, cue, count, finish, deal, flash, h('div', { class: 'rh-bottom' }, pad, hint));
+    const hud = h('div', { class: 'race-hud' + (pc ? ' pc' : '') }, h('div', { class: 'rh-top' }, time, place, rival), rail, cue, count, finish, deal, flash, h('div', { class: 'rh-bottom' }, h('div', { class: 'rh-row' }, duckBtn, pad, jumpBtn), hint));
     root.appendChild(hud);
-    this.hudEls = { hud, time, place, rival, rail, cue, count, finish, deal, pad, speedRing, flash, railDots: new Map() };
+    this.hudEls = { hud, time, place, rival, rail, cue, count, finish, deal, pad, speedRing, flash, duckBtn, jumpBtn, railDots: new Map() };
     this.flashHit = () => {
       flash.classList.remove('on');
+      flash.textContent = OOFS[Math.floor(Math.random() * OOFS.length)];
       void flash.offsetWidth;
       flash.classList.add('on');
     };
@@ -701,8 +723,14 @@ export class RaceClient {
         if (show) {
           e.cue.className = `rh-cue on ${ob.type}`;
           e.cue.innerHTML = '';
-          e.cue.append(h('span', { class: 'cue-arrow', text: ob.type === 'low' ? '↑' : '↓' }), h('span', { class: 'cue-txt display', text: ob.type === 'low' ? (pc ? 'JUMP · W' : 'SWIPE UP') : pc ? 'DUCK · S' : 'SWIPE DOWN' }));
-        } else e.cue.className = 'rh-cue';
+          e.cue.append(h('span', { class: 'cue-arrow', text: ob.type === 'low' ? '↑' : '↓' }), h('span', { class: 'cue-txt display', text: ob.type === 'low' ? (pc ? 'JUMP · W' : 'JUMP!') : pc ? 'DUCK · S' : 'DUCK!' }));
+          e.jumpBtn.classList.toggle('want', ob.type === 'low');
+          e.duckBtn.classList.toggle('want', ob.type !== 'low');
+        } else {
+          e.cue.className = 'rh-cue';
+          e.jumpBtn.classList.remove('want');
+          e.duckBtn.classList.remove('want');
+        }
       }
       if (show) e.cue.style.setProperty('--k', String(1 - Math.max(0, dist) / lead));
     } else if (this.lastCue) {
@@ -742,8 +770,8 @@ export function racePractice(app) {
   const done = { tap: 0, jump: false, duck: false };
   const chips = {
     tap: h('span', { class: 'p-chip' }),
-    jump: h('span', { class: 'p-chip' }),
-    duck: h('span', { class: 'p-chip' }),
+    jump: h('button', { class: 'p-chip p-btn jump', type: 'button' }),
+    duck: h('button', { class: 'p-chip p-btn duck', type: 'button' }),
   };
   const pad = h('div', { class: 'practice-pad', tabindex: '0', 'aria-label': 'Practice pad' }, h('span', { class: 'pp-txt display' }));
   const el = h('div', { class: 'practice' }, h('p', { class: 'eyebrow', text: 'Try it' }), pad, h('div', { class: 'p-chips' }, chips.tap, chips.jump, chips.duck));
@@ -751,11 +779,11 @@ export function racePractice(app) {
   const paint = () => {
     chips.tap.textContent = done.tap >= 5 ? '✓ Run' : `Run ${done.tap}/5`;
     chips.tap.classList.toggle('ok', done.tap >= 5);
-    chips.jump.textContent = done.jump ? '✓ Jump' : 'Jump';
+    chips.jump.textContent = done.jump ? '✓ JUMP' : '↑ JUMP';
     chips.jump.classList.toggle('ok', done.jump);
-    chips.duck.textContent = done.duck ? '✓ Duck' : 'Duck';
+    chips.duck.textContent = done.duck ? '✓ DUCK' : '↓ DUCK';
     chips.duck.classList.toggle('ok', done.duck);
-    pad.querySelector('.pp-txt').textContent = pc() ? 'SPACE · W · S' : 'TAP · SWIPE ↑ · SWIPE ↓';
+    pad.querySelector('.pp-txt').textContent = pc() ? 'SPACE · W · S' : 'TAP HERE TO RUN';
   };
   paint();
   let runTimer = null;
@@ -779,6 +807,12 @@ export function racePractice(app) {
     runTimer = setTimeout(() => app.stage.act(meId, 'idle'), 650);
     paint();
   };
+  for (const k of ['jump', 'duck']) {
+    chips[k].addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      doAct(k);
+    });
+  }
   const gc = new GestureClassifier();
   pad.addEventListener('pointerdown', (e) => {
     try {

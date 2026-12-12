@@ -7,7 +7,7 @@ import { sfx, haptic, crowd } from '../audio.js';
 import { muteButton } from './screens-entry.js';
 import { gearButton } from './screens-lobby.js';
 import { demo } from './demos.js';
-import { GAMES, PRODUCER } from '../../../shared/games.js';
+import { GAMES, PRODUCER, EXCUSES } from '../../../shared/games.js';
 import { TEACH } from '../../../shared/teach.js';
 import { fmtPoints } from '../../../shared/scoring.js';
 import { practiceFor } from '../games/index.js';
@@ -66,11 +66,19 @@ export function matchBar(app) {
       if (!m) return;
       const g = GAMES[m.game];
       setText(round, roundLabel(m));
+      if (app.tv) {
+        // the TV has no score: show who's leading instead
+        const lead = m.roster.slice().sort((a, b) => (m.totals[b] ?? 0) - (m.totals[a] ?? 0))[0];
+        score.style.display = 'none';
+        tokens.style.display = 'none';
+        setText(gap, lead && (m.totals[lead] ?? 0) > 0 ? `Leader: ${app.name(lead)} · ${fmt(m.totals[lead])}` : 'Room ' + app.s.code);
+        return;
+      }
       const mine = m.totals[app.s.you] ?? 0;
-      setText(score, fmt(mine));
+      setText(score, `${fmt(mine)} pts`);
       if (app.isStar) {
         const ahead = m.roster.filter((id) => (m.totals[id] ?? 0) > mine).length;
-        setText(gap, ahead ? `${ahead} ahead of you` : 'Nobody ahead');
+        setText(gap, ahead ? `${ahead} ahead of you` : 'Nobody ahead of you');
         tokens.style.display = '';
         tokens.replaceChildren(...Array.from({ length: PRODUCER.startTokens }, (_, i) => h('span', { class: 'tok' + (i < m.tokens ? ' on' : '') })));
       } else {
@@ -99,15 +107,17 @@ export function introScreen(app) {
   reel.push(g.title.toUpperCase());
   const strip = h('div', { class: 'slot-strip' }, ...reel.map((txt) => h('div', { class: 'slot-item display', text: txt })));
   const verb = h('p', { class: 'slot-verb display', text: app.sub(t?.verb || '') });
+  const joke = s.phase.line ? h('p', { class: 'slot-joke', text: s.phase.line }) : null;
   const el = h(
     'section',
     { class: 'intro intro-slot' + (app.reduced ? ' reduced' : '') },
     h(
       'div',
       { class: 'slot-card' },
-      h('p', { class: 'slot-round display', text: g.finale ? 'ONE MORE THING…' : `GAME ${s.match.round + 1} OF ${total}` }),
+      h('p', { class: 'slot-round display', text: g.finale ? 'ONE LAST TWIST…' : `GAME ${s.match.round + 1} OF ${total}` }),
       h('div', { class: 'slot-window' }, strip),
       verb,
+      joke,
     ),
   );
   el.style.setProperty('--n', String(reel.length - 1));
@@ -280,7 +290,7 @@ function pledgeBlock(app) {
         : h(
             'div',
             { class: 'pledge-row' },
-            ...['TRUST ME', 'I WOULD NEVER', 'NO PROMISES'].map((t) => btn(t, { variant: t === 'NO PROMISES' ? 'ink' : 'cream', small: true, onClick: () => { send({ t: 'pledge', text: t }); sfx.pop(); } })),
+            ...['PINKY PROMISE', 'I WOULD NEVER', 'NO COMMENT'].map((t) => btn(t, { variant: t === 'NO COMMENT' ? 'ink' : 'cream', small: true, onClick: () => { send({ t: 'pledge', text: t }); sfx.pop(); } })),
           ),
     );
   };
@@ -304,7 +314,7 @@ export function producerScreen(app) {
     const pv = app.s.producer;
     if (!pv) return;
     if (pv.decided) {
-      body.replaceChildren(h('div', { class: 'booth sheet' }, h('p', { class: 'eyebrow', text: 'Producer booth' }), h('h2', { class: 'h-m', text: 'Done. Act natural.' }), h('p', { class: 'muted', text: 'Everyone else is staring at a production break.' })));
+      body.replaceChildren(h('div', { class: 'booth sheet' }, h('p', { class: 'eyebrow', text: 'Producer booth' }), h('h2', { class: 'h-m', text: 'Done. Act natural.' }), h('p', { class: 'muted', text: 'Put the phone down. Whistle a little.' })));
       return;
     }
     const offer = pv.offers.find((o) => o.tier === tier) || pv.offers[0];
@@ -327,15 +337,15 @@ export function producerScreen(app) {
       h(
         'div',
         { class: 'booth sheet' },
-        h('div', { class: 'pick-head' }, h('div', {}, h('p', { class: 'eyebrow gold', text: 'Producer booth · only you see this' }), h('h2', { class: 'h-m', text: 'Fund a secret deal?' })), timer.el),
-        h('div', { class: 'tokens-row' }, h('span', { class: 'muted', text: 'Your budget' }), ...Array.from({ length: PRODUCER.startTokens }, (_, i) => h('span', { class: 'tok big' + (i < pv.tokens - pv.reserved ? ' on' : '') }))),
+        h('div', { class: 'pick-head' }, h('div', {}, h('p', { class: 'eyebrow gold', text: 'SECRET · HIDE YOUR PHONE' }), h('h2', { class: 'h-m', text: 'Bribe someone to mess up?' })), timer.el),
+        h('div', { class: 'tokens-row' }, h('span', { class: 'muted', text: 'Bribes left' }), ...Array.from({ length: PRODUCER.startTokens }, (_, i) => h('span', { class: 'tok big' + (i < pv.tokens - pv.reserved ? ' on' : '') }))),
         h(
           'div',
           { class: 'deal-card' },
           h('div', { class: 'deal-amt display', text: `${fmt(offer.reward)}` }),
-          h('div', {}, h('p', { class: 'deal-short display', text: offer.short }), h('p', { class: 'deal-txt', text: offer.text }), h('p', { class: 'deal-cost', text: `Costs ${offer.cost} token${offer.cost > 1 ? 's' : ''}. Paid by the show, only if they really do it.` })),
+          h('div', {}, h('p', { class: 'deal-short display', text: offer.short }), h('p', { class: 'deal-txt', text: offer.text }), h('p', { class: 'deal-cost', text: `They get paid only if they really do it. The show pays, not you. Uses ${offer.cost} bribe${offer.cost > 1 ? 's' : ''}.` })),
         ),
-        h('p', { class: 'eyebrow', text: 'Offer it to' }),
+        h('p', { class: 'eyebrow', text: 'Who do you corrupt?' }),
         people,
         h(
           'div',
@@ -415,10 +425,27 @@ export function offerScreen(app) {
           body.replaceChildren(h('div', { class: 'booth sheet' }, h('p', { class: 'eyebrow gold', text: 'Producer booth' }), h('h2', { class: 'h-m', text: s.myOffer.status === 'waiting' ? `Waiting on ${app.name(s.myOffer.recipientId)}…` : s.myOffer.status === 'accepted' ? `${app.name(s.myOffer.recipientId)} took the deal.` : `${app.name(s.myOffer.recipientId)} said no.` }), h('p', { class: 'muted', text: 'Keep a straight face.' })));
         }
       } else {
-        if (mode !== 'bumper') {
-          mode = 'bumper';
+        // Everyone else gets a decoy that looks like the real thing from
+        // across the room, so nobody can spot who was bribed by their screen.
+        if (mode !== 'decoy') {
+          mode = 'decoy';
           pledge = pledgeBlock(app);
-          body.replaceChildren(bumper(app, pledge));
+          let shifty = 0;
+          const shiftyLines = ['Good. Very shifty.', 'Too shifty. Dial it back.', 'Now look at someone else.', 'Perfect. Nobody suspects you.'];
+          const note = h('p', { class: 'offer-fine', text: 'No deal for you this time. Somebody else got one.' });
+          body.replaceChildren(
+            h(
+              'div',
+              { class: 'offer-card decoy glitch-in' },
+              h('p', { class: 'offer-eyebrow', text: 'PRIVATE OFFER · ONLY YOU CAN SEE THIS' }),
+              h('h2', { class: 'offer-amt display', text: 'NOTHING.' }),
+              h('h3', { class: 'offer-short display', text: 'LOOK SHIFTY ANYWAY' }),
+              note,
+              h('div', { class: 'offer-actions' }, btn('LOOK SHIFTY', { variant: 'gold', big: true, block: true, onClick: () => { sfx.squeak(); haptic(12); setText(note, shiftyLines[shifty++ % shiftyLines.length]); } })),
+              pledge,
+              h('div', { class: 'offer-timer' }, timer.el),
+            ),
+          );
         } else pledge?.paint?.();
       }
     },
@@ -427,11 +454,28 @@ export function offerScreen(app) {
 
 // ───────────────────────── reveal (race) ─────────────────────────
 export function revealScreen(app) {
-  const g = app.gameDef();
-  const [a, b] = (g.reveal || 'GOOD CHOICE. NOW BEAT THEM.').split('. ');
-  const el = h('section', { class: 'reveal' }, h('div', { class: 'stamp s1 display', text: a + '.' }), h('div', { class: 'stamp s2 display extrude', text: b }));
-  sfx.boing();
-  setTimeout(() => sfx.thud(), 900);
+  const s = app.s;
+  const mine = (s.match?.myGroup || []).filter((id) => id !== s.you);
+  const names = mine.map((id) => app.name(id).toUpperCase());
+  const who = names.length ? names.join(' & ') : 'YOUR PARTNER';
+  const plural = names.length > 1;
+  const vs = mine.length
+    ? h('div', { class: 'vs-row' }, face(app, s.you, 96, 'surprised'), h('span', { class: 'vs-badge display', text: 'VS' }), ...mine.slice(0, 2).map((id) => face(app, id, 96, 'smug')))
+    : h('div', { class: 'vs-row' }, ...(s.match?.groups || []).slice(0, 4).map((g) => h('div', { class: 'vs-pair' }, face(app, g[0], 56, 'surprised'), h('span', { class: 'vs-badge small display', text: 'VS' }), face(app, g[1], 56, 'smug'))));
+  const el = h(
+    'section',
+    { class: 'reveal reveal-vs' },
+    h('div', { class: 'stamp s1 display', text: 'SURPRISE!' }),
+    vs,
+    h('div', { class: 'stamp s2 display extrude', text: mine.length ? `${who} ${plural ? 'ARE YOUR OPPONENTS' : 'IS YOUR OPPONENT'}.` : 'YOUR PARTNER IS YOUR OPPONENT.' }),
+    h('p', { class: 'vs-sub', text: 'You picked them. We just made it awkward.' }),
+  );
+  sfx.glitch();
+  crowd.ooh();
+  setTimeout(() => {
+    sfx.thud();
+    crowd.laugh({ gain: 0.6 });
+  }, 1100);
   return { el };
 }
 
@@ -504,12 +548,21 @@ export function resultsScreen(app) {
   const myTotal = r.standings.find((x) => x.id === s.you)?.total ?? 0;
   const starTotal = r.standings.find((x) => x.id === s.starId)?.total ?? 0;
   let gapText;
+  const STAR = app.starName.toUpperCase();
+  const rot = (arr) => arr[(s.match?.round || 0) % arr.length];
   if (app.isStar) {
     const ahead = r.standings.filter((x) => x.total > myTotal).length;
-    gapText = ahead ? `${ahead} ${ahead === 1 ? 'PERSON IS' : 'PEOPLE ARE'} AHEAD OF YOU.` : 'NOBODY HAS PASSED YOU. YET.';
+    gapText = ahead
+      ? rot([`${ahead} ${ahead === 1 ? 'PERSON IS' : 'PEOPLE ARE'} AHEAD OF YOU. UNACCEPTABLE.`, `${ahead} ${ahead === 1 ? 'TRAITOR' : 'TRAITORS'} AHEAD OF YOU.`, `${ahead} AHEAD. THIS IS YOUR SHOW, ACT LIKE IT.`])
+      : rot(['NOBODY HAS PASSED YOU. THEY’RE WHISPERING.', 'STILL ON TOP. DON’T GET COMFY.', 'UNDEFEATED. FOR NOW.']);
   } else {
     const d = myTotal - starTotal;
-    gapText = d < 0 ? `YOU'RE ${fmt(-d)} POINTS BEHIND ${app.starName.toUpperCase()}.` : d > 0 ? `YOU'RE ${fmt(d)} POINTS AHEAD OF ${app.starName.toUpperCase()}.` : `YOU'RE TIED WITH ${app.starName.toUpperCase()}.`;
+    gapText =
+      d < 0
+        ? rot([`${fmt(-d)} BEHIND ${STAR}. HE’S DOING A LITTLE DANCE.`, `${fmt(-d)} BEHIND ${STAR}. EMBARRASSING.`, `${STAR} IS ${fmt(-d)} AHEAD. DO SOMETHING.`])
+        : d > 0
+          ? rot([`${fmt(d)} AHEAD OF ${STAR}. SCREENSHOT THIS.`, `${fmt(d)} AHEAD OF ${STAR}. HE’S NOT OK.`, `YOU’RE BEATING ${STAR} BY ${fmt(d)}. ICONIC.`])
+          : rot([`TIED WITH ${STAR}. GROSS.`, `DEAD EVEN WITH ${STAR}. AWKWARD.`]);
   }
   const gap = h('div', { class: 'gap-banner display' + (!app.isStar && myTotal > starTotal ? ' good' : ''), text: gapText });
 
@@ -532,10 +585,25 @@ export function resultsScreen(app) {
   );
 
   const reactBar = reactions(app);
+  // The star lost this round: his phone offers one excuse, broadcast to all.
+  const starRow = r.rows.find((row) => row.ids.includes(s.starId));
+  const starLost = r.game !== 'trust' && starRow && starRow.rank && starRow.rank > 1;
+  const excuse = h('div', { class: 'excuse' });
+  if (starLost && app.isStar && !app.tv) {
+    excuse.append(
+      h('p', { class: 'eyebrow gold', text: 'You lost. Pick your excuse:' }),
+      h('div', { class: 'excuse-row' }, ...EXCUSES.map((t) => btn(t, { variant: 'cream', small: true, onClick: () => { send({ t: 'excuse', text: t }); sfx.pop(); excuse.replaceChildren(h('p', { class: 'excuse-said display', text: `You said: “${t}”` })); } }))),
+    );
+  }
   const hostNext = app.isHost ? h('button', { class: 'linkbtn tiny host-next', text: 'Next →', onclick: () => send({ t: 'host', a: 'skip' }) }) : null;
 
   const roundPanel = r.game === 'trust' ? trustSummary(app, r) : r.game === 'stack' ? h('div', {}, rows, alibiSummary(app, r)) : rows;
-  body.append(youCard, gap, receipts, h('div', { class: 'results-cols' }, h('div', { class: 'panel results-panel' }, h('p', { class: 'eyebrow', text: 'This round' }), roundPanel), h('div', { class: 'panel results-panel' }, h('p', { class: 'eyebrow', text: 'Overall' }), board)), reactBar, hostNext);
+  if (app.tv) {
+    youCard.style.display = 'none';
+    gap.style.display = 'none';
+    reactBar.style.display = 'none';
+  }
+  body.append(youCard, gap, receipts, h('div', { class: 'results-cols' }, h('div', { class: 'panel results-panel' }, h('p', { class: 'eyebrow', text: 'This round' }), roundPanel), h('div', { class: 'panel results-panel' }, h('p', { class: 'eyebrow', text: 'Overall' }), board)), ...(excuse.childNodes.length ? [excuse] : []), reactBar, ...(hostNext ? [hostNext] : []));
 
   // stage acting from real results
   const winners = new Set(r.rows.filter((row) => row.rank === 1).flatMap((row) => row.ids));
@@ -551,23 +619,30 @@ export function resultsScreen(app) {
   }
   app.stage.setGroups(null);
   // the drama: drumroll, then the winner stamp slams down
-  const stamp = winnerStamp(app, r);
+  const receipt = receiptStamp(app, r);
+  if (receipt) el.appendChild(receipt.el);
+  const pre = receipt && !app.reduced ? RECEIPT_MS : 0;
+  const stamp = winnerStamp(app, r, pre);
   if (stamp) el.appendChild(stamp.el);
   // count up my payout once the stamp has landed
   const pts = youCard.querySelector('.you-pts');
   pts.textContent = signed(0);
-  const t0 = app.reduced || !stamp ? 0 : STAMP_MS;
+  const t0 = pre + (app.reduced || !stamp ? 0 : STAMP_MS);
   setTimeout(() => countUp(pts, mine.total, app.reduced ? 0 : 900, signed), t0);
   if (r.deal?.status === 'paid' && r.deal.recipientId === s.you) setTimeout(() => sfx.cash(), t0 + 1100);
   // dead last gets the trombone, on their own phone and on the big screen
   const lastIds = r.game !== 'trust' && r.rows.length > 2 ? r.rows.filter((x) => x.rank === lastRank && x.valid).flatMap((x) => x.ids) : [];
   if (lastIds.length && lastRank > 1) {
+    const starLast = lastIds.includes(s.starId);
     setTimeout(() => {
       if (lastIds.includes(s.you)) {
         sfx.sad();
         haptic([40, 60, 40]);
+      } else if (starLast) {
+        crowd.cheer();
+        crowd.laugh({ at: 0.4 });
       } else crowd.sad();
-      const dl = h('div', { class: 'dead-last display', role: 'status' }, h('span', { class: 'dl-eye', text: 'DEAD LAST' }), h('span', { text: lastIds.map((id) => app.name(id).toUpperCase()).join(' & ') }));
+      const dl = h('div', { class: 'dead-last display' + (starLast ? ' star' : ''), role: 'status' }, h('span', { class: 'dl-eye', text: starLast ? 'EVERYBODY WINS: DEAD LAST' : ['DEAD LAST · PRESIDENT OF THE BRENNAN FAN CLUB', 'DEAD LAST · PARTICIPATION TROPHY', 'DEAD LAST · EMOTIONAL SUPPORT CONTESTANT', 'DEAD LAST · BRAVE EFFORT, WRONG DIRECTION'][(s.match?.round || 0) % 4].replace('BRENNAN', app.starName.toUpperCase()) }), h('span', { text: lastIds.map((id) => app.name(id).toUpperCase()).join(' & ') }));
       el.appendChild(dl);
       setTimeout(() => dl.remove(), 3200);
     }, t0 + 1700);
@@ -587,7 +662,7 @@ export function resultsScreen(app) {
 const STAMP_MS = 2300;
 
 /** Full-screen "AND THE WINNER IS…" then a stamp with the winners' faces. */
-function winnerStamp(app, r) {
+function winnerStamp(app, r, delay = 0) {
   const s = app.s;
   let line;
   let ids;
@@ -608,14 +683,27 @@ function winnerStamp(app, r) {
     line = `${names.length > 2 ? names.slice(0, -1).join(', ') + ' & ' + names.at(-1) : names.join(' & ')} ${names.length === 1 ? 'WINS' : 'WIN'}!`;
   }
   const iWon = ids.includes(s.you);
-  const big = h('div', { class: 'ws-big display' }, h('div', { class: 'ws-faces' }, ...ids.slice(0, 4).map((id) => face(app, id, 64, mood === 'steal' ? 'smug' : 'joy'))), h('div', { class: 'ws-line', text: line }));
+  // Brennan vs. Everybody: the room boos the star's wins (lovingly)
+  const starWon = r.game !== 'trust' && ids.includes(s.starId);
+  const big = h(
+    'div',
+    { class: 'ws-big display' },
+    h('div', { class: 'ws-faces' }, ...ids.slice(0, 4).map((id) => face(app, id, 64, mood === 'steal' ? 'smug' : 'joy'))),
+    h('div', { class: 'ws-line', text: line }),
+    starWon ? h('div', { class: 'ws-boo', text: app.isStar ? 'THEY’RE BOOING. TAKE A BOW.' : ['BOOOOO! (lovingly)', 'THE JUDGES HAVE BEEN BRIBED.', 'HE’S GOING TO BE UNBEARABLE NOW.', 'NOBODY CLAP. NOBODY.'][(s.match?.round || 0) % 4] }) : null,
+  );
   const el = h('div', { class: `win-stamp ${mood}` + (iWon ? ' mine' : ''), 'aria-live': 'polite' }, h('p', { class: 'ws-tease display', text: r.game === 'trust' ? 'THE ENVELOPE SAYS…' : 'AND THE WINNER IS…' }), big);
+  const later = (fn, ms) => setTimeout(fn, ms + delay);
+  if (delay) {
+    el.style.visibility = 'hidden';
+    setTimeout(() => (el.style.visibility = ''), delay);
+  }
   if (app.reduced) {
     el.classList.add('landed');
-    setTimeout(() => el.classList.add('gone'), 1800);
+    later(() => el.classList.add('gone'), 1800);
   } else {
-    crowd.drumroll();
-    setTimeout(() => {
+    later(() => crowd.drumroll(), 0);
+    later(() => {
       el.classList.add('landed');
       haptic(iWon ? [30, 40, 30, 40, 60] : 20);
       if (mood === 'steal') {
@@ -623,14 +711,55 @@ function winnerStamp(app, r) {
         crowd.scratch({ gain: 0.8 });
       } else {
         crowd.airhorn();
-        crowd.applause(true, { at: 0.1 });
+        if (starWon) setTimeout(() => crowd.boo(), 500);
+        else crowd.applause(true, { at: 0.1 });
       }
       if (iWon) sfx.fanfare();
       else sfx.thud();
     }, 1500);
-    setTimeout(() => el.classList.add('gone'), STAMP_MS + 900);
+    later(() => el.classList.add('gone'), STAMP_MS + 1400);
   }
-  setTimeout(() => el.remove(), STAMP_MS + 1600);
+  later(() => el.remove(), STAMP_MS + 2100);
+  return { el };
+}
+
+const RECEIPT_MS = 3000;
+
+/** A paid bribe is the best moment of the night: it gets the whole screen. */
+function receiptStamp(app, r) {
+  const d = r.deal;
+  if (d?.status !== 'paid' || r.game === 'trust') return null;
+  const s = app.s;
+  const lines = r.receipts.filter((x) => x.kind === 'betrayal').map((x) => x.text);
+  const name = app.name(d.recipientId).toUpperCase();
+  const me = d.recipientId === s.you;
+  const el = h(
+    'div',
+    { class: 'win-stamp receipt-stamp' + (me ? ' mine' : ''), 'aria-live': 'polite' },
+    h('p', { class: 'ws-tease display', text: 'WAIT. THERE’S A RECEIPT.' }),
+    h(
+      'div',
+      { class: 'ws-big display' },
+      h('div', { class: 'rs-tag', text: 'RECEIPT' }),
+      h('div', { class: 'ws-faces' }, face(app, d.recipientId, 72, 'guilty')),
+      h('div', { class: 'ws-line', text: me ? 'YOU TOOK THE BRIBE!' : `${name} TOOK THE BRIBE!` }),
+      h('div', { class: 'rs-amt', text: `+${fmt(d.reward)} FROM ${app.starName.toUpperCase()}` }),
+      ...lines.slice(0, 2).map((t) => h('p', { class: 'rs-line', text: t })),
+    ),
+  );
+  if (app.reduced) el.classList.add('landed');
+  else {
+    sfx.glitch();
+    setTimeout(() => {
+      el.classList.add('landed');
+      crowd.ooh();
+      sfx.cash();
+      haptic(me ? [40, 40, 40] : 15);
+      setTimeout(() => crowd.laugh({ gain: 0.7 }), 700);
+    }, 700);
+  }
+  setTimeout(() => el.classList.add('gone'), RECEIPT_MS - 450);
+  setTimeout(() => el.remove(), RECEIPT_MS + 200);
   return { el };
 }
 
@@ -705,6 +834,25 @@ export function giftScreen(app) {
   app.stage.setGroups(null);
   for (const p of app.s.players) app.stage.act(p.id, p.id === starId ? 'surprised' : 'cheer');
   setTimeout(() => app.stage.act(starId, 'victory'), 2500);
+  // the room's part: a drumroll, applause on the first line, a cheer at the end
+  crowd.drumroll();
+  setTimeout(() => crowd.applause(true), 700);
+  setTimeout(() => crowd.cheer(), 600 + lines.length * 1500);
+  // everyone who isn't Brennan gets a confetti cannon aimed at him
+  if (app.s.you !== starId && !app.tv) {
+    let n = 0;
+    const cannon = btn(`THROW CONFETTI AT ${app.starName.toUpperCase()}`, {
+      variant: 'lime',
+      block: true,
+      onClick: () => {
+        send({ t: 'react', r: 'clap' });
+        sfx.pop({ rate: 1 + (n++ % 6) * 0.08 });
+        haptic(10);
+        confettiBurst(el);
+      },
+    });
+    el.appendChild(h('div', { class: 'gift-cannon' }, cannon));
+  }
   const showBtn = () => {
     cont.replaceChildren(
       gift.canContinue
@@ -714,6 +862,20 @@ export function giftScreen(app) {
   };
   setTimeout(showBtn, app.reduced ? 300 : 600 + lines.length * 1500);
   return { el };
+}
+
+function confettiBurst(host) {
+  const colors = ['#FF6B57', '#FFC23D', '#C5F23A', '#47B5FF', '#FF8FB8', '#FFF4E0'];
+  for (let i = 0; i < 18; i++) {
+    const p = h('span', { class: 'confetti-bit' });
+    p.style.left = `${50 + (Math.random() - 0.5) * 40}%`;
+    p.style.background = colors[i % colors.length];
+    p.style.setProperty('--dx', `${(Math.random() - 0.5) * 340}px`);
+    p.style.setProperty('--dy', `${-220 - Math.random() * 260}px`);
+    p.style.setProperty('--r', `${(Math.random() - 0.5) * 720}deg`);
+    host.appendChild(p);
+    setTimeout(() => p.remove(), 1300);
+  }
 }
 
 // ───────────────────────── booth (between rounds) ─────────────────────────
@@ -734,7 +896,7 @@ export function boothScreen(app) {
     if (!app.isStar) {
       if (lastSig === 'other') return;
       lastSig = 'other';
-      body.replaceChildren(h('div', { class: 'booth sheet' }, h('p', { class: 'eyebrow gold', text: 'Meanwhile' }), h('h2', { class: 'h-m', text: `${app.starName} is in the producer booth.` }), h('p', { class: 'muted', text: `Up next: ${next?.title || 'the next game'}. Something is being decided. Possibly about you.` }), timer.el));
+      body.replaceChildren(h('div', { class: 'booth sheet' }, h('p', { class: 'eyebrow gold', text: 'Meanwhile' }), h('h2', { class: 'h-m', text: `${app.starName} is in the producer booth.` }), h('p', { class: 'muted', text: `Up next: ${next?.title || 'the next game'}. He’s deciding something. It’s probably about you.` }), timer.el));
       return;
     }
     const b = s.booth;
@@ -742,12 +904,12 @@ export function boothScreen(app) {
     const sig = JSON.stringify([b, sel, line]);
     if (sig === lastSig) return;
     lastSig = sig;
-    const parts = [h('div', { class: 'pick-head' }, h('div', {}, h('p', { class: 'eyebrow gold', text: 'Producer booth · only you see this' }), h('h2', { class: 'h-m', text: `Next: ${next?.title}` })), timer.el), h('div', { class: 'tokens-row' }, h('span', { class: 'muted', text: 'Budget' }), ...Array.from({ length: PRODUCER.startTokens }, (_, i) => h('span', { class: 'tok big' + (i < b.tokens ? ' on' : '') })))];
+    const parts = [h('div', { class: 'pick-head' }, h('div', {}, h('p', { class: 'eyebrow gold', text: 'SECRET · HIDE YOUR PHONE' }), h('h2', { class: 'h-m', text: `Next: ${next?.title}` })), timer.el), h('div', { class: 'tokens-row' }, h('span', { class: 'muted', text: 'Bribes left' }), ...Array.from({ length: PRODUCER.startTokens }, (_, i) => h('span', { class: 'tok big' + (i < b.tokens ? ' on' : '') })))];
     if (b.forced) parts.push(h('p', { class: 'ok', text: `Done: ${b.forced.ids.map((id) => app.name(id)).join(' + ')} are partners next round.` }));
     else if (b.canForce && b.tokens >= 1) {
       const people = s.match.roster.filter((id) => id !== s.you);
       parts.push(
-        h('p', { class: 'eyebrow', text: 'Force a pairing · 1 token' }),
+        h('p', { class: 'eyebrow', text: 'Force two people to team up · 1 bribe' }),
         h(
           'div',
           { class: 'target-grid small' },
@@ -802,15 +964,90 @@ export function finalScreen(app) {
   const paintSign = () => app.stage.setSignWinner(wide.matches ? { name: app.name(winner.id), pts: `${fmt(winner.total)} POINTS` } : null);
   paintSign();
   wide.addEventListener?.('change', paintSign);
-  sfx.fanfare();
-  setTimeout(() => sfx.crowd(true), 300);
+  const timers = [];
+  const celebrate = () => {
+    sfx.fanfare();
+    crowd.drumroll();
+    timers.push(
+      setTimeout(() => {
+        crowd.airhorn();
+        crowd.applause(true);
+        sfx.crowd(true);
+      }, 1600),
+    );
+  };
+  const awards = (f.awards || []).filter((a) => AWARD_COPY[a.key]);
+  const reel = awards.length ? awardReel(app, el, awards, celebrate) : (celebrate(), null);
   return {
     el,
     unmount() {
+      reel?.stop();
+      timers.forEach(clearTimeout);
       wide.removeEventListener?.('change', paintSign);
       app.stage.setSignWinner(null);
     },
   };
+}
+
+// The awards: every one is earned from something that really happened (the
+// server decides who); the jokes live here. The star's award always closes.
+const AWARD_COPY = {
+  backstab: { title: () => 'BACKSTABBER OF THE YEAR', line: (S) => `Looked ${S} in the eye and took the money.`, look: 'smug', sound: () => (crowd.boo(), crowd.ooh()) },
+  loyal: { title: () => 'TOO LOYAL TO FUNCTION', line: (S) => `Could have robbed ${S}. Didn’t. Suspicious.`, look: 'joy', sound: () => (crowd.aww(), crowd.applause()) },
+  puppet: { title: (S) => `${S}’S PUPPET`, line: (S, a) => (a.n > 1 ? `Took ${S}’s bribe ${a.n} times. Has no shame.` : `Took ${S}’s bribe. Did the thing. No regrets.`), look: 'guilty', sound: () => (sfx.cash(), crowd.laugh()) },
+  incorruptible: { title: () => 'INCORRUPTIBLE', line: (S) => `Turned down ${S}’s money. Who raised you?`, look: 'determined', sound: () => (crowd.ooh(), crowd.applause()) },
+  nemesis: { title: (S) => `${S}’S NEMESIS`, line: (S, a) => `Beat ${S} in ${a.n} of ${a.of} games. He will remember this.`, look: 'smug', sound: () => crowd.ooh() },
+  shark: { title: () => 'MOST DANGEROUS PERSON HERE', line: (S, a) => `Won ${a.n} games. Do not turn your back.`, look: 'determined', sound: () => crowd.applause() },
+  comeback: { title: () => 'COMEBACK KID', line: (S, a) => `Jumped ${a.n} places in one game. Nobody saw it coming.`, look: 'joy', sound: () => crowd.cheer() },
+  last: { title: () => 'PARTICIPATION TROPHY', line: () => 'Dead last. Brought the vibes, though.', look: 'sad', sound: () => (crowd.sad(), crowd.laugh()) },
+  star_won: { title: (S) => `${S}: CHAMPION (UNDER REVIEW)`, line: () => 'Everybody vs. him. He won anyway. Merry Christmas, we guess.', look: 'smug', sound: () => (crowd.boo(), crowd.applause(true)) },
+  star_last: { title: (S) => `${S}: THE PEOPLE’S CHAMPION`, line: () => 'Came dead last on his own show. Honestly iconic.', look: 'hurt', sound: () => (crowd.laugh(), crowd.applause(true)) },
+  star_mid: { title: (S) => `${S}: THE MAIN CHARACTER`, line: (S, a) => `Everybody vs. him, and he still finished #${a.n}.`, look: 'happy', sound: () => crowd.applause(true) },
+};
+const AWARD_MS = 3000;
+
+function awardReel(app, host, awards, done) {
+  const timers = [];
+  const STAR = app.starName.toUpperCase();
+  const card = h('div', { class: 'award-card paper' });
+  const count = h('p', { class: 'award-n' });
+  const wrap = h('div', { class: 'award-reel' }, h('p', { class: 'award-top display', text: 'THE AWARDS' }), count, card, h('p', { class: 'award-skip', text: 'tap to skip' }));
+  host.appendChild(wrap);
+  let i = -1;
+  let over = false;
+  const stop = () => {
+    over = true;
+    timers.forEach(clearTimeout);
+  };
+  const finish = () => {
+    if (over) return;
+    stop();
+    wrap.classList.add('gone');
+    setTimeout(() => wrap.remove(), 500);
+    done();
+  };
+  const next = () => {
+    if (over) return;
+    i += 1;
+    if (i >= awards.length) return finish();
+    const a = awards[i];
+    const c = AWARD_COPY[a.key];
+    const isStar = a.id === app.s.starId;
+    count.textContent = isStar ? 'AND FINALLY…' : `AWARD ${i + 1} OF ${awards.length}`;
+    card.className = 'award-card paper' + (isStar ? ' star' : '') + (a.id === app.s.you ? ' me' : '');
+    card.replaceChildren(h('h2', { class: 'award-title display', text: c.title(STAR) }), face(app, a.id, 104, c.look), h('p', { class: 'award-name display', text: app.name(a.id).toUpperCase() }), h('p', { class: 'award-line', text: c.line(app.starName, a) }));
+    void card.offsetWidth;
+    card.classList.add('in');
+    sfx.whoosh();
+    timers.push(setTimeout(() => !over && c.sound(), 260));
+    app.stage.express(a.id, c.look, 2.6);
+    if (a.id === app.s.you) haptic([20, 40, 20]);
+    timers.push(setTimeout(next, AWARD_MS));
+  };
+  wrap.addEventListener('click', finish);
+  crowd.drumroll();
+  timers.push(setTimeout(next, 900));
+  return { stop };
 }
 
 // ───────────────────────── waiting (late joiner) ─────────────────────────

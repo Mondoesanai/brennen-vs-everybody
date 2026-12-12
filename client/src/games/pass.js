@@ -11,7 +11,7 @@ import { PASS, SKINS, seatAngle } from '../../../shared/pass.js';
 import { designById } from '../../../shared/characters.js';
 import { send, serverNow } from '../net.js';
 import { h, setText } from '../ui/dom.js';
-import { sfx, haptic } from '../audio.js';
+import { sfx, haptic, crowd } from '../audio.js';
 import { clock } from '../ui/util.js';
 
 const ST_DROP = 0;
@@ -460,7 +460,8 @@ export class PassClient {
         } else {
           e.ch.express('surprised', 0.8);
           this.floater(e, 'FUMBLE', 'bad');
-          if (m.who === this.me) sfx.buzz();
+          if (m.who === this.me) sfx.squeak();
+          crowd.ooh({ gap: 2.5, gain: 0.6 });
         }
         const p = this.probs.get(m.id);
         if (p) p.st = ST_HOLD;
@@ -509,8 +510,10 @@ export class PassClient {
     const msg = m.final ? (name ? `${name} ${m.who === this.me ? 'WERE' : 'WAS'} HOLDING IT AT THE BUZZER` : 'THE BUZZER WENT OFF') : name ? `${name} GOT CAUGHT` : 'IT WENT OFF';
     const sub = m.who ? (m.air ? 'Still in the air. The thrower takes the blame.' : `with ${skin.name}`) : '';
     this.toast(msg, sub, m.who === this.me ? 'bad' : '');
-    sfx.thud();
-    sfx.crowd(false);
+    sfx.crash();
+    if (m.who === this.me) sfx.sad();
+    crowd.laugh({ gap: 2 });
+    if (m.final) crowd.airhorn();
     this.renderTray();
   }
 

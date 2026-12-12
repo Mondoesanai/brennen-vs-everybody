@@ -2,6 +2,7 @@
 // send intents (taps, grabs, choices), never scores, ids of other players'
 // actions, completion flags or damage.
 import { z } from 'zod';
+import { EXCUSES } from '../shared/games.js';
 
 const id = z.string().min(1).max(24).regex(/^[A-Za-z0-9_-]+$/);
 const code = z.string().min(4).max(6).regex(/^[A-Za-z]+$/);
@@ -13,6 +14,8 @@ export const ClientMsg = z.discriminatedUnion('t', [
   z.object({ t: z.literal('ping'), c: finite }),
   z.object({ t: z.literal('create'), kind: z.enum(['gift', 'group']) }),
   z.object({ t: z.literal('peek'), code }),
+  // A shared screen (TV/laptop) that watches the room without a seat.
+  z.object({ t: z.literal('watch'), code }),
   z.object({ t: z.literal('join'), code, name: z.string().max(40), seat: z.enum(['star', 'guest']) }),
   z.object({ t: z.literal('leave') }),
   z.object({ t: z.literal('rename'), name: z.string().max(40) }),
@@ -27,7 +30,8 @@ export const ClientMsg = z.discriminatedUnion('t', [
   }),
   z.object({ t: z.literal('ready'), on: z.boolean().optional() }),
   z.object({ t: z.literal('pair'), target: id.nullable() }),
-  z.object({ t: z.literal('pledge'), text: z.enum(['TRUST ME', 'I WOULD NEVER', 'NO PROMISES']) }),
+  z.object({ t: z.literal('excuse'), text: z.enum(EXCUSES) }),
+  z.object({ t: z.literal('pledge'), text: z.enum(['PINKY PROMISE', 'I WOULD NEVER', 'NO COMMENT']) }),
   z.object({
     t: z.literal('producer'),
     a: z.enum(['offer', 'pass', 'force', 'game']),

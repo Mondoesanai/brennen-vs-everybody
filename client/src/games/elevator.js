@@ -13,7 +13,7 @@ import { designById } from '../../../shared/characters.js';
 import { ELEV, toDeck, fromDeck, zonesFor, zoneAt, floorsOf } from '../../../shared/elevator.js';
 import { send, serverNow } from '../net.js';
 import { h, setText } from '../ui/dom.js';
-import { sfx, haptic } from '../audio.js';
+import { sfx, haptic, crowd } from '../audio.js';
 import { clock, ordinal } from '../ui/util.js';
 
 const S = 1 / 40; // px → world units
@@ -711,6 +711,7 @@ export class ElevatorClient {
         for (const f of this.flaps) f.open = 1;
         if (v?.def.golden) {
           sfx.fanfare?.();
+          crowd.ooh();
           haptic([20, 40, 20]);
           const k = this.myIdx();
           this.toast('GOLDEN SUITCASE!', k >= 0 ? `Parachuting in · +${ELEV.goldenBonus} if it ends in ${this.cornerWords(k)}` : `+${ELEV.goldenBonus} to whoever's corner it ends in`, 'gold');
@@ -730,8 +731,9 @@ export class ElevatorClient {
         sfx.buzz();
         break;
       case 'el_lost': {
-        sfx.whoosh();
-        sfx.thud?.();
+        sfx.slideDown();
+        sfx.crash();
+        crowd.ooh({ gap: 2.5 });
         haptic([30, 40, 30]);
         const gold = v?.def.golden;
         this.toast(gold ? 'THE GOLDEN SUITCASE!' : 'DOWN THE SHAFT', gold ? `Gone. −${ELEV.lostFloors} floor` : `${v ? v.def.name : 'A bag'} is gone · −${ELEV.lostFloors} floor`, 'bad');
@@ -990,7 +992,7 @@ export class ElevatorClient {
       if (b.n !== n) {
         b.n = n;
         b.plate.material.map?.dispose();
-        b.plate.material.map = labelTex(n === 0 ? 'LOBBY' : `FLOOR ${n}`, 'rgba(18,11,51,0.6)', '#FFF4E0', 288, 102, 56);
+        b.plate.material.map = labelTex(n === 0 ? 'GROUND' : `FLOOR ${n}`, 'rgba(18,11,51,0.6)', '#FFF4E0', 288, 102, 56);
         b.plate.material.needsUpdate = true;
       }
     });
@@ -1139,7 +1141,7 @@ export class ElevatorClient {
     setText(e.time, clock(left));
     e.time.classList.toggle('urgent', phase === 'play' && left <= 10);
     const fl = floorsOf(this.view.fl);
-    const ft = fl === 0 ? 'LOBBY' : `FLOOR ${fl}`;
+    const ft = fl === 0 ? 'GROUND' : `FLOOR ${fl}`;
     const fn = e.floor.querySelector('.ef-n');
     if (fn.textContent !== ft) {
       fn.textContent = ft;

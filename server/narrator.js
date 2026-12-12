@@ -12,19 +12,59 @@ export function introLine(room, gid) {
   const star = room.starName();
   const m = room.match;
   const lines = {
-    race: [`Round one. Choose your friends wisely.`, `Pick someone. You will understand why shortly.`],
-    signal: [`Communication is the foundation of every relationship. Let's test yours.`, `Six colors. Two people. One of them might be on the payroll.`],
-    maze: [`Two people. One brain. Statistically, that is not enough brain.`, `You each get half a steering wheel.`],
-    pack: [`It's a camping trip. ${star} sent luggage.`, `Pack for the outdoors. Leave room for regret.`],
-    arena: [`Everybody versus ${star}. Bring something.`, `${star} has been powered up. This was not a fair decision.`],
-    trust: [`One more thing. ${star} has to trust somebody.`, `The Trust Account is open. Friendship is about to have a price.`],
-    pass: [`Something is ticking. It is not yours for long, if you're quick.`, `Every problem is somebody else's problem. Briefly.`],
-    stack: [`Build a tower together. Each of you has an alibi. They are not the same alibi.`, `Stack it tall. Keep your story straight. Mind the vase.`],
-    custody: [`One of you runs. One of you holds a button. The button holds the gate. Choose carefully.`, `Your life is in your partner's hands. Specifically, their thumb.`],
-    elevator: [`Going up. Please keep your luggage, and your friendships, balanced.`, `This elevator has one rule: level. It also has a golden suitcase. Good luck with both.`],
+    race: [
+      `Pick a partner. Choose wisely. Or don't. We'll handle it.`,
+      `Grab someone you trust. That's adorable.`,
+      `It's a race. ${star} has been stretching since Tuesday.`,
+    ],
+    signal: [
+      `Six colors. Two people. One of them might be on ${star}'s payroll.`,
+      `Say it with colors. Words are for people who trust each other.`,
+      `A test of friendship. Most friendships will not pass.`,
+    ],
+    maze: [
+      `Two people. Half a steering wheel each. Good luck, honestly.`,
+      `You drive together. Like a couple in a parking lot. Arguing.`,
+      `There's a pit. It's very funny. For everyone watching.`,
+    ],
+    pack: [
+      `It's a camping trip. ${star} packed his feelings. Leave room.`,
+      `Fill the suitcase. Do not let ${star} sit on it.`,
+      `Pack smart. One wrong sock and it's over.`,
+    ],
+    arena: [
+      `Everybody versus ${star}. Finally, some justice.`,
+      `${star} has been powered up. HR has been notified.`,
+      `It's ${star} against the world. The world brought snacks.`,
+    ],
+    trust: [
+      `One last thing. ${star} has to trust somebody. Yikes.`,
+      `The Trust Account is open. Friendship now has a price tag.`,
+      `${star} picks a partner. That partner picks: help him, or rob him.`,
+    ],
+    pass: [
+      `It's going to pop. Make sure it's on somebody else's phone.`,
+      `Pass it fast. Do not be the one holding it. Please.`,
+      `Hot potato, but the potato has a grudge.`,
+    ],
+    stack: [
+      `Build a tower. Keep your story straight. Do NOT touch the vase.`,
+      `Stack it tall. If it falls, blame ${star}. Everyone else is.`,
+      `Teamwork! Also there's a vase. It's very expensive. Don't.`,
+    ],
+    custody: [
+      `One of you runs. One of you holds the gate. Hold it. HOLD IT.`,
+      `Your life is in your partner's thumb. Hope they ate breakfast.`,
+      `Run, hold, swap. If you get squashed, that's character building.`,
+    ],
+    elevator: [
+      `Going up. Keep it level. Your friendships, too.`,
+      `Balance the elevator. Grab the golden suitcase. Don't fall. Easy.`,
+      `Elevator rules: stand still, face forward, betray nobody. Ha.`,
+    ],
   };
   const arr = lines[gid] || ['Next challenge.'];
-  return pick(arr, (m?.n || 1) + (m?.round || 0));
+  return pick(arr, (m?.n || 1) * 7 + (m?.round || 0) + (m?.seed || 0));
 }
 
 export function buildReceipts(room, { gid, res, ranked, dealOutcome, dealEvidence, before, after }) {
@@ -56,7 +96,7 @@ export function buildReceipts(room, { gid, res, ranked, dealOutcome, dealEvidenc
         custody: () => `The gate was in ${name(rec)}'s custody. ${name(dealEvidence?.victim || partner)} was under it. ${name(rec)}'s grip was fine.`,
       };
       add(100, [rec, ...partners], (lines[gid] || (() => `${name(rec)} took ${fmtPoints(dealOutcome.reward)} points from ${star}.`))(), 'betrayal');
-      if (pledge === 'I WOULD NEVER' || pledge === 'TRUST ME') add(95, [rec], `Before the round, ${name(rec)} said “${pledge}.” Receipt attached.`, 'betrayal');
+      if (pledge === 'I WOULD NEVER' || pledge === 'PINKY PROMISE') add(95, [rec], `Before the round, ${name(rec)} said “${pledge}.” Receipt attached.`, 'betrayal');
     } else if (dealOutcome.status === 'rejected') {
       add(70, [rec], pick([`${name(rec)} was offered ${fmtPoints(dealOutcome.reward)} points to betray ${name(partner)}. ${name(rec)} said no.`, `${name(rec)} turned down ${fmtPoints(dealOutcome.reward)} points. Loyal. Suspiciously loyal.`], seed), 'loyal');
     } else if (dealOutcome.status === 'unfulfilled') {
@@ -115,7 +155,7 @@ export function buildReceipts(room, { gid, res, ranked, dealOutcome, dealEvidenc
     for (const t of hl.teams || []) {
       if (t.portrait && !t.food && !t.tent) add(75, t.ids, `No food. No shelter. ${star} is attending in landscape orientation.`);
       else if (t.bowling && !t.water) add(42, t.ids, `${t.ids.map(name).join(' and ')} packed a bowling ball and no water. Priorities.`);
-      else if (t.lost >= 3) add(38, t.ids, `${t.ids.map(name).join(' and ')} lost ${t.lost} items down the chutes. Packing is hard.`);
+      else if (t.lost >= 3) add(38, t.ids, `${t.ids.map(name).join(' and ')} lost ${t.lost} items down the holes. Packing is hard.`);
       const paidPortrait = dealOutcome?.status === 'paid' && t.ids.includes(dealOutcome.recipientId);
       if (t.portrait && !paidPortrait && !(t.portrait && !t.food && !t.tent)) add(58, t.ids, `${t.ids.map(name).join(' and ')} packed ${star}'s portrait for free. Loyalty, or a mistake.`);
       if (t.packed?.includes('fog')) add(34, t.ids, `${t.ids.map(name).join(' and ')} packed a fog machine. For atmosphere.`);

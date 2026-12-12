@@ -536,3 +536,639 @@ body.reduced .win-stamp.landed {
 body.reduced .hurry span {
   animation: none;
 }
+
+/* the offer timer sits top-right: keep the eyebrow clear of it */
+.offer-eyebrow {
+  padding: 0 52px;
+}
+.ws-boo {
+  font-size: clamp(16px, 4.4vw, 24px);
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  opacity: 0.7;
+}
+.dead-last.star {
+  background: var(--lime);
+  color: var(--ink);
+  box-shadow: 0 0 0 4px var(--ink), var(--sh-3);
+}
+.dead-last.star .dl-eye {
+  color: var(--ink);
+}
+
+/* settings: music & sound credits */
+.credits {
+  font-size: 13px;
+  color: var(--muted);
+}
+.credits summary {
+  cursor: pointer;
+  padding: 6px 0;
+  font-weight: 700;
+  color: var(--faint);
+}
+.credits summary:hover,
+.credits summary:focus-visible {
+  color: var(--cream);
+}
+.credits-list {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  line-height: 1.45;
+}
+.credits-list b {
+  color: var(--cream);
+}
+.credits-titles {
+  display: block;
+  color: var(--faint);
+}
+
+/* phones: the practice is the point of the card, so the footer slims down */
+@media (max-width: 899px) {
+  .ht2 {
+    gap: 8px;
+  }
+  .ht2 .howto-foot {
+    padding-top: 10px;
+    padding-bottom: 12px;
+    gap: 6px;
+  }
+  .ht2 .howto-foot .btn.big > .face {
+    min-height: 56px;
+    padding: 12px 20px;
+    font-size: 22px;
+  }
+  /* one line: "2 of 5 ready · Luke · Maya…" */
+  .ht2 .ready-info {
+    flex-wrap: nowrap;
+    overflow: hidden;
+    justify-content: center;
+    white-space: nowrap;
+    mask-image: linear-gradient(90deg, #000 85%, transparent);
+  }
+  .ht2 .ht-head .timer {
+    transform: scale(0.85);
+    transform-origin: right center;
+  }
+  .ht2 .ht-try {
+    padding: 6px;
+  }
+}
+
+/* ═════════ TV MODE: a shared screen, read from the couch ═════════ */
+body.tvmode .tvm-home,
+body.tvmode .tvm-lobby,
+body.tvmode .tvm-howto,
+body.tvmode .tvm-wait,
+body.tvmode .tvm-play {
+  position: absolute;
+  inset: 0;
+}
+.tvm-home-card {
+  position: absolute;
+  right: 40px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(560px, 90vw);
+  padding: var(--s5);
+  display: grid;
+  gap: var(--s3);
+}
+.tvm-home-title {
+  margin: 0;
+  font-size: clamp(36px, 4vw, 56px);
+  line-height: 0.95;
+}
+.tvm-home-sub {
+  margin: 0 0 var(--s2);
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.tvm-col {
+  position: absolute;
+  top: calc(var(--safe-t) + 72px);
+  right: 32px;
+  bottom: 28px;
+  width: min(600px, 46vw);
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: var(--s3);
+}
+.tvm-join {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--s4);
+  padding: var(--s4) var(--s5);
+}
+.tvm-join-l {
+  display: grid;
+  gap: 6px;
+}
+.tvm-code {
+  font-size: clamp(72px, 9vw, 132px);
+  line-height: 0.9;
+  letter-spacing: 0.06em;
+  color: var(--gold);
+  text-shadow: 0 6px 0 var(--gold-d);
+}
+.tvm-url {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--cream);
+  word-break: break-all;
+}
+.tvm-steps {
+  margin: 4px 0 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+.tvm-qr {
+  width: clamp(150px, 15vw, 220px);
+  height: auto;
+  border-radius: var(--r-l);
+  background: var(--cream);
+  padding: 8px;
+}
+.tvm-roster {
+  display: grid;
+  align-content: start;
+  gap: var(--s3);
+  padding: var(--s4) var(--s5);
+  overflow: hidden;
+}
+.tvm-roster-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.tvm-faces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 18px;
+}
+.tvm-face {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-weight: 800;
+  font-size: 16px;
+  animation: verb-in 0.5s var(--spring) both;
+}
+.tvm-face .face {
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+}
+.tvm-face.star .face {
+  box-shadow: 0 0 0 4px var(--gold);
+}
+.tvm-face.away {
+  opacity: 0.4;
+}
+.tvm-face.small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.tvm-face.ready {
+  color: var(--lime);
+}
+.tvm-face.ready .face {
+  box-shadow: 0 0 0 4px var(--lime);
+}
+.tvm-status {
+  margin: 0;
+  font-size: clamp(22px, 2.2vw, 32px);
+  line-height: 1.1;
+  color: var(--cream);
+}
+.tvm-sound {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--lime);
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: 18px;
+  cursor: pointer;
+  animation: ws-tease 0.7s ease-in-out infinite alternate;
+}
+.tvm-sound svg {
+  width: 22px;
+  height: 22px;
+}
+.tvm-sound:hover,
+.tvm-sound:focus-visible {
+  outline: 3px solid var(--cream);
+}
+.tvm-sound:active {
+  transform: scale(0.97);
+}
+.tvm-sound.gone {
+  display: none;
+}
+.tvm-card {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  right: 32px;
+  max-height: calc(100vh - 120px);
+  width: min(640px, 48vw);
+  padding: var(--s5);
+  display: grid;
+  align-content: start;
+  gap: var(--s3);
+  overflow: hidden;
+}
+.tvm-verb {
+  font-size: clamp(56px, 6vw, 96px);
+}
+.tvm-big {
+  margin: 0;
+  font-size: clamp(44px, 4.6vw, 76px);
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+}
+.tvm-sub {
+  margin: 0;
+  font-size: clamp(20px, 1.9vw, 28px);
+  line-height: 1.35;
+  font-weight: 700;
+  color: var(--cream);
+}
+.tvm-win {
+  font-size: clamp(18px, 1.7vw, 24px);
+}
+.tvm-clock {
+  font-size: 40px;
+  color: var(--lime);
+  min-width: 2ch;
+  text-align: right;
+}
+.tvm-ready,
+.tvm-extra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+}
+.tvm-pair {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px 8px 8px;
+  border-radius: 999px;
+  background: rgba(197, 242, 58, 0.14);
+  font-weight: 800;
+  animation: verb-in 0.45s var(--spring) both;
+}
+.tvm-pair .face {
+  border-radius: 50%;
+}
+.tvm-play-card {
+  position: absolute;
+  left: 50%;
+  bottom: 40px;
+  transform: translateX(-50%);
+  width: min(1100px, 92vw);
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  padding: var(--s4) var(--s5);
+  border-radius: var(--r-xl);
+  background: rgba(16, 8, 52, 0.72);
+  backdrop-filter: blur(8px);
+}
+.tvm-play-big {
+  font-size: clamp(48px, 6vw, 104px);
+  color: var(--cream);
+  text-shadow: 0 6px 0 var(--coral-d);
+}
+.tvm-bigclock {
+  font-size: clamp(56px, 7vw, 120px);
+  line-height: 1;
+  color: var(--lime);
+}
+/* the TV's results and final screens: bigger type for the back of the room */
+body.tvmode .results-body,
+body.tvmode .final-body {
+  font-size: 1.15em;
+}
+
+/* intro: the host's line, once the reel lands */
+.slot-joke {
+  margin: 4px 0 0;
+  max-width: 30ch;
+  font-size: clamp(17px, 4.4vw, 22px);
+  line-height: 1.35;
+  font-weight: 700;
+  color: var(--cream);
+  text-align: center;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.4s ease 0.55s, transform 0.4s var(--spring) 0.55s;
+}
+.intro-slot.landed .slot-joke {
+  opacity: 1;
+  transform: none;
+}
+/* race reveal: SURPRISE! a VS card */
+.reveal-vs {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 14px;
+  padding: var(--s4);
+  text-align: center;
+}
+.reveal-vs .stamp {
+  position: static;
+}
+.vs-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  animation: verb-in 0.5s var(--spring) 0.35s both;
+}
+.vs-row .face {
+  border-radius: 50%;
+  background: var(--cream-2);
+  box-shadow: 0 0 0 4px var(--cream), var(--sh-2);
+}
+.vs-pair {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.vs-badge {
+  font-size: 44px;
+  color: var(--coral);
+  text-shadow: 0 4px 0 var(--coral-d);
+  transform: rotate(-8deg);
+}
+.vs-badge.small {
+  font-size: 24px;
+}
+.vs-sub {
+  margin: 0;
+  font-size: clamp(16px, 4.2vw, 22px);
+  font-weight: 700;
+  color: var(--cream);
+  animation: verb-in 0.4s ease 1.3s both;
+}
+/* the bribe receipt: same slam as the winner stamp, guiltier colours */
+.receipt-stamp .ws-big {
+  background: var(--gold);
+  border-color: var(--ink);
+  box-shadow: 0 0 0 6px var(--gold-d), 0 24px 60px rgba(8, 2, 30, 0.6);
+  gap: 10px;
+  transform: scale(2.6) rotate(10deg);
+}
+.receipt-stamp .ws-line {
+  color: var(--ink);
+}
+.rs-tag {
+  padding: 4px 14px;
+  border: 3px dashed var(--ink);
+  border-radius: 8px;
+  font-size: 18px;
+  letter-spacing: 0.2em;
+  color: var(--ink);
+}
+.rs-amt {
+  font-size: clamp(22px, 5.5vw, 34px);
+  color: var(--coral-d);
+}
+.rs-line {
+  margin: 0;
+  max-width: 34ch;
+  font-family: var(--text, inherit);
+  font-size: clamp(14px, 3.8vw, 18px);
+  line-height: 1.35;
+  color: var(--ink);
+  letter-spacing: 0;
+}
+
+/* suspects on the TV during a bribe */
+.tvm-face.suspect {
+  animation: suspect 0.9s ease-in-out infinite alternate;
+}
+@keyframes suspect {
+  from {
+    transform: translateX(-4px) rotate(-3deg);
+  }
+  to {
+    transform: translateX(4px) rotate(3deg);
+  }
+}
+body.reduced .tvm-face.suspect {
+  animation: none;
+}
+
+/* gift: a confetti cannon for everyone who isn't the star */
+.gift-cannon {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--safe-b) + 16px);
+  transform: translateX(-50%);
+  width: min(420px, calc(100vw - 32px));
+  z-index: 40;
+  animation: verb-in 0.5s var(--spring) 1.2s both;
+}
+.confetti-bit {
+  position: fixed;
+  bottom: 90px;
+  width: 10px;
+  height: 14px;
+  border-radius: 2px;
+  z-index: 41;
+  pointer-events: none;
+  animation: confetti-fly 1.25s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+@keyframes confetti-fly {
+  to {
+    transform: translate(var(--dx), var(--dy)) rotate(var(--r));
+    opacity: 0;
+  }
+}
+body.reduced .confetti-bit {
+  display: none;
+}
+
+/* ═════════ AWARDS REEL (final screen) ═════════ */
+.award-reel {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: var(--s3);
+  padding: var(--s4);
+  background: radial-gradient(ellipse at 50% 45%, rgba(42, 24, 120, 0.84), rgba(12, 6, 38, 0.92));
+  transition: opacity 0.5s ease;
+  cursor: pointer;
+}
+.award-reel.gone {
+  opacity: 0;
+  pointer-events: none;
+}
+.award-top {
+  margin: 0;
+  font-size: clamp(30px, 8vw, 64px);
+  color: var(--gold);
+  letter-spacing: 0.04em;
+  animation: verb-in 0.6s var(--spring) both;
+}
+.award-n {
+  margin: 0;
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.18em;
+  color: rgba(255, 244, 224, 0.7);
+}
+.award-card {
+  width: min(460px, 92vw);
+  padding: var(--s5) var(--s4);
+  display: grid;
+  justify-items: center;
+  gap: var(--s2);
+  text-align: center;
+  border-radius: 28px;
+  opacity: 0;
+  transform: scale(0.6) rotate(-6deg);
+}
+.award-card.in {
+  animation: award-slam 0.55s var(--spring) forwards;
+}
+@keyframes award-slam {
+  0% { opacity: 0; transform: scale(1.5) rotate(4deg); }
+  60% { opacity: 1; transform: scale(0.96) rotate(-2deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-1.5deg); }
+}
+.award-card.star {
+  box-shadow: 0 0 0 4px var(--gold), 0 24px 60px rgba(255, 194, 61, 0.35);
+}
+.award-card.me {
+  box-shadow: 0 0 0 4px var(--lime), 0 24px 60px rgba(197, 242, 58, 0.3);
+}
+.award-title {
+  margin: 0;
+  font-size: clamp(26px, 6.4vw, 44px);
+  line-height: 1.02;
+  color: var(--coral, #ff6b57);
+}
+.award-name {
+  margin: 0;
+  font-size: clamp(22px, 5vw, 32px);
+}
+.award-line {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.4;
+  opacity: 0.85;
+  max-width: 34ch;
+}
+.award-skip {
+  margin: var(--s2) 0 0;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255, 244, 224, 0.45);
+}
+body.tvmode .award-card {
+  width: min(720px, 60vw);
+}
+body.tvmode .award-title {
+  font-size: 64px;
+}
+body.tvmode .award-line {
+  font-size: 26px;
+}
+body.tvmode .award-card .face {
+  width: 168px !important;
+  height: 168px !important;
+}
+
+/* the star's excuse: buttons on his phone, a big bubble for everyone else */
+.excuse {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s3);
+  border-radius: 20px;
+  background: rgba(255, 194, 61, 0.12);
+  border: 2px dashed rgba(255, 194, 61, 0.5);
+}
+.excuse-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.excuse-said {
+  margin: 0;
+  font-size: 20px;
+  text-align: center;
+}
+.excuse-bubble {
+  position: fixed;
+  left: 50%;
+  top: 22%;
+  z-index: 65;
+  translate: -50% 0;
+  max-width: min(520px, 90vw);
+  padding: 18px 26px;
+  border-radius: 28px;
+  background: var(--cream);
+  color: var(--ink, #120b33);
+  text-align: center;
+  box-shadow: 0 12px 40px rgba(10, 2, 50, 0.55);
+  pointer-events: none;
+  animation: excuse-pop 3.4s var(--spring) forwards;
+}
+.excuse-bubble .eb-who {
+  display: block;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: var(--coral, #ff6b57);
+}
+.excuse-bubble .eb-txt {
+  display: block;
+  font-size: clamp(26px, 6vw, 44px);
+  line-height: 1.05;
+}
+@keyframes excuse-pop {
+  0% { opacity: 0; transform: scale(0.4) rotate(-8deg); }
+  12% { opacity: 1; transform: scale(1.06) rotate(2deg); }
+  20% { transform: scale(1) rotate(-1deg); }
+  85% { opacity: 1; transform: scale(1) rotate(-1deg); }
+  100% { opacity: 0; transform: scale(0.9) rotate(-1deg); }
+}
+body.tvmode .excuse-bubble .eb-txt {
+  font-size: 72px;
+}
+
+.tvm-single {
+  width: 100%;
+  display: grid;
+  gap: 8px;
+  margin-top: var(--s2);
+}
+.tvm-single .eyebrow {
+  color: var(--coral, #ff6b57);
+}
+.tvm-single-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}

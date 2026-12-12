@@ -8,6 +8,9 @@ import { makeRng } from '../../shared/rng.js';
 
 const { Engine, Bodies, Body, Composite, Constraint, Vertices } = Matter;
 const STEP = 1000 / 60;
+// How far (world px) outside an object's box a press still grabs it. Phones show
+// the pile small, so a thumb that lands next to the flashlight still gets it.
+const GRAB_PAD = 48;
 
 export class PackGame {
   constructor(room, { roster, groups, seed, deal, starId, fast }) {
@@ -165,7 +168,7 @@ export class PackGame {
         const y = clampY(msg.y);
         const b = it.body;
         // the pointer must actually be on (or right next to) the object
-        const near = Matter.Bounds.contains(padBounds(b.bounds, 22), { x, y });
+        const near = Matter.Bounds.contains(padBounds(b.bounds, GRAB_PAD), { x, y });
         if (!near) return;
         // grab point in the body's frame, clamped inside its outline
         const off = { x: Math.max(b.bounds.min.x, Math.min(b.bounds.max.x, x)) - b.position.x, y: Math.max(b.bounds.min.y, Math.min(b.bounds.max.y, y)) - b.position.y };

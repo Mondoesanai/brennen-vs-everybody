@@ -10,7 +10,9 @@ import { Labels } from '../render/labels.js';
 import { MAZE } from '../../../shared/maze.js';
 import { send, serverNow } from '../net.js';
 import { h, setText } from '../ui/dom.js';
-import { sfx, haptic } from '../audio.js';
+import { sfx, haptic, crowd } from '../audio.js';
+
+const PLOPS = ['PLOP.', 'IN THE HOLE!', 'WHOOPS', 'BYE BYE BALL'];
 import { clock, ordinal } from '../ui/util.js';
 
 const AXIS_COL = { h: '#FF6B57', v: '#47B5FF', g: '#FFC23D' };
@@ -608,6 +610,9 @@ export class MazeClient {
   }
 
   onEvent(m) {
+    // the room reacts to every team, not just yours (speaker device only)
+    if (m.e === 'mz_pit') crowd.laugh({ gap: 3, gain: 0.6 });
+    else if (m.e === 'mz_exit') crowd.applause(false);
     if (m.team && this.snap?.team && m.team !== this.snap.team.key) return;
     const crew = [...(this.crew?.values() || [])];
     switch (m.e) {
@@ -624,10 +629,10 @@ export class MazeClient {
         break;
       }
       case 'mz_pit':
-        sfx.sad?.();
+        sfx.slideDown();
         haptic([30, 40, 30]);
         this.fall = 0.0001;
-        this.toast('WHOOPS', 'Back to the last checkpoint', 'bad');
+        this.toast(PLOPS[Math.floor(Math.random() * PLOPS.length)], 'Back to the last checkpoint', 'bad');
         for (const c of crew) {
           c.ch?.setState('surprised');
           setTimeout(() => c.ch?.setState('steer'), 900);

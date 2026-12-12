@@ -1,0 +1,23 @@
+# One-click cloud hosting on Render (free plan works; it sleeps when idle and
+# wakes in about a minute on the first visit). New → Blueprint → pick this repo.
+services:
+  - type: web
+    name: brennan-vs-everybody
+    runtime: node
+    plan: free
+    buildCommand: npm ci && node scripts/build.mjs
+    startCommand: node server/index.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD
+        value: "1"
+      # The AI item lab in the arena. Optional: without a key the game uses
+      # its built-in item library.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      # Set to 1 after Christmas so the gift message stops appearing (the free
+      # plan forgets everything when it sleeps).
+      - key: BVE_GIFT_DONE
+        value: "0"

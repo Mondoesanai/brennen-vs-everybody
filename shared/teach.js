@@ -10,21 +10,22 @@
 export const TEACH = {
   race: {
     verb: 'TAP TO RUN!',
-    phone: 'Swipe ↑ to jump. Swipe ↓ to duck.',
+    phone: 'Tap the big red button to run. Hit JUMP and DUCK in time.',
     pc: 'Mash SPACE. ↑ jump · ↓ duck.',
     win: 'First to the finish wins.',
     jobs: {
-      all: { big: 'TAP TAP TAP!', phone: 'Swipe ↑ jump · ↓ duck', pc: 'SPACE run · ↑ jump · ↓ duck' },
+      all: { big: 'TAP TAP TAP!', phone: 'JUMP and DUCK buttons on the sides', pc: 'SPACE run · ↑ jump · ↓ duck' },
     },
   },
   signal: {
     verb: 'ONE WATCHES. ONE TAPS.',
-    phone: 'The Watcher sees the colors and SHOUTS them. The Tapper taps what they hear.',
-    pc: 'The Watcher sees the colors and SHOUTS them. The Tapper clicks what they hear.',
-    win: 'Most colors right wins. You swap jobs halfway.',
+    phone: 'Watcher sees colors, SHOUTS them. Tapper taps them. Swap!',
+    pc: 'Watcher sees colors, SHOUTS them. Tapper clicks them (or keys 1-6). Swap!',
+    win: 'Most colors right wins.',
     jobs: {
-      instructor: { big: 'REMEMBER THE COLORS!', phone: 'Then shout them to {partner}', pc: 'Then shout them to {partner}' },
-      executor: { big: 'LISTEN & TAP!', phone: 'Tap the colors {partner} shouts', pc: 'Click the colors {partner} shouts' },
+      instructor: { big: 'REMEMBER THE COLORS!', phone: 'You watch first. Then shout them to {partner}', pc: 'You watch first. Then shout them to {partner}' },
+      executor: { big: 'LISTEN & TAP!', phone: 'You tap first. Tap what {partner} shouts', pc: 'You tap first. Click (or 1-6) what {partner} shouts' },
+      solo: { big: 'WATCH, THEN TAP!', phone: 'Remember the colors, then tap them', pc: 'Remember the colors, then click them (or 1-6)' },
       all: { big: 'WATCH. SHOUT. TAP.', phone: 'Help your partner', pc: 'Help your partner' },
     },
   },
@@ -41,23 +42,23 @@ export const TEACH = {
     },
   },
   pack: {
-    verb: 'DRAG IT INTO THE BAG',
-    phone: 'Drag the useful stuff into the suitcase. Don’t drop it down the sides!',
-    pc: 'Drag the useful stuff into the suitcase. Don’t drop it down the sides!',
-    win: 'Most useful stuff packed wins.',
+    verb: 'PACK THE BAG!',
+    phone: 'Drag the green-tag stuff into the suitcase. Don’t let it fall out the sides!',
+    pc: 'Click and drag the green-tag stuff into the suitcase. Don’t let it fall out the sides!',
+    win: 'Most points in the bag wins.',
     jobs: {
-      captain: { big: 'DRAG IT IN!', phone: 'You’re Tilt Captain: tilt to shake the pile', pc: 'You’re Tilt Captain: Q / E tilts the pile' },
-      all: { big: 'DRAG IT IN!', phone: 'Useful stuff = points', pc: 'Useful stuff = points' },
+      captain: { big: 'YOU TILT THE ROOM!', phone: 'Hold ◀ ▶ to tilt. Keep packing too!', pc: 'Hold Q / E to tilt. R levels it.' },
+      all: { big: 'PACK THE BAG!', phone: 'Drag green-tag stuff into the suitcase', pc: 'Click + drag green-tag stuff into the suitcase' },
     },
   },
   arena: {
     verb: 'GET {STAR}!',
-    phone: 'Left thumb moves. Big button attacks.',
-    pc: 'WASD moves. SPACE attacks.',
+    phone: 'Left thumb walks. Hold the big button to hit.',
+    pc: 'WASD walks. Hold SPACE to hit.',
     win: 'Hit {star} the most. The final hit pays big.',
     jobs: {
-      star: { big: 'SURVIVE!', phone: 'Everyone is coming for you', pc: 'Everyone is coming for you' },
-      all: { big: 'GET {STAR}!', phone: 'Move · smash the big button', pc: 'WASD move · SPACE attack' },
+      star: { big: 'SURVIVE!', phone: 'Run! Bonk them back!', pc: 'Run! Bonk them back!' },
+      all: { big: 'GET {STAR}!', phone: 'Walk up · hold the big button', pc: 'WASD walk up · hold SPACE' },
     },
   },
   pass: {
@@ -99,13 +100,13 @@ export const TEACH = {
     },
   },
   trust: {
-    verb: 'TRUST OR BETRAY?',
-    phone: '{star} picks someone. They secretly HELP or STEAL. {star} secretly TRUSTS or PROTECTS.',
-    pc: '{star} picks someone. They secretly HELP or STEAL. {star} secretly TRUSTS or PROTECTS.',
-    win: 'Everyone else: guess what happens. Right guess = +100.',
+    verb: 'HELP OR STEAL?',
+    phone: '{star} picks one friend. Both choose in secret.',
+    pc: '{star} picks one friend. Both choose in secret.',
+    win: 'Not picked? Guess if they steal. Right = +100.',
     jobs: {
-      star: { big: 'PICK SOMEONE', phone: 'Who do you trust?', pc: 'Who do you trust?' },
-      all: { big: 'TRUST OR BETRAY?', phone: 'Watch closely', pc: 'Watch closely' },
+      star: { big: 'PICK WHO YOU TRUST', phone: 'Then trust them… or protect your points', pc: 'Then trust them… or protect your points' },
+      all: { big: 'YELL “PICK ME!”', phone: 'Picked? Help or steal. Not picked? Guess.', pc: 'Picked? Help or steal. Not picked? Guess.' },
     },
   },
 };

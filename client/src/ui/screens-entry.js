@@ -85,7 +85,7 @@ export function homeScreen(app) {
       h('div', { class: 'or' }, h('span', { text: 'or join one' })),
       h('div', { class: 'code-row' }, codeIn, btn('JOIN', { variant: 'lime', onClick: goCode })),
       err,
-      h('div', { class: 'home-links' }, h('button', { class: 'linkbtn', text: 'New group (anyone can be the star)', onclick: () => create('group') }), app.giftDone ? giftLink : null),
+      h('div', { class: 'home-links' }, h('button', { class: 'linkbtn', text: 'New group (anyone can be the star)', onclick: () => create('group') }), h('a', { class: 'linkbtn', href: '/tv', text: 'Put it on a TV (everyone plays on phones)' }), app.giftDone ? giftLink : null),
     ),
   );
   return {
@@ -184,7 +184,7 @@ export function joinScreen(app) {
     }
 
     const isGift = pv.kind === 'gift';
-    hero.append(h('p', { class: 'join-kind chip', text: isGift ? `${star}'s gift room` : 'New group' }));
+    hero.append(h('p', { class: 'join-kind chip', text: isGift ? `${star}’S GIFT ROOM` : 'New group' }));
     // roster preview
     const roster = h('div', { class: 'roster-preview' });
     const faces = h('div', { class: 'faces' });

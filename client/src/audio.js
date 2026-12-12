@@ -110,6 +110,23 @@ function loadBuf(kind, key) {
   return p;
 }
 
+/** Who made the music and sounds (from the manifest), for the credits. */
+export async function soundCredits() {
+  if (!kit) {
+    try {
+      const r = await fetch('/audio/manifest.json', { cache: 'no-cache' });
+      if (r.ok) return (await r.json()).credits || [];
+    } catch {}
+    return [];
+  }
+  return kit.credits || [];
+}
+
+/** True once the browser lets this page make sound (after a click/tap). */
+export function audioReady() {
+  return Boolean(ctx && ctx.state === 'running');
+}
+
 export function isMuted() {
   return muted;
 }
@@ -122,7 +139,7 @@ export function setMuted(m) {
 }
 
 /** Play a sample now. Returns false when it is not loaded (caller falls back). */
-function sample(key, { rate = 1, gain = 1, at = 0, pan = 0 } = {}) {
+function sample(key, { rate = 1, gain = 1, at = 0, pan = 0, dur = 0 } = {}) {
   if (!ctx || muted) return true; // muted counts as handled: no fallback either
   const b = bufs.get(`sfx:${key}`);
   if (!b) return false;
@@ -131,7 +148,13 @@ function sample(key, { rate = 1, gain = 1, at = 0, pan = 0 } = {}) {
   s.buffer = b;
   s.playbackRate.value = rate;
   const g = ctx.createGain();
-  g.gain.value = (kit.sfx[key].gain ?? 1) * gain;
+  const vol = (kit.sfx[key].gain ?? 1) * gain;
+  g.gain.value = vol;
+  if (dur) {
+    // cut a long sample short (one tick of a tick-tock) without a click
+    g.gain.setValueAtTime(vol, t0 + Math.max(0, dur - 0.06));
+    g.gain.linearRampToValueAtTime(0, t0 + dur);
+  }
   let tail = g;
   if (pan && ctx.createStereoPanner) {
     const p = ctx.createStereoPanner();
@@ -142,6 +165,7 @@ function sample(key, { rate = 1, gain = 1, at = 0, pan = 0 } = {}) {
   s.connect(g);
   tail.connect(sfxBus);
   s.start(t0);
+  if (dur) s.stop(t0 + dur + 0.02);
   return true;
 }
 
@@ -253,15 +277,15 @@ const play = (keys, fb, opts) => (o) => {
 // people mashing 😂 sounds like an audience, not a glitch.
 const lastShow = new Map();
 let showVoices = 0;
-function show(key, { gap = 1.2, gain = 1, rate = 1, at = 0 } = {}) {
+function show(key, { gap = 1.2, gain = 1, rate = 1, at = 0, dur: cut = 0 } = {}) {
   if (!isSpeaker() || !ctx || muted) return;
   const now = performance.now();
   if (now - (lastShow.get(key) || 0) < gap * 1000) return;
   if (showVoices >= 3) return;
-  if (!sample(key, { gain, rate, at })) return;
+  if (!sample(key, { gain, rate, at, dur: cut })) return;
   lastShow.set(key, now);
   showVoices++;
-  const dur = (kit?.sfx?.[key]?.dur || 2) / rate + at;
+  const dur = (cut || (kit?.sfx?.[key]?.dur || 2) / rate) + at;
   setTimeout(() => showVoices--, dur * 1000);
 }
 
@@ -301,7 +325,7 @@ export const sfx = {
   honk: play(['squeak', 'boing'], synth.honk),
   slideUp: play(['slide_up', 'boing'], synth.jump),
   slideDown: play(['slide_down'], synth.sad),
-  tick: play('tick_tock', null, { gain: 0.6 }),
+  tick: play('tick_tock', null, { gain: 0.6, dur: 0.5 }),
   whistle: play('whistle', synth.go),
   rimshot: play('rimshot', null),
   // crowd noise from the old API: now a real audience on the speaker device
@@ -328,7 +352,7 @@ export const crowd = {
   scratch: (o) => show('record_scratch', o),
   sad: (o) => show('sad_trombone', { gap: 3, ...o }),
   fanfare: (o) => show('fanfare_short', o),
-  tick: (o) => show('tick_tock', { gap: 0.9, gain: 0.7, ...o }),
+  tick: (o) => show('tick_tock', { gap: 0.9, gain: 0.7, dur: 0.5, ...o }),
 };
 
 // ───── music director ─────
@@ -356,6 +380,12 @@ export const music = {
       const src = ctx.createBufferSource();
       src.buffer = b;
       src.loop = true;
+      // the manifest's dur is the exact loop length; decoders may pad the tail
+      const len = kit.music[key].dur;
+      if (len && len < b.duration) {
+        src.loopStart = 0;
+        src.loopEnd = len;
+      }
       src.playbackRate.value = this.rate;
       const gain = ctx.createGain();
       const level = kit.music[key].gain ?? 1;

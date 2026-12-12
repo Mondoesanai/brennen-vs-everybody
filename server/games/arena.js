@@ -20,6 +20,10 @@ const F_STUN = 64;
 const F_INVULN = 128;
 const ARMOR_CODE = { up: 0, vuln: 1, regrow: 2 };
 const r2 = (v) => Math.round(v * 100) / 100;
+// Forgiveness: auto-aim turns toward a target in reach wherever it stands
+// (phones have no fine aim), and the final hit gets time to land on screen.
+const AIM_CONE = Math.PI + 0.01;
+const DEFEAT_HOLD_MS = 3200;
 
 export class ArenaGame {
   constructor(room, { roster, seed, starId, fast }) {
@@ -379,7 +383,7 @@ export class ArenaGame {
       if (d > reach) continue;
       const ang = Math.atan2(dx, dy);
       const off = Math.abs(wrapA(ang - base));
-      if (off > 1.6 && d > p.st.range * 0.6 + 0.6) continue;
+      if (off > AIM_CONE && d > p.st.range * 0.6 + 0.6) continue;
       const score = d + off * 2.2;
       if (score < bestScore) {
         bestScore = score;
@@ -642,7 +646,7 @@ export class ArenaGame {
         this.defeated = true;
         this.defeatedAt = T;
         this.finalHit = src.id;
-        this.doneAt = T + 2000;
+        this.doneAt = T + DEFEAT_HOLD_MS;
         t.alive = false;
         this.room.broadcastEvent({ e: 'ar_defeat', by: src.idx });
       } else {

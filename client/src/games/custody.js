@@ -11,7 +11,7 @@ import { Sparks } from '../render/sparks.js';
 import { CUSTODY, runnerIndex } from '../../../shared/custody.js';
 import { send, serverNow } from '../net.js';
 import { h, setText } from '../ui/dom.js';
-import { sfx, haptic } from '../audio.js';
+import { sfx, haptic, crowd } from '../audio.js';
 import { clock } from '../ui/util.js';
 
 const OPEN_Y = 2.05; // crusher bottom when fully lifted
@@ -402,6 +402,11 @@ export class CustodyClient {
 
   onEvent(m) {
     const mine = this.teams[this.showTeam] && `t${this.showTeam}` === m.team;
+    // the room reacts to every team (speaker device only)
+    if (m.e === 'cu_squash') {
+      crowd.laugh({ gap: 3 });
+      crowd.ooh({ gap: 3, gain: 0.5 });
+    } else if (m.e === 'cu_finish') crowd.applause(false);
     switch (m.e) {
       case 'cu_squash': {
         if (!mine) break;
@@ -414,8 +419,8 @@ export class CustodyClient {
         const kn = m.keeper ? (m.keeper === this.me ? 'YOU' : this.app.name(m.keeper).toUpperCase()) : null;
         const rn = m.runner === this.me ? 'YOU' : this.app.name(m.runner).toUpperCase();
         this.toast(`${rn} GOT FLATTENED`, m.cause === 'slip' ? `${kn === 'YOU' ? 'Your' : `${this.app.name(m.keeper)}'s`} grip ran out.` : kn ? `${kn === 'YOU' ? 'You' : this.app.name(m.keeper)} let go of the button.` : '', 'bad');
-        sfx.bonk();
-        sfx.thud();
+        sfx.splat();
+        sfx.crash();
         if (m.runner === this.me) haptic([50, 30, 80]);
         this.shake = this.app.reduced ? 0 : 0.4;
         for (const k of this.keepersOf(this.showTeam)) this.ents.get(k)?.ch.express(k === m.keeper && m.cause === 'release' ? 'guilty' : 'surprised', 1.6);
@@ -442,6 +447,7 @@ export class CustodyClient {
         if (!mine) break;
         this.toast('SWAP!', m.runner === this.me ? 'You run now.' : m.keepers?.includes(this.me) ? 'You hold the button now.' : '', 'gold');
         sfx.whoosh();
+        sfx.whistle();
         haptic([20, 40, 20]);
         break;
       case 'cu_finish': {
@@ -944,7 +950,7 @@ export function custodyPractice(app) {
     const key = `${S.lifted}|${S.passed}|${S.flattened}`;
     if (key !== chips.dataset.k) {
       chips.dataset.k = key;
-      chips.replaceChildren(h('span', { class: 'p-chip' + (S.lifted ? ' ok' : ''), text: S.lifted ? '✓ Lift' : 'Lift' }), h('span', { class: 'p-chip' + (S.passed ? ' ok' : ''), text: S.passed ? '✓ Get through' : 'Get through' }), S.flattened ? h('span', { class: 'p-chip', text: 'Flattened once. It happens.' }) : null);
+      chips.replaceChildren(h('span', { class: 'p-chip' + (S.lifted ? ' ok' : ''), text: S.lifted ? '✓ Lift' : 'Lift' }), h('span', { class: 'p-chip' + (S.passed ? ' ok' : ''), text: S.passed ? '✓ Get through' : 'Get through' }), ...(S.flattened ? [h('span', { class: 'p-chip', text: 'Flattened once. It happens.' })] : []));
     }
     holdBtn.querySelector('.cpp-k').textContent = pc() ? 'Space' : '';
     runBtn.querySelector('.cpp-k').textContent = pc() ? '→' : '';

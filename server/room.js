@@ -1,5 +1,6 @@
 // A room: roster, the reserved featured seat, the server-owned phase machine,
 // score ledger, producer deals, and the per-player private views.
+import { buildAwards } from './awards.js';
 import crypto from 'node:crypto';
 import { GAMES, PHASE_TIMES, EXTENDED_FACTOR, FIRST_MATCH_ORDER, REGULAR_GAMES, FINALE, PRODUCER, sub } from '../shared/games.js';
 import { DESIGNS, STAR_DESIGN, pickDesign } from '../shared/characters.js';
@@ -18,8 +19,12 @@ const HOST_HANDOFF_MS = 15000;
 
 const newId = () => crypto.randomBytes(5).toString('base64url');
 
+/** The identity a shared screen views the room as: no seat, no secrets. */
+const TV_VIEWER = Object.freeze({ id: 'tv', isStar: false });
+
 export class Room {
   constructor({ code, kind, creatorToken, fast = false }) {
+    this.watchers = new Set();
     this.code = code;
     this.kind = kind; // 'gift' | 'group'
     this.createdAt = Date.now();
@@ -188,6 +193,11 @@ export class Room {
   }
 
   disconnect(sock) {
+    if (this.watchers.delete(sock)) {
+      sock.watching = false;
+      this.touch();
+      return;
+    }
     for (const p of this.players.values()) {
       if (p.sock === sock) {
         p.connected = false;
@@ -228,6 +238,16 @@ export class Room {
   broadcast(msg) {
     const s = JSON.stringify(msg);
     for (const p of this.players.values()) this.sendTo(p, s);
+    for (const w of this.watchers) this.sendTo({ sock: w }, s);
+  }
+
+  // ───── shared screens (TV mode) ─────
+  // A TV sees exactly what a seatless spectator may see: the public view.
+  addWatcher(sock) {
+    sock.watching = true;
+    this.watchers.add(sock);
+    this.sendTo({ sock }, { t: 'state', v: this.version, s: this.viewFor(TV_VIEWER) });
+    this.touch();
   }
 
   broadcastEvent(ev) {
@@ -240,6 +260,10 @@ export class Room {
     for (const p of this.players.values()) {
       if (!p.connected) continue;
       this.sendTo(p, { t: 'state', v: this.version, s: this.viewFor(p) });
+    }
+    if (this.watchers.size) {
+      const s = JSON.stringify({ t: 'state', v: this.version, s: this.viewFor(TV_VIEWER) });
+      for (const w of this.watchers) this.sendTo({ sock: w }, s);
     }
   }
 
@@ -780,7 +804,13 @@ export class Room {
     this.game = null;
     const totals = m.ledger.totals(m.roster);
     const standings = m.roster.map((id) => ({ id, total: totals[id] ?? 0 })).sort((a, b) => b.total - a.total);
-    m.final = { standings, starTotal: totals[this.starId] ?? 0 };
+    let awards = [];
+    try {
+      awards = buildAwards({ starId: this.starId, roster: m.roster, results: m.results, events: m.events || [], standings });
+    } catch (err) {
+      console.error('[awards]', err);
+    }
+    m.final = { standings, starTotal: totals[this.starId] ?? 0, awards };
     this.setPhase('final', null);
   }
 
@@ -895,6 +925,18 @@ export class Room {
     this.touch();
   }
 
+  /** The star's one excuse per round, on the results screen. */
+  onExcuse(p, text) {
+    const m = this.match;
+    if (!m || p.id !== this.starId || this.phase.name !== 'results') return;
+    m.excuses = m.excuses || {};
+    if (m.excuses[m.round]) return;
+    m.excuses[m.round] = text;
+    this.logEvent({ type: 'excuse', id: p.id, text });
+    this.broadcastEvent({ e: 'excuse', id: p.id, text });
+    this.touch();
+  }
+
   onReact(p, r) {
     const now = Date.now();
     if (p.lastReact && now - p.lastReact < 700) return;
@@ -975,6 +1017,7 @@ export class Room {
       library: REGULAR_GAMES.filter((g) => AVAILABLE.includes(g)),
       canStart: this.phase.name === 'lobby' ? this.canStart() : null,
       giftAvailable: this.kind === 'gift',
+      tv: this.watchers.size > 0,
     };
     if (!m) return v;
     const gid = this.currentGameId();

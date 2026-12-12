@@ -14,7 +14,7 @@ import { designById } from '../../../shared/characters.js';
 import { STACK, propSize, wrapAngle, fmtMetres } from '../../../shared/stack.js';
 import { send, serverNow } from '../net.js';
 import { h, setText } from '../ui/dom.js';
-import { sfx, haptic } from '../audio.js';
+import { sfx, haptic, crowd } from '../audio.js';
 import { clock, ordinal } from '../ui/util.js';
 
 const S = 1 / 40; // px → world units
@@ -604,18 +604,25 @@ export class StackClient {
         if (v && !v.broken) this.breakVisual(v, m.x, m.y);
         const who = m.by ? (m.by === this.me ? 'YOU' : this.app.name(m.by).toUpperCase()) : null;
         this.toast('THE VASE!', who ? `${who} touched it last.` : 'Nobody touched it. Gravity did.', 'bad');
+        sfx.crash();
+        crowd.ooh();
+        crowd.laugh({ at: 0.5 });
         for (const id of this.team) this.act(id, id === m.by ? 'guilty' : 'surprised', 2.2, id === m.by ? 'guilty' : 'surprised');
         break;
       }
       case 'st_collapse':
         this.toast('TIMBER!', `${fmtMetres(m.from)} → ${fmtMetres(m.to)}`, 'bad');
-        sfx.thud();
+        sfx.crash();
+        sfx.slideDown();
+        crowd.aww({ gap: 3 });
         haptic([30, 30, 30]);
         for (const id of this.team) this.act(id, 'surprised', 1.4, 'surprised');
         break;
       case 'st_best':
         this.toast(`NEW HEIGHT ${fmtMetres(m.h)}`, '', 'good');
         sfx.good?.(4);
+        sfx.slideUp();
+        crowd.cheer({ gap: 4, gain: 0.6 });
         for (const id of this.team) this.act(id, 'cheer', 1.2, 'joy');
         break;
       case 'st_settle':

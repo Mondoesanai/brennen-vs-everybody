@@ -6,10 +6,10 @@ import { BaseScene, setScene, onFrame } from '../render/engine.js';
 import { G, M, basic, mesh, canvasTexture, blobShadow } from '../render/kit.js';
 import { Character } from '../render/character.js';
 import { Labels } from '../render/labels.js';
-import { ARENA, describeItem, itemBars, statsFor, PICKS } from '../../../shared/arena.js';
+import { ARENA, statsFor, interpretItem, PICKS } from '../../../shared/arena.js';
 import { send, serverNow } from '../net.js';
 import { h, setText } from '../ui/dom.js';
-import { sfx, haptic } from '../audio.js';
+import { sfx, crowd, haptic } from '../audio.js';
 import { clock } from '../ui/util.js';
 import { buildItem, buildProjectile, buildCompanion, EFFECT_COLORS } from './arena-items.js';
 import { designById } from '../../../shared/characters.js';
@@ -24,6 +24,39 @@ const F_BOOST = 32;
 const F_INVULN = 128;
 const STAR_SCALE = 1.5;
 const CH_SCALE = 0.92;
+
+// The equip step, simplified: six big tiles (one already picked for you),
+// typing your own item is still there for the brave.
+const TILE_KEYS = ['frying pan', 'water balloon', 'angry goose', 'shopping cart', 'toilet paper', 'cosmic gauntlet'];
+// Tap nothing and you still get something easy and loud (varied per player).
+const DEFAULT_KEYS = ['frying pan', 'water balloon', 'shopping cart', 'angry goose'];
+const STAR_DEFAULT = 'frying pan';
+const SHAPE_EMOJI = {
+  pan: '🍳', sword: '⚔️', bat: '🏏', hammer: '🔨', roll: '🧻', goose: '🦆', creature: '🐶', cart: '🛒', gauntlet: '🧤', shield: '🛡️', wand: '🪄',
+  pillow: '🛏️', fish: '🐟', blaster: '💦', umbrella: '☂️', broom: '🧹', guitar: '🎸', pie: '🥧', banana: '🍌', magnet: '🧲', horn: '📯', noodle: '🏊',
+  book: '📚', boot: '👢', bees: '🐝', baguette: '🥖', sign: '🪧', cactus: '🌵', trophy: '🏆',
+};
+const emojiFor = (bp) => (bp?.shape === 'ball' ? (bp.effect === 'splash' ? '🎈' : '⚽') : SHAPE_EMOJI[bp?.shape] || '🎁');
+// What the item does, in words a first-timer gets instantly.
+const HOW = {
+  melee: 'Hit them up close',
+  projectile: 'Throw it from far away',
+  spray: 'Sprays three shots',
+  tether: 'Wraps them up and slows them',
+  pull: 'Yanks them over to you',
+  dash: 'Ram right into them',
+  pulse: 'Big blast all around you',
+  companion: 'A buddy chases them down',
+  shield: 'Block, then bash',
+};
+const howFor = (bp, boss) => {
+  const st = statsFor(bp, boss);
+  return HOW[bp.family] + (st.cd >= 3000 ? ' · slow recharge' : st.cd <= 800 ? ' · super fast' : '');
+};
+// Goofy word pops
+const OUCH = ['OOF!', 'OUCH!', 'YIKES!', 'HEY!', 'RUDE!', 'OW OW OW!', 'NOT THE FACE!'];
+const KO_WORDS = ['SPLAT!', 'BONKED!', 'BYE BYE!', 'YEET!', 'KO!'];
+const HIT_SFX = { metal: 'bonk', wood: 'bonk', splash: 'splat', squish: 'splat', feather: 'squeak', paper: 'swoosh', sound: 'honk', spark: 'zap', cosmic: 'zap', ice: 'bonk', leaf: 'pop', heat: 'whoosh' };
 
 // game (x, y) -> world (x, 0, -y); facing a -> character rotation π - a
 const wx = (x) => x;
@@ -144,6 +177,15 @@ export class ArenaClient {
     this.localActAt = -1e9;
     this.mine = null;
     this.equipView = null;
+    this.itemSentAt = -1e9;
+    this.combo = 0;
+    this.comboAt = -1e9;
+    this.crowdAt = -1e9;
+    this.kick = 0;
+    this.zoomK = 0;
+    this.lastHitByMe = -1e9;
+    this.starHitAt = -1e9;
+    this.boostSentAt = -1e9;
     this.onKey = this.onKey.bind(this);
     this.onKeyUp = this.onKeyUp.bind(this);
     this.onBlur = () => this.releaseAll();
@@ -174,6 +216,19 @@ export class ArenaClient {
   inputLive() {
     const ph = this.phase();
     return ph === 'play' || ph === 'countdown';
+  }
+
+  /** The 3-2-1 job card (app.js) keys off this. */
+  jobRole() {
+    return this.isStar ? 'star' : 'all';
+  }
+
+  /** Audience reactions (speaker device only), spaced so they land as reactions, not noise. */
+  react(kind, gap = 2.4, opts) {
+    const now = performance.now();
+    if (now - this.crowdAt < gap * 1000) return;
+    this.crowdAt = now;
+    crowd[kind]?.(opts);
   }
 
   // ───── setup ─────
@@ -526,8 +581,13 @@ export class ArenaClient {
     if (!me) return out.set(0, 0, 0);
     let fx = me.x;
     let fy = me.y;
-    if (!me.boss) {
-      const b = this.ents.find((e) => e.boss);
+    const star = this.ents.find((e) => e.boss);
+    if (this.defeated && star) {
+      // everyone watches the star go flying
+      fx = star.x;
+      fy = star.y;
+    } else if (!me.boss) {
+      const b = star;
       if (b) {
         fx = me.x * 0.72 + b.x * 0.28;
         fy = me.y * 0.72 + b.y * 0.28;
@@ -686,6 +746,7 @@ export class ArenaClient {
         const e = this.ents[m.i];
         if (!e) break;
         e.tface = m.a;
+        if (m.i === this.meIdx) this.watchWhiff(e);
         if (m.i === this.meIdx && performance.now() - this.localActAt < 260) break; // already acting locally
         this.playAct(e, m.w);
         break;
@@ -695,39 +756,53 @@ export class ArenaClient {
         if (m.i === this.meIdx) sfx.swoosh();
         break;
       }
-      case 'ar_gone':
+      case 'ar_gone': {
+        const q = this.proj.get(m.id);
         this.removeProjectile(m.id, true, m.x, m.y);
+        // a throw at the star that just missed: everybody sees the WHIFF
+        const owner = q && this.ents[q.owner];
+        const b = this.ents.find((x) => x.boss);
+        if (owner && !owner.boss && b?.alive && !this.defeated && performance.now() - (owner.lastLandAt || 0) > 120) {
+          const d = Math.hypot(m.x - b.x, m.y - b.y);
+          if (d < 2.2 && performance.now() - (owner.whiffAt || 0) > 1200) {
+            owner.whiffAt = performance.now();
+            this.floater({ x: m.x, y: m.y, boss: false }, 'WHIFF!', 'whiff');
+            if (q.owner === this.meIdx) sfx.squeak();
+            this.react('ooh', 3.5, { gain: 0.6 });
+          }
+        }
         break;
-      case 'ar_comp':
+      }
+      case 'ar_comp': {
+        const e = this.ents[m.i];
+        if (e?.bp?.shape === 'goose') {
+          this.floater(e, 'HONK!', 'word');
+          this.react('laugh', 2.5);
+        }
         break;
+      }
       case 'ar_poof':
         this.removeCompanion(m.id);
         break;
       case 'ar_pulse':
         this.ring(m.x, m.y, m.r, this.ents[m.i]?.bp?.palette?.[2] || '#FFC23D', 0.55);
         this.ring(m.x, m.y, m.r * 0.6, '#FFFFFF', 0.4);
-        this.shake = Math.max(this.shake, this.app.reduced ? 0 : 0.3);
-        sfx.thud();
+        this.shake = Math.max(this.shake, this.app.reduced ? 0 : 0.35);
+        this.floater(this.ents[m.i] || { x: m.x, y: m.y }, 'KABOOM!', 'big');
+        sfx.crash();
         break;
       case 'ar_hit':
         this.onHit(m);
         break;
-      case 'ar_ko': {
-        const e = this.ents[m.i];
-        if (!e) break;
-        e.alive = false;
-        e.koT = 0.001;
-        e.ch.setState('ko');
-        this.sparks.burst(wx(e.x), 1, wz(e.y), ['#FFD84A', '#FFFFFF', '#FF6B57'], 18, 4, 4);
-        this.floater(e, 'KO!', 'ko');
-        if (m.i === this.meIdx) haptic([30, 40, 30]);
-        const b = this.ents[m.by];
-        if (b?.boss) b.ch.express('smug', 1.4);
-        sfx.thud();
+      case 'ar_ko':
+        this.onKo(m);
         break;
-      }
       case 'ar_spawn':
-        if (m.i === this.meIdx) sfx.pop();
+        if (m.i === this.meIdx) {
+          sfx.pop();
+          sfx.boing();
+          haptic(15);
+        }
         break;
       case 'ar_armor':
         this.onArmor(m);
@@ -737,28 +812,14 @@ export class ArenaClient {
         if (e) {
           e.ch.squash(0.35);
           this.sparks.burst(wx(e.x), 0.2, wz(e.y), ['#FFC23D', '#FFFFFF'], 12, 3, 1);
+          this.floater(e, 'ZOOM!', 'zoom');
           sfx.whoosh();
         }
         break;
       }
-      case 'ar_defeat': {
-        const b = this.ents.find((x) => x.boss);
-        this.defeated = true;
-        if (b) {
-          b.ch.setState('defeat');
-          b.ch.express('hurt', 4);
-          this.sparks.burst(wx(b.x), 1.6, wz(b.y), ['#FFD84A', '#FF6B57', '#47B5FF', '#C5F23A', '#FFFFFF'], 60, 7, 6);
-        }
-        const by = this.ents[m.by];
-        const star = this.app.starName.toUpperCase();
-        this.toast(`${star} DEFEATED!`, by ? `${this.app.name(by.id)} landed the final hit` : '', 'win');
-        for (const e of this.ents) if (!e.boss) e.ch.setState('cheer');
-        this.shake = this.app.reduced ? 0 : 0.5;
-        this.hype = 1;
-        sfx.fanfare();
-        sfx.crowd(true);
+      case 'ar_defeat':
+        this.onDefeat(m);
         break;
-      }
       default:
         break;
     }
@@ -774,69 +835,233 @@ export class ArenaClient {
     e.animUntil = performance.now() + Math.max(420, (fam === 'pulse' ? windup : 0) + 420);
     e.ch.squash(-0.25);
     if (fam === 'dash') e.ch.express('determined', 0.6);
+    else if (!e.boss) e.ch.express('angry', 0.5);
     if (e.idx === this.meIdx) {
       const verbSfx = { melee: sfx.swoosh, projectile: sfx.swoosh, spray: sfx.zap, tether: sfx.swoosh, pull: sfx.zap, dash: sfx.whoosh, pulse: sfx.zap, companion: sfx.pop, shield: sfx.latch };
       (verbSfx[fam] || sfx.swoosh)();
     }
   }
 
+  /** My own close-range swing that hits nothing near the star: WHIFF. */
+  watchWhiff(me) {
+    const fam = me.st?.family;
+    if (!fam || !['melee', 'dash'].includes(fam) || me.boss) return;
+    const at = performance.now();
+    if (at - (this.whiffAt || 0) < 1500) return;
+    clearTimeout(this.whiffT);
+    this.whiffT = setTimeout(() => {
+      if (this.lastHitByMe > at || this.defeated || this.phase() !== 'play') return;
+      const b = this.ents.find((x) => x.boss);
+      if (!b?.alive || !me.alive) return;
+      if (Math.hypot(b.x - me.x, b.y - me.y) - ARENA.bossR < me.st.range + 2.2) {
+        this.whiffAt = performance.now();
+        this.floater(me, 'WHIFF!', 'whiff');
+        sfx.squeak();
+      }
+    }, (me.st.windup || 100) + (fam === 'dash' ? me.st.dashMs + 120 : 220));
+  }
+
   onHit(m) {
     const t = this.ents[m.t];
     const by = this.ents[m.by];
     if (!t) return;
+    const now = performance.now();
+    const mine = m.by === this.meIdx;
+    const onMe = m.t === this.meIdx;
+    if (by) by.lastLandAt = now;
+    if (mine) this.lastHitByMe = now;
+    if (t.boss) this.starHitAt = now;
     const fx = EFFECT_COLORS[m.fx] || EFFECT_COLORS.spark;
     const hx = wx(t.x);
     const hz = wz(t.y);
     const hy = t.boss ? 1.4 : 0.9;
+    const calm = this.app.reduced;
     if (m.armor) {
-      this.sparks.burst(hx, hy, hz, ['#FFD84A', '#FFFFFF'], 8, 3, 2);
+      // the star's shield soaks it
+      this.sparks.burst(hx, hy, hz, ['#FFD84A', '#FFFFFF'], mine ? 14 : 8, 3, 2);
       if (this.armor) this.armor.flash = 1;
-      this.floater(t, 'CLANG', 'armor');
-      if (m.by === this.meIdx || m.t === this.meIdx) sfx.bonk();
+      t.ch.squash(-0.2);
+      this.floater(t, mine ? 'CLANG!' : 'CLANG', mine ? 'armor mine' : 'armor');
+      if (mine) {
+        sfx.bonk();
+        haptic(12);
+        this.bumpCombo(t);
+        this.kick = calm ? 0 : Math.max(this.kick, 0.5);
+      } else if (onMe) sfx.bonk();
     } else if (m.g) {
       this.sparks.burst(hx, hy, hz, ['#BFE6FF', '#FFFFFF'], 6, 2, 1.5);
-      this.floater(t, 'BLOCK', 'armor');
-      sfx.latch();
+      this.floater(t, 'BLOCKED!', 'armor');
+      if (mine || onMe) sfx.latch();
     } else {
-      this.sparks.burst(hx, hy, hz, fx, 12, 3.5, 3);
+      const big = m.d >= 20;
+      this.sparks.burst(hx, hy, hz, fx, mine ? 20 : 12, mine ? 4.5 : 3.5, 3);
       if (t.ch.state === 'hit') t.ch.stateT = 0;
       t.ch.setState('hit', { blend: 0.04 });
       t.anim = 'hit';
-      t.animUntil = performance.now() + 320;
-      t.ch.squash(-0.45);
-      t.ch.express('hurt', 0.7);
-      if (by) this.floater(t, `${by.bp?.verb || 'BONK'}!`, by.boss ? 'boss' : 'word');
+      t.animUntil = now + (t.boss ? 380 : 320);
+      t.ch.squash(t.boss ? -0.6 : -0.45);
+      t.ch.express('hurt', t.boss ? 1 : 0.7);
+      if (by) this.floater(t, `${by.bp?.verb || 'BONK'}!`, mine ? 'mine' : by.boss ? 'boss' : big ? 'big' : 'word');
       this.floater(t, `-${m.d}`, 'num');
-      if (m.t === this.meIdx) {
-        haptic(25);
-        this.shake = Math.max(this.shake, this.app.reduced ? 0 : 0.16);
+      // the star yelps now and then (same word on every screen)
+      if (t.boss) {
+        this.starHits = (this.starHits || 0) + 1;
+        if (big || this.starHits % 3 === 0) setTimeout(() => this.floater(t, OUCH[this.starHits % OUCH.length], 'ouch'), 140);
       }
-      if (m.by === this.meIdx || m.t === this.meIdx) sfx.thud();
-      if (t.boss && by && !by.boss) by.ch.express('happy', 0.8);
+      if (mine) {
+        (sfx[HIT_SFX[m.fx]] || sfx.bonk)();
+        if (big) sfx.crash();
+        haptic(big ? [20, 30, 40] : 18);
+        if (t.boss) this.bumpCombo(t);
+        this.kick = calm ? 0 : Math.max(this.kick, big ? 1 : 0.6);
+        this.shake = Math.max(this.shake, calm ? 0 : big ? 0.3 : 0.12);
+      }
+      if (onMe) {
+        sfx.thud();
+        haptic(30);
+        this.shake = Math.max(this.shake, calm ? 0 : 0.22);
+      }
+      if (t.boss && by && !by.boss) by.ch.express('joy', 0.9);
+      // the room reacts: big hits get an OOH, the rest a laugh now and then
+      if (t.boss) {
+        if (big) this.react('ooh', 1.6);
+        else if (Math.random() < 0.3) this.react('laugh', 3);
+      } else if (big) this.react('ooh', 2.5);
     }
     // wraps and freezes are visible on the body
     if (by?.bp && (by.st?.family === 'tether' || by.st?.slow)) t.wrapColor = by.bp.effect === 'ice' ? '#BDEBFF' : by.bp.palette[0];
   }
 
+  /** Back-to-back hits on the star climb a little coin scale. */
+  bumpCombo(t) {
+    const now = performance.now();
+    this.combo = now - this.comboAt < 1800 ? this.combo + 1 : 1;
+    this.comboAt = now;
+    if (this.combo >= 2) {
+      sfx.good(this.combo - 2);
+      if (this.combo >= 3) this.floater(t, this.combo >= 6 ? `x${this.combo} UNSTOPPABLE!` : `x${this.combo} COMBO!`, 'combo');
+    }
+  }
+
+  onKo(m) {
+    const e = this.ents[m.i];
+    if (!e) return;
+    const calm = this.app.reduced;
+    e.alive = false;
+    e.koT = 0.001;
+    e.ch.setState('ko');
+    this.sparks.burst(wx(e.x), 1, wz(e.y), ['#FFD84A', '#FFFFFF', '#FF6B57'], 22, 4.5, 4);
+    this.koN = (this.koN || 0) + 1;
+    this.floater(e, KO_WORDS[this.koN % KO_WORDS.length], 'ko');
+    const b = this.ents[m.by];
+    if (b?.boss) {
+      // the star flexes over every knockout
+      b.ch.express('smug', 1.6);
+      b.ch.setState('victory');
+      b.anim = 'pose';
+      b.animUntil = performance.now() + 650;
+    }
+    if (m.i === this.meIdx) {
+      haptic([40, 50, 90]);
+      sfx.crash();
+      setTimeout(() => sfx.sad(), 250);
+      this.shake = Math.max(this.shake, calm ? 0 : 0.4);
+    } else if (m.by === this.meIdx) {
+      sfx.ding();
+      sfx.crash();
+      haptic([20, 30, 20]);
+      this.floater(b || e, 'GOT ONE!', 'combo');
+      this.shake = Math.max(this.shake, calm ? 0 : 0.25);
+    } else sfx.thud();
+    this.react(Math.random() < 0.5 ? 'ooh' : 'laugh', 1.8);
+  }
+
   onArmor(m) {
     const star = this.app.starName.toUpperCase();
+    const b = this.ents.find((x) => x.boss);
     if (m.s === 'broken' || m.s === 'worn') {
-      const b = this.ents.find((x) => x.boss);
       if (b) {
-        this.sparks.burst(wx(b.x), 1.3, wz(b.y), ['#FFD84A', '#FFE6A8', '#FFFFFF'], 40, 6, 4);
+        this.sparks.burst(wx(b.x), 1.3, wz(b.y), ['#FFD84A', '#FFE6A8', '#FFFFFF'], 46, 6, 4);
         b.ch.setState('surprised');
         b.anim = 'hit';
         b.animUntil = performance.now() + 900;
-        b.ch.express('surprised', 1.2);
+        b.ch.express('surprised', 1.4);
       }
-      this.shake = Math.max(this.shake, this.app.reduced ? 0 : 0.25);
+      this.shake = Math.max(this.shake, this.app.reduced ? 0 : 0.3);
       if (m.s === 'broken') {
         const by = this.ents[m.by];
-        this.toast('PLOT ARMOR BROKEN!', this.isStar ? 'You are vulnerable. Run.' : `${by ? this.app.name(by.id) + ' cracked it. ' : ''}Hit ${star} now!`, 'win');
-      } else this.toast('PLOT ARMOR WORE OFF', this.isStar ? 'You are vulnerable for a moment.' : `${star} is open. Go!`, 'win');
-      sfx.crowd(false);
-      sfx.ding();
-    } else if (m.s === 'up') sfx.latch();
+        const mine = m.by === this.meIdx;
+        const sub = this.isStar ? 'RUN!!' : mine ? `YOU DID THAT! HIT ${star}!` : `${by ? this.app.name(by.id) + ' broke it! ' : ''}HIT ${star}!`;
+        this.toast('SHIELD SMASHED!', sub, 'win');
+        if (mine) {
+          sfx.cash();
+          haptic([30, 30, 60]);
+        }
+        crowd.cheer({ gain: 0.85 });
+      } else {
+        this.toast('SHIELD WORE OFF!', this.isStar ? 'RUN!!' : `${star} IS OPEN! GO!`, 'win');
+        this.react('ooh', 0.5);
+      }
+      sfx.crash();
+      if (!this.isStar) sfx.ding();
+      else sfx.buzz();
+    } else if (m.s === 'up') {
+      sfx.latch();
+      if (b) this.floater(b, 'SHIELD UP!', 'armor');
+      this.react('aww', 1.2, { gain: 0.6 });
+    }
+  }
+
+  /** The final hit: the loudest two seconds of the night. */
+  onDefeat(m) {
+    const now = performance.now();
+    const b = this.ents.find((x) => x.boss);
+    const calm = this.app.reduced;
+    this.defeated = true;
+    this.defeatAt = now;
+    this.holdAct(false);
+    if (b) {
+      b.ch.express('hurt', 5);
+      this.sparks.burst(wx(b.x), 1.6, wz(b.y), ['#FFD84A', '#FF6B57', '#47B5FF', '#C5F23A', '#FFFFFF'], 70, 8, 6);
+      if (calm) b.ch.setState('defeat');
+      else {
+        b.ch.setState('hit', { blend: 0.04 });
+        this.launch = { t0: now, landed: false };
+      }
+    }
+    const by = this.ents[m.by];
+    const mine = m.by === this.meIdx;
+    this.finalByMe = mine;
+    this.hud?.hud.classList.add('over');
+    const star = this.app.starName.toUpperCase();
+    const who = by ? this.app.name(by.id).toUpperCase() : 'SOMEBODY';
+    const sub = this.isStar ? 'YOU GOT BONKED!' : mine ? `YOU GOT ${star}!!!` : `${who} GOT ${star}!`;
+    const sp = this.hud?.splash;
+    if (sp) {
+      setText(sp.querySelector('.asp-sub'), sub);
+      sp.className = `ar-splash on${mine ? ' mine' : ''}${this.isStar ? ' star' : ''}`;
+    }
+    const fl = this.hud?.flash;
+    if (fl && !calm) {
+      fl.classList.remove('on');
+      void fl.offsetWidth;
+      fl.classList.add('on');
+    }
+    for (const e of this.ents) if (!e.boss) e.ch.setState('cheer');
+    this.shake = calm ? 0 : 0.9;
+    this.hype = 1;
+    sfx.crash();
+    setTimeout(() => sfx.fanfare(), 200);
+    if (mine) {
+      sfx.cash();
+      haptic([80, 50, 80, 50, 200]);
+    } else if (this.isStar) {
+      setTimeout(() => sfx.sad(), 500);
+      haptic([60, 60, 220]);
+    } else haptic([40, 30, 60]);
+    crowd.gong();
+    setTimeout(() => crowd.cheer(), 120);
+    setTimeout(() => crowd.applause(true), 800);
   }
 
   ring(x, y, r, color, dur) {
@@ -885,7 +1110,10 @@ export class ArenaClient {
     if (me && me.alive && (me.cd || 0) <= 60 && performance.now() - this.localActAt > (me.st?.cd || 600) * 0.9) {
       // immediate local acting; the server decides what it hits
       this.localActAt = performance.now();
-      if (Math.hypot(this.stick.x, this.stick.y) > 0.25) me.tface = Math.atan2(this.stick.x, this.stick.y);
+      // turn the way the server's auto-aim will: at the star when in reach
+      const b = !me.boss && this.ents.find((x) => x.boss);
+      if (b?.alive && Math.hypot(b.x - me.x, b.y - me.y) - ARENA.bossR <= this.reachOf(me) + 1.5) me.tface = Math.atan2(b.x - me.x, b.y - me.y);
+      else if (Math.hypot(this.stick.x, this.stick.y) > 0.25) me.tface = Math.atan2(this.stick.x, this.stick.y);
       this.playAct(me, me.st?.windup);
     }
   }
@@ -952,21 +1180,22 @@ export class ArenaClient {
   onItem(m) {
     if (!this.mine) this.mine = {};
     if (!m.ok) {
-      this.mine.error = m.msg;
+      this.mine.error = m.reason === 'slow' ? 'Easy, tiger: one at a time.' : m.msg;
       this.equipView?.paint();
       if (m.reason === 'blocked') sfx.buzz();
       return;
     }
     this.mine.error = null;
     this.mine.bp = m.bp;
-    this.mine.desc = m.desc;
-    this.mine.bars = m.bars;
     this.mine.pending = Boolean(m.pending);
+    // a typed item moves the highlight (onto a tile, if they typed one of them)
+    if (m.bp.source !== 'pick') this.mine.pickKey = TILE_KEYS.find((k) => k === String(m.bp.name).toLowerCase()) || null;
     if (m.upgraded) {
       this.mine.pending = false;
       sfx.ding();
     } else if (m.labMissed) this.mine.pending = false;
-    else sfx.pop();
+    else if (!this.mine.quiet) sfx.pop();
+    this.mine.quiet = false;
     const me = this.ents[this.meIdx];
     if (me) {
       this.equip(me, m.bp);
@@ -978,28 +1207,102 @@ export class ArenaClient {
     this.equipView?.paint();
   }
 
+  /** One tile per player is picked before they touch anything. */
+  defaultPick() {
+    const ok = (k) => this.picks.includes(k);
+    if (this.isStar) return ok(STAR_DEFAULT) ? STAR_DEFAULT : this.picks[0];
+    const list = DEFAULT_KEYS.filter(ok);
+    const ci = Math.max(0, this.ents.filter((e) => !e.boss).findIndex((e) => e.idx === this.meIdx));
+    return list.length ? list[ci % list.length] : this.picks[0];
+  }
+
+  /** The server reads one item idea every 600 ms; taps faster than that queue up (latest wins). */
+  queueItem(msg) {
+    clearTimeout(this.itemT);
+    this.itemQ = msg;
+    const flush = () => {
+      this.itemT = 0;
+      const q = this.itemQ;
+      this.itemQ = null;
+      if (!q) return;
+      this.itemSentAt = performance.now();
+      send(q);
+      if (this.lockQ) {
+        this.lockQ = false;
+        send({ t: 'itemLock' });
+      }
+    };
+    const wait = this.itemSentAt + 660 - performance.now();
+    if (wait <= 0) flush();
+    else this.itemT = setTimeout(flush, wait);
+  }
+
+  pickItem(key, auto = false) {
+    if (this.mine?.locked || this.mine?.lockSent) return;
+    if (!this.mine) this.mine = {};
+    this.mine.pickKey = key;
+    this.mine.error = null;
+    this.mine.quiet = auto;
+    if (!auto) haptic(10);
+    this.queueItem({ t: 'itemPick', key });
+    this.equipView?.paint();
+  }
+
+  lockIn() {
+    const m = this.mine;
+    if (!m || m.locked || m.lockSent) return;
+    if (this.itemQ) this.lockQ = true;
+    else if (m.bp) send({ t: 'itemLock' });
+    else return;
+    m.lockSent = true;
+    haptic(20);
+    sfx.latch();
+    this.equipView?.paint();
+  }
+
   equipScreen() {
     const app = this.app;
-    const star = app.starName;
-    const ask = this.isStar ? 'WHAT ARE YOU DEFENDING YOURSELF WITH?' : `WHAT ARE YOU BRINGING TO FIGHT ${star.toUpperCase()}?`;
     const timer = h('span', { class: 'chip ar-etime display' });
-    const input = h('input', { class: 'ar-input', type: 'text', maxlength: '40', placeholder: this.isStar ? 'e.g. golden throne' : 'e.g. angry goose', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'go', 'aria-label': 'Your item' });
-    const go = h('button', { class: 'ar-go', type: 'button' }, h('span', { class: 'face', text: 'BRING IT' }));
+    const tiles = h('div', { class: 'ar-tiles', role: 'radiogroup', 'aria-label': 'Pick your weapon' });
+    const tileEls = new Map();
+    for (const key of TILE_KEYS.filter((k) => this.picks.includes(k))) {
+      const bp = interpretItem(key);
+      const t = h(
+        'button',
+        { class: 'ar-tile', type: 'button', role: 'radio', 'aria-checked': 'false', 'aria-label': `${bp.name}: ${bp.verb}` },
+        h('span', { class: 'at-emo', 'aria-hidden': 'true', text: emojiFor(bp) }),
+        h('span', { class: 'at-name', text: bp.name }),
+        h('span', { class: 'at-verb display', text: bp.verb }),
+      );
+      t.addEventListener('click', () => this.pickItem(key));
+      tiles.appendChild(t);
+      tileEls.set(key, t);
+    }
+    const input = h('input', { class: 'ar-input', type: 'text', maxlength: '40', placeholder: 'or type ANY item…', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'go', 'aria-label': 'Type your own item' });
+    const go = h('button', { class: 'ar-go', type: 'button', 'aria-label': 'Use what I typed' }, h('span', { class: 'face', text: 'USE IT' }));
     const err = h('p', { class: 'ar-err', role: 'alert' });
-    const chips = h('div', { class: 'ar-chips' });
-    const card = h('div', { class: 'ar-card' });
-    const lock = h('button', { class: 'btn btn-primary big block ar-lock', type: 'button' }, h('span', { class: 'face', text: 'LOCK IT IN' }));
-    const roster = h('div', { class: 'ar-roster' });
+    const got = h('p', { class: 'ar-got' });
+    const lock = h('button', { class: 'btn btn-lime big block ar-lock', type: 'button' }, h('span', { class: 'face', text: 'READY!' }));
+    const roster = h('div', { class: 'ar-faces' });
     const form = h('form', { class: 'ar-form', onsubmit: (e) => e.preventDefault() }, input, go);
-    const panel = h('div', { class: 'ar-equip-panel sheet', 'data-occlude': '' }, h('p', { class: 'eyebrow', text: 'Equipment check' }), h('h2', { class: 'ar-ask display', text: ask }), form, err, chips, card, lock, roster);
+    const panel = h(
+      'div',
+      { class: 'ar-equip-panel sheet', 'data-occlude': '' },
+      h('h2', { class: 'ar-ask display', text: 'PICK YOUR WEAPON' }),
+      h('p', { class: 'ar-asksub', text: 'Tap one. Then READY!' }),
+      tiles,
+      got,
+      lock,
+      form,
+      err,
+      roster,
+    );
     const el = h('section', { class: 'ar-equip' + (app.device === 'pc' ? ' pc' : '') }, h('div', { class: 'ar-etop', 'data-topbar': '' }, h('span', { class: 'ar-ebrand display', text: 'ANYTHING GOES ARENA' }), timer), panel);
-    let lastSubmit = 0;
     const submit = () => {
       const text = input.value.trim();
-      const now = performance.now();
-      if (!text || now - lastSubmit < 650 || this.mine?.locked) return;
-      lastSubmit = now;
-      send({ t: 'item', text });
+      if (!text || this.mine?.locked || this.mine?.lockSent) return;
+      this.queueItem({ t: 'item', text });
+      input.blur();
       go.classList.add('busy');
       setTimeout(() => go.classList.remove('busy'), 500);
     };
@@ -1010,54 +1313,36 @@ export class ArenaClient {
         submit();
       }
     });
-    lock.addEventListener('click', () => {
-      if (!this.mine?.bp || this.mine.locked) return;
-      send({ t: 'itemLock' });
-      haptic(20);
-      sfx.latch();
-    });
-    for (const k of this.picks) {
-      const c = h('button', { class: 'ar-chip', type: 'button', text: k });
-      c.addEventListener('click', () => {
-        if (this.mine?.locked) return;
-        input.value = k;
-        send({ t: 'itemPick', key: k });
-      });
-      chips.appendChild(c);
-    }
+    lock.addEventListener('click', () => this.lockIn());
     const view = {
       el,
       isEquip: true,
       paint: () => {
         const m = this.mine || {};
+        const done = Boolean(m.locked || m.lockSent);
         setText(err, m.error || '');
         err.style.display = m.error ? '' : 'none';
-        input.disabled = Boolean(m.locked);
-        go.disabled = Boolean(m.locked);
-        chips.classList.toggle('off', Boolean(m.locked));
-        if (m.bp) {
-          const bars = m.bars || itemBars(m.bp);
-          const desc = m.desc || describeItem(m.bp, this.isStar);
-          const src = { lab: 'Custom design · producers’ lab', props: 'From the prop room', improv: 'Producers improvised this one', pick: 'From the prop room', auto: 'Picked by the producers' }[m.bp.source] || '';
-          const pip = (n) => h('span', { class: 'pips' }, ...[1, 2, 3, 4, 5].map((i) => h('i', { class: i <= n ? 'on' : '' })));
-          card.replaceChildren(
-            h('div', { class: 'ac-head' }, h('span', { class: 'ac-name display', text: m.bp.name.toUpperCase() }), h('span', { class: 'ac-verb display', text: m.bp.verb })),
-            h('p', { class: 'ac-desc', text: desc }),
-            h('div', { class: 'ac-bars' }, h('span', { text: 'Power' }), pip(bars.power), h('span', { text: 'Reach' }), pip(bars.reach), h('span', { text: 'Speed' }), pip(bars.speed)),
-            h('p', { class: 'ac-src' + (m.pending ? ' pending' : ''), text: m.pending ? 'The producers’ lab is designing a custom version…' : src }),
-          );
-          card.style.display = '';
-        } else {
-          card.replaceChildren(h('p', { class: 'ac-empty', text: this.aiOn ? 'Type anything. The producers will build it.' : 'Type anything, or grab one from the prop room.' }));
+        for (const [k, t] of tileEls) {
+          const on = m.pickKey === k;
+          t.classList.toggle('on', on);
+          t.setAttribute('aria-checked', String(on));
         }
-        lock.disabled = !m.bp || Boolean(m.locked);
-        lock.querySelector('.face').textContent = m.locked ? 'LOCKED IN ✓' : 'LOCK IT IN';
-        lock.classList.toggle('done', Boolean(m.locked));
+        tiles.classList.toggle('done', done);
+        input.disabled = done;
+        go.disabled = done;
+        form.classList.toggle('done', done);
+        if (m.bp) {
+          got.replaceChildren(
+            h('span', { class: 'ag-emo', 'aria-hidden': 'true', text: emojiFor(m.bp) }),
+            h('span', { class: 'ag-t' }, h('b', { text: `${m.bp.name.toUpperCase()} · ${m.bp.verb}!` }), h('span', { text: m.pending ? 'The producers are custom-building it…' : howFor(m.bp, this.isStar) })),
+          );
+          got.classList.toggle('pending', Boolean(m.pending));
+        } else got.replaceChildren(h('span', { class: 'ag-t' }, h('span', { text: 'Picking one for you…' })));
         const waiting = this.ents.filter((e) => !e.locked && app.player(e.id)?.connected).length;
-        roster.replaceChildren(
-          h('p', { class: 'ar-wait', text: m.locked ? (waiting ? `Waiting for ${waiting} more…` : 'Everyone is ready!') : 'Nobody sees your item until the fight.' }),
-          h('div', { class: 'ar-faces' }, ...this.ents.map((e) => h('span', { class: 'ar-face' + (e.locked ? ' ok' : '') + (e.boss ? ' star' : '') }, h('span', { class: 'af-n', text: e.id === this.me ? 'You' : app.name(e.id) }), h('span', { class: 'af-s', text: e.locked ? '✓' : '…' })))),
-        );
+        lock.disabled = !m.bp || done;
+        lock.querySelector('.face').textContent = done ? (m.locked && !waiting ? 'READY ✓ HERE WE GO!' : `READY ✓ WAITING FOR ${Math.max(1, waiting)}…`) : 'READY!';
+        lock.classList.toggle('done', done);
+        roster.replaceChildren(...this.ents.map((e) => h('span', { class: 'ar-face' + (e.locked ? ' ok' : '') + (e.boss ? ' star' : '') }, h('span', { class: 'af-n', text: e.id === this.me ? 'You' : app.name(e.id) }), h('span', { class: 'af-s', text: e.locked ? '✓' : '…' }))));
         requestAnimationFrame(() => this.fitCamera());
       },
       update: () => {
@@ -1066,7 +1351,14 @@ export class ArenaClient {
         timer.classList.toggle('urgent', left != null && left <= 8);
       },
       mounted: () => {
-        if (app.device === 'pc' && !this.mine?.locked) setTimeout(() => input.focus({ preventScroll: true }), 80);
+        // a sensible weapon is already in your hand: one tap (READY) and you are done
+        if (!this.mine?.bp && !this.mine?.locked && !this.autoPicked) {
+          this.autoPicked = true;
+          this.pickItem(this.defaultPick(), true);
+        } else if (this.mine?.bp && !this.mine.pickKey && this.mine.bp.source === 'pick') {
+          this.mine.pickKey = TILE_KEYS.find((k) => interpretItem(k).name === this.mine.bp.name) || null;
+          view.paint();
+        }
         setTimeout(() => this.fitCamera(), 60);
         setTimeout(() => this.fitCamera(), 450);
         panel.addEventListener('animationend', () => this.fitCamera());
@@ -1089,7 +1381,7 @@ export class ArenaClient {
     const hpFill = h('span', { class: 'bb-fill' });
     const hpGhost = h('span', { class: 'bb-ghost' });
     const armorFill = h('span', { class: 'bb-armor-fill' });
-    const armorTag = h('span', { class: 'bb-armor-tag', text: 'PLOT ARMOR' });
+    const armorTag = h('span', { class: 'bb-armor-tag', text: 'SHIELD' });
     const bossBar = h('div', { class: 'ar-bossbar' }, h('div', { class: 'bb-row' }, bossName, armorTag), h('div', { class: 'bb-track' }, hpGhost, hpFill), h('div', { class: 'bb-armor' }, armorFill));
     const top = h('div', { class: 'ar-top', 'data-topbar': '' }, time, bossBar);
     const toast = h('div', { class: 'ar-toast' }, h('p', { class: 'at-big display' }), h('p', { class: 'at-sub' }));
@@ -1097,13 +1389,17 @@ export class ArenaClient {
     const fx = h('div', { class: 'ar-fx' });
     const arrow = h('div', { class: 'ar-arrow' }, h('span', { text: '➤' }));
     const me = h('div', { class: 'ar-me' }, h('span', { class: 'am-item display' }), h('span', { class: 'am-hp' }, h('span', { class: 'am-hp-fill' })));
-    const ko = h('div', { class: 'ar-ko display' });
+    // the one live instruction: what to do right now
+    const say = h('div', { class: 'ar-say' }, h('span', { class: 'as-t display' }));
     const ctl = h('div', { class: 'ar-ctl' });
     const keys = h('div', { class: 'ar-keys' });
     const board = h('ol', { class: 'ar-board', 'data-occlude': '' });
-    const hud = h('div', { class: 'ar-hud' + (pc ? ' pc' : '') + (this.isStar ? ' is-star' : '') }, top, fx, arrow, toast, count, ko, me, ctl, keys, board);
+    const splash = h('div', { class: 'ar-splash' }, h('p', { class: 'asp-big display', text: 'K.O.!' }), h('p', { class: 'asp-sub display' }));
+    const flash = h('div', { class: 'ar-flash' });
+    const hud = h('div', { class: 'ar-hud' + (pc ? ' pc' : '') + (this.isStar ? ' is-star' : '') }, top, fx, arrow, toast, count, me, say, ctl, keys, board, splash, flash);
     root.appendChild(hud);
-    this.hud = { hud, time, bossName, hpFill, hpGhost, armorFill, armorTag, bossBar, toast, count, fx, arrow, me, ko, ctl, keys, board };
+    this.hud = { hud, time, bossName, hpFill, hpGhost, armorFill, armorTag, bossBar, toast, count, fx, arrow, me, say, ctl, keys, board, splash, flash };
+    this.sayState = null;
     this.renderControls(true);
     this.updateHud();
     requestAnimationFrame(() => this.fitCamera());
@@ -1137,39 +1433,30 @@ export class ArenaClient {
     this.thumb = null;
     e.ctl.replaceChildren();
     e.keys.replaceChildren();
-    const verb = me?.bp?.verb || 'USE';
+    const verb = me?.bp?.verb || 'HIT';
     if (this.app.device === 'phone') {
       this.thumb = new Thumbstick((x, y) => this.setStick(x, y));
-      const actBtn = h('button', { class: 'ar-act', type: 'button', 'aria-label': `${verb} (use item)` }, h('span', { class: 'aa-ring', html: '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" pathLength="100"/></svg>' }), h('span', { class: 'aa-verb display', text: verb }));
-      actBtn.addEventListener('pointerdown', (ev) => {
+      // The whole right side is the attack button: no aiming, no hunting for it.
+      const actBtn = h('span', { class: 'ar-act' }, h('span', { class: 'aa-ring', html: '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" pathLength="100"/></svg>' }), h('span', { class: 'aa-verb display', text: `${verb}!` }));
+      const zone = h('button', { class: 'ar-actzone', type: 'button', 'aria-label': `${verb}! Attack. Hold to keep attacking.` }, actBtn, h('span', { class: 'aa-hint', text: 'HOLD = KEEP HITTING' }));
+      zone.addEventListener('pointerdown', (ev) => {
         ev.preventDefault();
         try {
-          actBtn.setPointerCapture(ev.pointerId);
+          zone.setPointerCapture(ev.pointerId);
         } catch {}
+        zone.classList.add('used');
         this.holdAct(true);
       });
-      for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) actBtn.addEventListener(t, () => this.holdAct(false));
-      e.ctl.append(this.thumb.el, actBtn);
+      for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(t, () => this.holdAct(false));
+      e.ctl.append(this.thumb.el, zone);
       e.actBtn = actBtn;
-      if (this.isStar) {
-        const boostBtn = h('button', { class: 'ar-boost', type: 'button', 'aria-label': 'Speed boost' }, h('span', { class: 'ab-t display', text: 'BOOST' }), h('span', { class: 'ab-fill' }));
-        boostBtn.addEventListener('pointerdown', (ev) => {
-          ev.preventDefault();
-          this.boost();
-        });
-        e.ctl.append(boostBtn);
-        e.boostBtn = boostBtn;
-      }
     } else {
       e.actBtn = null;
-      const rows = [['WASD', 'move'], ['Space', verb.toLowerCase()], ['Click', verb.toLowerCase()]];
-      if (this.isStar) rows.push(['Shift', 'boost']);
-      e.keys.append(...rows.map(([k, t]) => h('div', { class: 'ak-row' }, h('span', { class: 'keycap', text: k }), h('span', { class: 'ak-t', text: t }))));
-      if (this.isStar) {
-        const boostBtn = h('div', { class: 'ar-boost pc' }, h('span', { class: 'ab-t display', text: 'BOOST' }), h('span', { class: 'ab-fill' }));
-        e.keys.append(boostBtn);
-        e.boostBtn = boostBtn;
-      }
+      const rows = [
+        ['WASD', 'MOVE'],
+        ['SPACE', `${verb}!`],
+      ];
+      e.keys.append(...rows.map(([k, t]) => h('div', { class: 'ak-row' }, h('span', { class: 'keycap', text: k }), h('span', { class: 'ak-t display', text: t }))), h('p', { class: 'ak-hint', text: 'Hold SPACE to keep hitting' }));
     }
   }
 
@@ -1190,7 +1477,8 @@ export class ArenaClient {
     if (!fx) return;
     const el = h('span', { class: `ar-float ${kind}`, text });
     fx.appendChild(el);
-    const f = { el, x: e.x + (Math.random() - 0.5) * 0.5, y: e.y, h: (e.boss ? 2.6 : 1.7) + (kind === 'num' ? -0.35 : 0), born: performance.now() };
+    const lift = kind === 'num' ? -0.35 : kind === 'ouch' ? 0.55 : kind === 'combo' ? 0.9 : kind === 'whiff' ? -0.6 : 0;
+    const f = { el, x: (e.x ?? 0) + (Math.random() - 0.5) * 0.5, y: e.y ?? 0, h: (e.boss ? 2.6 : 1.7) + lift, born: performance.now() };
     this.floaters.push(f);
     setTimeout(() => {
       el.remove();
@@ -1213,35 +1501,124 @@ export class ArenaClient {
       if (bi) {
         const af = bi.armorMax ? bi.armor / bi.armorMax : 0;
         e.armorFill.style.transform = `scaleX(${bi.aState === 0 ? af.toFixed(3) : 0})`;
-        e.bossBar.classList.toggle('vuln', bi.aState !== 0);
-        setText(e.armorTag, bi.aState === 0 ? 'PLOT ARMOR' : bi.aState === 1 ? 'VULNERABLE!' : 'ARMOR RETURNING');
-        if (e.boostBtn) {
-          const ready = bi.boostLeft <= 0;
-          e.boostBtn.classList.toggle('ready', ready);
-          e.boostBtn.style.setProperty('--k', String(1 - Math.min(1, bi.boostLeft / 6500)));
-        }
+        e.bossBar.classList.toggle('vuln', bi.aState === 1);
+        e.bossBar.classList.toggle('regrow', bi.aState === 2);
+        setText(e.armorTag, bi.aState === 0 ? 'SHIELD' : bi.aState === 1 ? 'SHIELD DOWN!' : 'SHIELD COMING BACK');
       }
     }
     const me = this.ents[this.meIdx];
     if (me) {
-      setText(e.me.querySelector('.am-item'), me.bp ? `${me.bp.name.toUpperCase()} · ${me.bp.verb}` : '');
+      setText(e.me.querySelector('.am-item'), me.bp ? `${emojiFor(me.bp)} ${me.bp.verb}` : '');
       e.me.querySelector('.am-hp-fill').style.transform = `scaleX(${Math.max(0, Math.min(1, me.hp / (me.boss ? bi?.hpMax || me.hp || 1 : ARENA.hp))).toFixed(3)})`;
       e.me.classList.toggle('star', me.boss);
+      e.me.classList.toggle('low', !me.boss && me.hp <= 35);
     }
     // damage board (PC side panel)
     if (this.app.device === 'pc' && this.snap) {
-      const rows = this.ents.filter((x) => !x.boss).map((x) => ({ id: x.id, hp: x.hp, alive: x.alive }));
       const items = this.ents.filter((x) => !x.boss);
       if (!this.boardBuilt) {
         this.boardBuilt = true;
-        e.board.replaceChildren(h('li', { class: 'ab-head', text: 'Challengers' }), ...items.map((x) => h('li', { class: x.id === this.me ? 'me' : '', dataset: { i: x.idx } }, h('span', { class: 'ab-n', text: this.app.name(x.id) }), h('span', { class: 'ab-i', text: x.bp?.name || '' }), h('span', { class: 'ab-hp' }, h('i')))));
+        e.board.replaceChildren(h('li', { class: 'ab-head', text: 'Everybody' }), ...items.map((x) => h('li', { class: x.id === this.me ? 'me' : '', dataset: { i: x.idx } }, h('span', { class: 'ab-n', text: this.app.name(x.id) }), h('span', { class: 'ab-i', text: x.bp ? `${emojiFor(x.bp)} ${x.bp.verb}` : '' }), h('span', { class: 'ab-hp' }, h('i')))));
       }
-      for (const r of rows) {
-        const li = e.board.querySelector(`li[data-i="${this.ents.find((x) => x.id === r.id).idx}"]`);
+      for (const x of items) {
+        const li = e.board.querySelector(`li[data-i="${x.idx}"]`);
         if (!li) continue;
-        li.classList.toggle('down', !r.alive);
-        li.querySelector('.ab-hp i').style.transform = `scaleX(${Math.max(0, r.hp / ARENA.hp).toFixed(2)})`;
+        li.classList.toggle('down', !x.alive);
+        li.querySelector('.ab-hp i').style.transform = `scaleX(${Math.max(0, x.hp / ARENA.hp).toFixed(2)})`;
       }
+    }
+  }
+
+  /** How close is close enough for my item, roughly what the server's auto-aim forgives. */
+  reachOf(e) {
+    const st = e.st;
+    if (!st) return 1.5;
+    const f = st.family;
+    if (f === 'melee' || f === 'shield') return st.range + 0.5;
+    if (f === 'dash') return st.range + 0.8;
+    if (f === 'pulse') return st.range * 0.95;
+    if (f === 'companion') return 9;
+    return st.range * 0.85;
+  }
+
+  /** The live instruction for this exact moment: [text, kind, priority] or null. */
+  promptNow(me, b, phase) {
+    if (phase !== 'play') return null;
+    const star = this.app.starName.toUpperCase();
+    // the K.O. splash says it all; the final hitter also learns it paid
+    if (this.defeated) return this.finalByMe ? ['FINAL HIT BONUS!', 'win', 3] : null;
+    if (this.gtMs() >= this.duration * 1000) return this.isStar ? ['YOU SURVIVED!', 'win', 3] : ['TIME!', 'wait', 3];
+    if (!me?.st) return null;
+    const verb = (me.bp?.verb || 'HIT').toUpperCase();
+    if (!me.alive) return [`SPLAT! BACK IN ${Math.max(1, Math.ceil((me.respawn || 0) / 1000))}…`, 'ko', 2];
+    const vuln = this.bossInfo?.aState === 1;
+    // only the slow items (goose, gauntlet…) talk about recharging; the button ring shows the rest
+    const recharging = me.st.cd >= 3000 && (me.cd || 0) > 600;
+    if (!me.boss) {
+      if (me.flags & F_INVULN) return ['BACK IN! GO GO GO!', 'go', 1];
+      if (!b?.alive) return null;
+      const d = Math.hypot(b.x - me.x, b.y - me.y) - ARENA.bossR;
+      const near = d <= this.reachOf(me);
+      if (recharging) return [near ? 'RECHARGING… DODGE!' : 'RECHARGING…', 'wait', 0];
+      if (near) return [vuln ? `SHIELD DOWN! ${verb}!` : Array(verb.length <= 4 ? 3 : 2).fill(verb + '!').join(' '), 'hit', 0];
+      return [vuln ? `SHIELD DOWN! GET ${star}!` : `GO GET ${star}!`, 'go', 0];
+    }
+    // the star: run, and bonk back
+    let close = 0;
+    let nearest = Infinity;
+    for (const x of this.ents) {
+      if (x.boss || !x.alive) continue;
+      const d = Math.hypot(x.x - me.x, x.y - me.y) - ARENA.pR;
+      nearest = Math.min(nearest, d);
+      if (d < 2.6) close++;
+    }
+    if (vuln) return ['SHIELD DOWN! RUN!!', 'run', 0];
+    if (!recharging && nearest <= this.reachOf(me)) return [`${verb} THEM!`, 'hit', 0];
+    if (recharging) return ['RECHARGING… RUN!', 'wait', 0];
+    if (close >= 2) return ['RUN!', 'run', 0];
+    return [`SURVIVE! ${verb} BACK!`, 'go', 0];
+  }
+
+  /** Writes the prompt; small changes wait a beat so it never flickers. */
+  setSay(p) {
+    const el = this.hud?.say;
+    if (!el) return;
+    const s = this.sayState || (this.sayState = { text: null, at: 0, pri: 0 });
+    const now = performance.now();
+    if (!p) {
+      if (s.text !== '') {
+        s.text = '';
+        el.classList.remove('on');
+      }
+      return;
+    }
+    const [text, kind, pri] = p;
+    if (text === s.text) return;
+    if (pri <= s.pri && now - s.at < 420 && s.text) return;
+    s.text = text;
+    s.at = now;
+    s.pri = pri;
+    setText(el.firstChild, text);
+    el.className = `ar-say on ${kind}`;
+    if (!this.app.reduced) {
+      el.firstChild.classList.remove('pop');
+      void el.firstChild.offsetWidth;
+      el.firstChild.classList.add('pop');
+    }
+  }
+
+  /** The star's speed burst fires by itself when running from trouble. */
+  autoBoost(me) {
+    if (!this.isStar || !me?.alive || this.defeated || this.phase() !== 'play') return;
+    const bi = this.bossInfo;
+    if (!bi || bi.boostLeft > 0) return;
+    const now = performance.now();
+    if (now - this.boostSentAt < 1200 || Math.hypot(this.stick.x, this.stick.y) < 0.5) return;
+    let close = 0;
+    for (const x of this.ents) if (!x.boss && x.alive && Math.hypot(x.x - me.x, x.y - me.y) < 2.8) close++;
+    if (bi.aState === 1 || close >= 2 || now - this.starHitAt < 450) {
+      this.boostSentAt = now;
+      this.boost();
     }
   }
 
@@ -1278,6 +1655,8 @@ export class ArenaClient {
       const ch = e.ch;
       ch.root.position.set(wx(e.x), 0, wz(e.y));
       ch.root.rotation.y = rotOf(e.face);
+      ch.root.rotation.x = 0;
+      if (e.boss && this.launch) this.flyStar(e, now);
       if (equip) {
         // hero pose: my character faces the camera with the item up
         if (e.idx === this.meIdx) {
@@ -1391,8 +1770,13 @@ export class ArenaClient {
       const fp = this.followPoint(this.tmpV || (this.tmpV = new THREE.Vector3()));
       if (fp) {
         if (!this.camAt) this.camAt = fp.clone();
-        this.camAt.lerp(fp, 1 - Math.exp(-(this.cam.equip ? 8 : 4.5) * dt));
-        cam.position.copy(this.camAt).addScaledVector(this.cam.dir, this.cam.D);
+        this.camAt.lerp(fp, 1 - Math.exp(-(this.cam.equip ? 8 : this.defeated ? 3 : 4.5) * dt));
+        // the final hit: the camera leans in on the star; my own hits punch it a little
+        const calm = this.app.reduced;
+        this.zoomK += ((this.defeated && !calm ? 1 : 0) - this.zoomK) * (1 - Math.exp(-2.5 * dt));
+        this.kick = Math.max(0, this.kick - dt * 6);
+        const D = this.cam.D * (1 - 0.3 * this.zoomK - (calm ? 0 : 0.035 * this.kick));
+        cam.position.copy(this.camAt).addScaledVector(this.cam.dir, D);
         if (this.shake > 0) {
           this.shake = Math.max(0, this.shake - dt * 1.6);
           cam.position.x += (Math.random() - 0.5) * this.shake * 0.5;
@@ -1451,11 +1835,9 @@ export class ArenaClient {
       e.actBtn.querySelector('circle').style.strokeDashoffset = String(frac * 100);
       e.actBtn.classList.toggle('cool', frac > 0.02);
     }
-    // knocked-out overlay for me
-    if (me && !me.alive && !this.defeated && phase === 'play') {
-      setText(e.ko, `BACK IN ${Math.max(1, Math.ceil((me.respawn || 0) / 1000))}`);
-      e.ko.classList.add('on');
-    } else e.ko.classList.remove('on');
+    // the one live instruction, plus the star's automatic speed burst
+    this.setSay(this.promptNow(me, b, phase));
+    this.autoBoost(me);
     // comic words follow the world
     const cam = this.sc.camera;
     const v = this.tmpP || (this.tmpP = new THREE.Vector3());
@@ -1501,6 +1883,29 @@ export class ArenaClient {
       } else e.arrow.classList.remove('on');
     } else e.arrow.classList.remove('on');
     this.thumb?.frame();
+  }
+
+  /** Defeated star: launched into the air, a full flip, flat on the floor. */
+  flyStar(e, now) {
+    const L = this.launch;
+    const lt = (now - L.t0) / 1000;
+    if (lt < 1) {
+      e.ch.root.position.y = Math.max(0, 8.8 * lt * (1 - lt)); // peaks at 2.2 halfway
+      e.ch.root.rotation.y = rotOf(e.face) + lt * 13;
+      e.ch.root.rotation.x = lt * Math.PI * 2;
+      return;
+    }
+    if (L.landed) return;
+    L.landed = true;
+    e.ch.setState('ko');
+    e.ch.squash(-0.9);
+    this.sparks.burst(wx(e.x), 0.2, wz(e.y), ['#FFF4E0', '#FFD84A', '#FFFFFF'], 30, 4, 1.5);
+    this.ring(e.x, e.y, 2.6, '#FFF4E0', 0.5);
+    this.floater(e, 'THUD!', 'ko');
+    sfx.thud();
+    sfx.crash();
+    this.shake = Math.max(this.shake, 0.5);
+    crowd.laugh({ gain: 0.9 });
   }
 
   // ───── test harness ─────
@@ -1554,6 +1959,8 @@ export class ArenaClient {
     window.removeEventListener('pointerdown', this.onCanvasDown);
     clearTimeout(this.toastT);
     clearTimeout(this.sent.timer);
+    clearTimeout(this.itemT);
+    clearTimeout(this.whiffT);
     clearInterval(this.actRepeat);
     this.thumb?.release();
     this.sc.labels.clear();
@@ -1576,7 +1983,7 @@ class Thumbstick {
     this.R = 52;
     this.knob = h('span', { class: 'ts-knob' });
     this.base = h('span', { class: 'ts-base' }, this.knob);
-    this.el = h('div', { class: 'ar-stick', 'aria-label': 'Move' }, this.base, h('span', { class: 'ts-hint', text: 'drag to move' }));
+    this.el = h('div', { class: 'ar-stick', 'aria-label': 'Move' }, this.base, h('span', { class: 'ts-hint', text: '◀ drag here to move ▶' }));
     this.el.addEventListener('pointerdown', (e) => this.down(e));
     this.el.addEventListener('pointermove', (e) => this.move(e));
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) this.el.addEventListener(t, (e) => this.up(e));
@@ -1632,59 +2039,83 @@ class Thumbstick {
   frame() {}
 }
 
-// ───── how-to practice: walk to the dummy and use your hands on it ─────
+// ───── how-to practice: walk up to a little {star} and bonk him ─────
 export function arenaPractice(app) {
   const pc = () => app.device === 'pc';
-  const me = { x: 0.2, y: 0.7, face: 0 };
-  const dummy = { x: 0.7, y: 0.32, hit: 0, wob: 0 };
+  const star = app.starName.toUpperCase();
+  const me = { x: 0.26, y: 0.3, face: 0 };
+  const dummy = { hx: 0.64, hy: 0.4, x: 0.64, y: 0.4, wob: 0, kx: 0, ky: 0, hurtT: 0 };
+  const NEAR = 0.24;
   let hits = 0;
   let moved = false;
-  const prompt = h('p', { class: 'sp-prompt' });
+  const prompt = h('p', { class: 'apr-prompt display' });
   const meEl = h('span', { class: 'apr-me' });
-  const dumEl = h('span', { class: 'apr-dummy' }, h('span', { class: 'apr-face', text: '◕‿◕' }));
+  const face = h('span', { class: 'apr-face', text: '◕‿◕' });
+  const dumEl = h('span', { class: 'apr-dummy' }, face, h('span', { class: 'apr-tag', text: star }));
   const word = h('span', { class: 'apr-word display' });
-  const field = h('div', { class: 'apr-field' }, dumEl, meEl, word);
+
+  const inp = { x: 0, y: 0 };
   const stick = new Thumbstick((x, y) => {
     inp.x = x;
     inp.y = y;
   });
-  const actBtn = h('button', { class: 'apr-act display', type: 'button', text: 'BONK' });
+  const actBtn = h('button', { class: 'apr-act display', type: 'button', text: 'BONK!' });
+  // the controls sit on top of the little arena, exactly like the real fight
   const ctl = h('div', { class: 'apr-ctl' }, stick.el, actBtn);
-  const chips = h('div', { class: 'p-chips' });
-  const el = h('div', { class: 'practice ar-practice' }, h('p', { class: 'eyebrow', text: 'Try it: walk up and bonk' }), prompt, field, ctl, chips);
-  const inp = { x: 0, y: 0 };
+  const field = h('div', { class: 'apr-field' }, dumEl, meEl, word, ctl);
+  const el = h('div', { class: 'practice ar-practice' }, h('p', { class: 'eyebrow', text: `Try it: bonk ${star}` }), prompt, field);
   const keys = new Set();
+  let rep = 0;
+  const near = () => Math.hypot(dummy.x - me.x, dummy.y - me.y) < NEAR;
   const bonk = () => {
-    const d = Math.hypot(dummy.x - me.x, dummy.y - me.y);
     meEl.classList.remove('swing');
     void meEl.offsetWidth;
     meEl.classList.add('swing');
-    if (d < 0.2) {
+    if (near()) {
       hits++;
       dummy.wob = 1;
-      word.textContent = ['BONK!', 'WHACK!', 'BOP!'][hits % 3];
+      dummy.hurtT = 0.35;
+      // knocked back a little, then he wobbles home
+      const d = Math.hypot(dummy.x - me.x, dummy.y - me.y) || 1;
+      dummy.kx += ((dummy.x - me.x) / d) * 0.06;
+      dummy.ky += ((dummy.y - me.y) / d) * 0.06;
+      word.textContent = ['BONK!', 'OOF!', 'POW!', 'OUCH!'][hits % 4];
       word.classList.remove('pop');
       void word.offsetWidth;
       word.classList.add('pop');
       sfx.bonk();
+      if (hits >= 2) sfx.good(Math.min(6, hits - 2));
       haptic(15);
       if (hits === 3) {
         sfx.ding();
-        app.stage.express(app.s.you, 'happy', 0.8);
+        app.stage?.express?.(app.s.you, 'happy', 0.8);
       }
     } else sfx.swoosh();
     paint();
   };
+  // hold = keep hitting, exactly like the real button
+  const hold = (on) => {
+    clearInterval(rep);
+    if (on) {
+      bonk();
+      rep = setInterval(bonk, 260);
+    }
+  };
   actBtn.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    bonk();
+    try {
+      actBtn.setPointerCapture(e.pointerId);
+    } catch {}
+    hold(true);
   });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) actBtn.addEventListener(t, () => hold(false));
   const onKey = (e) => {
     if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
     const map = { a: 'l', A: 'l', ArrowLeft: 'l', d: 'r', D: 'r', ArrowRight: 'r', w: 'u', W: 'u', ArrowUp: 'u', s: 'dn', S: 'dn', ArrowDown: 'dn' };
-    if (e.key === ' ' && e.type === 'keydown') {
+    if (e.key === ' ') {
       e.preventDefault();
-      if (!e.repeat) bonk();
+      if (e.type === 'keydown' && !e.repeat) hold(true);
+      else if (e.type === 'keyup') hold(false);
       return;
     }
     const d = map[e.key];
@@ -1697,19 +2128,26 @@ export function arenaPractice(app) {
   };
   window.addEventListener('keydown', onKey);
   window.addEventListener('keyup', onKey);
+  let lastNear = null;
   function paint() {
-    if (hits >= 3) prompt.innerHTML = '<b>That is the arena.</b> Your real item gets its own move.';
-    else if (!moved) prompt.textContent = pc() ? 'Use WASD to walk to the dummy' : 'Drag on the left to walk to the dummy';
-    else prompt.textContent = pc() ? 'Press Space when you are close' : 'Tap BONK when you are close';
+    const n = near();
+    lastNear = n;
+    let text;
+    if (hits >= 3) text = pc() ? 'YES! Hold SPACE to keep hitting.' : 'YES! Hold it to keep hitting.';
+    else if (n) text = pc() ? 'NOW! Press SPACE!' : 'NOW! Tap BONK!';
+    else if (!moved) text = pc() ? `WASD: walk to ${star}` : `Left thumb: walk to ${star}`;
+    else text = `Closer! Right next to ${star}`;
+    setText(prompt, text);
+    prompt.classList.toggle('go', n && hits < 3);
+    prompt.classList.toggle('done', hits >= 3);
     actBtn.style.display = pc() ? 'none' : '';
     stick.el.style.display = pc() ? 'none' : '';
-    chips.replaceChildren(h('span', { class: 'p-chip' + (moved ? ' ok' : ''), text: moved ? '✓ Move' : 'Move' }), h('span', { class: 'p-chip' + (hits >= 3 ? ' ok' : ''), text: hits >= 3 ? '✓ Hit ×3' : `Hit ${hits}/3` }));
   }
   paint();
   const off = onFrame((dt) => {
-    const sp = 0.42;
+    const sp = 0.45;
     me.x = Math.max(0.06, Math.min(0.94, me.x + inp.x * sp * dt));
-    me.y = Math.max(0.08, Math.min(0.92, me.y - inp.y * sp * dt));
+    me.y = Math.max(0.1, Math.min(0.9, me.y - inp.y * sp * dt));
     if (Math.hypot(inp.x, inp.y) > 0.2) {
       me.face = Math.atan2(inp.x, inp.y);
       if (!moved) {
@@ -1717,7 +2155,13 @@ export function arenaPractice(app) {
         paint();
       }
     }
+    dummy.kx *= Math.exp(-5 * dt);
+    dummy.ky *= Math.exp(-5 * dt);
+    dummy.x = dummy.hx + dummy.kx;
+    dummy.y = dummy.hy + dummy.ky;
     dummy.wob = Math.max(0, dummy.wob - dt * 3);
+    dummy.hurtT = Math.max(0, dummy.hurtT - dt);
+    setText(face, dummy.hurtT > 0 ? 'x_x' : '◕‿◕');
     meEl.style.left = `${me.x * 100}%`;
     meEl.style.top = `${me.y * 100}%`;
     meEl.style.setProperty('--rot', `${me.face}rad`);
@@ -1725,13 +2169,16 @@ export function arenaPractice(app) {
     dumEl.style.top = `${dummy.y * 100}%`;
     dumEl.style.setProperty('--wob', `${Math.sin(dummy.wob * 18) * dummy.wob * 18}deg`);
     word.style.left = `${dummy.x * 100}%`;
-    word.style.top = `${dummy.y * 100 - 12}%`;
-    dumEl.classList.toggle('near', Math.hypot(dummy.x - me.x, dummy.y - me.y) < 0.2);
+    word.style.top = `${dummy.y * 100 - 20}%`;
+    const n = near();
+    dumEl.classList.toggle('near', n);
+    if (n !== lastNear) paint();
   });
   return {
     el,
     dispose() {
       off();
+      clearInterval(rep);
       stick.release();
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKey);
