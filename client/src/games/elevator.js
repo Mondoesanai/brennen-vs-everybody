@@ -519,7 +519,7 @@ export class ElevatorClient {
           g.strokeRect(5, 5, cw - 10, ch - 10);
         });
         grp.add(mesh(G.plane(zw, zh), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }), { x: cx, y: cy, z: -0.55 }));
-        const tag = new THREE.Mesh(G.plane(zw * 0.92, 0.3), new THREE.MeshBasicMaterial({ map: labelTex(`${name.toUpperCase()} · UP HIGH`, color, '#1B1147', 320, 64, 36), transparent: true, toneMapped: false }));
+        const tag = new THREE.Mesh(G.plane(zw * 0.92, 0.3), new THREE.MeshBasicMaterial({ map: labelTex(`${name.toUpperCase()}’S CORNER`, color, '#1B1147', 320, 64, 36), transparent: true, toneMapped: false }));
         tag.position.set(cx, cy + zh / 2 + 0.18, -0.5);
         grp.add(tag);
       }

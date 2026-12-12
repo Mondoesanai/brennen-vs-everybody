@@ -717,14 +717,15 @@ body.tvmode .tvm-play {
   top: calc(var(--safe-t) + 72px);
   right: 32px;
   bottom: 28px;
-  width: min(600px, 46vw);
+  width: min(660px, 44vw);
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* never wider than the column: the QR must stay on screen */
   grid-template-rows: auto 1fr;
   gap: var(--s3);
 }
 .tvm-join {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--s4);
   padding: var(--s4) var(--s5);
@@ -734,7 +735,7 @@ body.tvmode .tvm-play {
   gap: 6px;
 }
 .tvm-code {
-  font-size: clamp(72px, 9vw, 132px);
+  font-size: clamp(64px, 6vw, 112px);
   line-height: 0.9;
   letter-spacing: 0.06em;
   color: var(--gold);
@@ -753,7 +754,7 @@ body.tvmode .tvm-play {
   color: var(--muted);
 }
 .tvm-qr {
-  width: clamp(150px, 15vw, 220px);
+  width: clamp(140px, 11vw, 180px);
   height: auto;
   border-radius: var(--r-l);
   background: var(--cream);

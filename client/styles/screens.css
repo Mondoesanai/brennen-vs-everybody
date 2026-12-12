@@ -1414,6 +1414,27 @@ img.face {
   font-weight: 700;
   color: var(--muted);
 }
+/* the bribe break also carries a clock, the pledge and heckles: the TV shrinks to a banner */
+.bumper.busy {
+  gap: var(--s2);
+}
+.bumper.busy .tv {
+  aspect-ratio: auto;
+  padding: 8px;
+  border-radius: 20px;
+}
+.bumper.busy .tv-screen {
+  padding: 12px 10px;
+  border-radius: 14px;
+}
+.bumper.busy .tv-text {
+  font-size: clamp(20px, 6vw, 28px);
+}
+.bumper.busy .heckle {
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 13px;
+}
 .pledge {
   width: min(460px, 100%);
   display: grid;
@@ -1782,6 +1803,19 @@ img.face {
 .ss.star .ss-rank::after {
   content: ' ★';
   color: var(--gold);
+}
+.ss-name {
+  max-width: 58px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--muted);
+}
+.ss.me .ss-name {
+  color: var(--lime);
 }
 .ss-pts {
   font-size: 12px;

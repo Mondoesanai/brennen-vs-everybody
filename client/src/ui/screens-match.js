@@ -297,7 +297,7 @@ function bumper(app, extra, timerEl) {
   const choosing = app.s?.phase?.name === 'producer' && !app.isStar;
   return h(
     'div',
-    { class: 'bumper' },
+    { class: 'bumper' + (choosing ? ' busy' : '') },
     h('div', { class: 'tv' }, h('div', { class: 'tv-screen' }, h('span', { class: 'tv-bars' }), h('p', { class: 'tv-text display', text: 'PRODUCTION BREAK' }), h('p', { class: 'tv-sub', text: choosing ? `${app.starName} is picking someone to bribe. Act innocent.` : 'The producers are making some calls.' }))),
     timerEl || null,
     extra || null,
@@ -550,7 +550,7 @@ export function resultsScreen(app) {
     { class: 'you-card paper' },
     h('p', { class: 'eyebrow ink', text: `${g.title} · results` }),
     h('div', { class: 'you-pts display' + (mine.total < 0 ? ' neg' : ''), text: signed(mine.total) }),
-    h('p', { class: 'you-detail' }, myRow?.rank ? `${ordinal(myRow.rank)} place` : myRow && !myRow.valid ? 'No result recorded' : '', mine.deal ? h('span', { class: 'deal-tag', text: ` +${fmt(mine.deal)} secret deal` }) : null, mine.bonus ? h('span', { class: 'bonus-tag' + (mine.bonus < 0 ? ' neg' : ''), text: ` ${signed(mine.bonus)} ${r.game === 'trust' ? (s.you === s.starId || s.you === r.highlights?.trust?.partner ? 'Trust Account' : 'you called it') : r.game === 'stack' ? 'secret alibi' : 'bonus'}` }) : null),
+    h('p', { class: 'you-detail' }, myRow?.rank ? `${ordinal(myRow.rank)} place` : myRow && !myRow.valid ? 'No result recorded' : !mine.total && !mine.deal && !mine.bonus ? (r.game === 'trust' && s.you !== s.starId && s.you !== r.highlights?.trust?.partner ? 'Didn’t call it. Nothing this round.' : 'Nothing this round.') : '', mine.deal ? h('span', { class: 'deal-tag', text: ` +${fmt(mine.deal)} secret deal` }) : null, mine.bonus ? h('span', { class: 'bonus-tag' + (mine.bonus < 0 ? ' neg' : ''), text: ` ${signed(mine.bonus)} ${r.game === 'trust' ? (s.you === s.starId || s.you === r.highlights?.trust?.partner ? 'Trust Account' : 'you called it') : r.game === 'stack' ? 'secret alibi' : 'bonus'}` }) : null),
   );
 
   // ranking rows
@@ -640,6 +640,7 @@ export function resultsScreen(app) {
         { class: 'ss' + (st.id === s.you ? ' me' : '') + (st.id === s.starId ? ' star' : ''), title: app.name(st.id) },
         h('span', { class: 'ss-rank', text: String(st.rank) }),
         face(app, st.id, 30),
+        h('span', { class: 'ss-name', text: st.id === s.you ? 'You' : app.name(st.id) }),
         h('span', { class: 'ss-pts', text: fmt(st.total) }),
       ),
     ),

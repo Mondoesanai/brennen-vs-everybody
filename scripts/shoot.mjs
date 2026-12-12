@@ -294,7 +294,8 @@ async function playRound(r, { shots = true } = {}) {
     await wait(14000);
     await shot(bren, 'arena-play-d');
     await shot(clients[1] || host, 'arena-play-d');
-    const down = await host.page.waitForFunction(() => window.__app?.game?.defeated, null, { timeout: 30000, polling: 100 }).then(() => true).catch(() => false);
+    // the star K.O.'d, or the round over (he survived): don't sit through results waiting for a K.O.
+    const down = await host.page.waitForFunction(() => window.__app?.game?.defeated || window.__app?.s?.phase?.name !== 'play', null, { timeout: 30000, polling: 100 }).then(() => host.page.evaluate(() => Boolean(window.__app?.game?.defeated))).catch(() => false);
     if (down) {
       await wait(300);
       await shot(clients[2], 'arena-defeat');
