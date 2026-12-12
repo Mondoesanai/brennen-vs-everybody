@@ -51,7 +51,7 @@ async function shot(c, label) {
 
 async function click(c, name, opts = {}) {
   try {
-    await c.page.getByRole('button', { name, exact: opts.exact ?? false }).first().click({ timeout: opts.timeout ?? 5000 });
+    await c.page.getByRole('button', { name, exact: opts.exact ?? false }).first().click({ timeout: opts.timeout ?? 5000, force: opts.force ?? false });
     return true;
   } catch (e) {
     log(`[${c.name}] could not click "${name}":`, e.message.split('\n').slice(0, 3).join(' | '));
@@ -164,8 +164,9 @@ async function pairUp(pairs) {
     const ca = clients.find((c) => c.label === a);
     const cb = clients.find((c) => c.label === b);
     if (!ca || !cb) continue;
-    await click(ca, `Choose ${b}`, { timeout: 3000 });
-    await click(cb, `Choose ${a}`, { timeout: 3000 });
+    // a card that WANTS YOU bobs forever, so it never counts as 'stable' for Playwright
+    await click(ca, `Choose ${b}`, { timeout: 3000, force: true });
+    await click(cb, `Choose ${a}`, { timeout: 3000, force: true });
   }
 }
 

@@ -469,6 +469,8 @@ export class ArenaClient {
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2;
         pts.push(new THREE.Vector3(Math.cos(a) * view, 0, Math.sin(a) * view));
+        // heads too: someone standing at the far edge (Brennan is tall) stays below the top bar
+        if (Math.sin(a) < 0) pts.push(new THREE.Vector3(Math.cos(a) * view, 2.4, Math.sin(a) * view));
       }
     }
     const target = new THREE.Vector3(0, equip ? 0.95 * cs : 0, 0);

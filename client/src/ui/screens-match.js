@@ -691,7 +691,7 @@ export function finalScreen(app) {
   const above = st.filter((x) => x.id !== s.starId && x.total > starTotal);
   const el = h('section', { class: 'final' });
   const top = h('header', { class: 'topbar' }, h('span', { class: 'chip', text: `Match ${s.match.n} · final` }), h('div', { class: 'topbar-r' }, gearButton(app), muteButton()));
-  const hero = h('div', { class: 'final-hero' }, h('p', { class: 'eyebrow', text: 'Winner' }), h('h1', { class: 'h-xl extrude', text: app.name(winner.id).toUpperCase() }), h('p', { class: 'final-pts display', text: `${fmt(winner.total)} points` }));
+  const hero = h('div', { class: 'final-hero', 'data-topbar': '' }, h('p', { class: 'eyebrow', text: 'Winner' }), h('h1', { class: 'h-xl extrude', text: app.name(winner.id).toUpperCase() }), h('p', { class: 'final-pts display', text: `${fmt(winner.total)} points` }));
   const aboveTxt = above.length ? `Finished above ${app.starName}: ${above.map((x) => app.name(x.id)).join(', ')}` : `Nobody finished above ${app.starName}.`;
   const board = h('ol', { class: 'board final-board' }, ...st.map((x, i) => h('li', { class: 'b-row' + (x.id === s.you ? ' me' : '') + (x.id === s.starId ? ' star' : '') }, h('span', { class: 'b-rank', text: String(i + 1) }), face(app, x.id, 30), h('span', { class: 'b-name', text: app.name(x.id) }), h('span', {}), h('span', { class: 'b-delta', text: x.id !== s.starId && x.total > starTotal ? `beat ${app.starName}` : '' }), h('span', { class: 'b-total', text: fmt(x.total) }))));
   const actions = h('div', { class: 'final-actions' });

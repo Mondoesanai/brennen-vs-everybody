@@ -442,10 +442,13 @@ export class StageScene extends BaseScene {
       const halfW = 5.4;
       const halfH = 4.4;
       const D = Math.max(halfW / kx, halfH / ky, 10);
+      this.signY = 4.6;
       this.camT.look.set(0, 2.9, -3);
       this.camT.pos.set(0, 2.9 + D * 0.12, -3 + D);
       return;
     }
+    // Portrait + cast: there is no room for the marquee above the cast, so it flies up out of shot.
+    this.signY = W / H < 0.9 ? 11.5 : 4.6;
     const xsRaw = slots.map((s) => s.x);
     const zs = slots.map((s) => s.z);
     // Centre on the group when focused; the whole cast stays centred on 0.
@@ -517,6 +520,11 @@ export class StageScene extends BaseScene {
       }
       pos.y = c.drop;
       ch.update(dt);
+    }
+    // marquee lift (spring-ish ease, never on the critical path)
+    const sign = this.stage.sign;
+    if (sign && this.signY != null && Math.abs(sign.position.y - this.signY) > 0.002) {
+      sign.position.y += (this.signY - sign.position.y) * Math.min(1, Math.max(dt, engine.rawDt) * 3.2);
     }
     // camera ease
     const camK = Math.min(1, Math.max(dt, engine.rawDt) * 2.5);

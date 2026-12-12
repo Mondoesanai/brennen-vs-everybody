@@ -352,9 +352,10 @@ export class App {
       if (r.left > W * 0.4 && r.height > H * 0.35) right = Math.max(right, W - r.left + 16);
       else if (r.top > H * 0.2) bottom = Math.max(bottom, H - r.top + 4);
     }
-    const bar = this.screen?.el.querySelector('.topbar, [data-topbar]');
-    const barBottom = bar ? Math.round(bar.getBoundingClientRect().bottom) : 0;
-    const top = bar ? Math.max(56, barBottom) : 0;
+    let barBottom = 0;
+    const bars = [...(this.screen?.el.querySelectorAll('.topbar, [data-topbar]') || [])].filter((b) => b.getBoundingClientRect().height > 2);
+    for (const b of bars) barBottom = Math.max(barBottom, Math.round(b.getBoundingClientRect().bottom));
+    const top = bars.length ? Math.max(56, barBottom) : 0;
     this.stage.setInsets({ right, bottom, top });
     this.stage.labels.setClip({ top: barBottom + 4, right, bottom });
   }

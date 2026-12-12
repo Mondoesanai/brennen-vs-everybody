@@ -391,12 +391,12 @@ export class StackClient {
       m.position.set(x, 0.2, 0.02);
       return m;
     };
-    this.bestBar.add(tag('BEST', '#FFC23D', '#1B1147', 166 * S / 2 - 0.5));
+    this.bestBar.add(tag('BEST', '#FFC23D', '#1B1147', 166 * S / 2 - 1.3));
     this.goalBar = null;
     if (this.alibi?.key === 'tall') {
       // only the SURVIVOR sees their own line
       this.goalBar = mesh(G.rbox(166 * S, 0.04, 0.04, 0.01), basic('#FF8FB8'), { x: 0, y: Y(plinth.top - STACK.tallGoal), z: -DEPTH / 2 + 0.03 });
-      this.goalBar.add(tag('YOUR GOAL', '#FF8FB8', '#1B1147', -166 * S / 2 + 0.5));
+      this.goalBar.add(tag('YOUR GOAL', '#FF8FB8', '#1B1147', -166 * S / 2 + 1.3));
       sc.add(this.goalBar);
     }
     sc.add(this.nowBar, this.bestBar);
