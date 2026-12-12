@@ -960,7 +960,10 @@ export class TrustClient {
       else if (step === 'decide') en.ch.setState((isStar || isPart) && !this.lockedWho.has(en.id) ? 'think' : isStar || isPart ? 'smug' : 'idle');
       else en.ch.setState('idle');
       en.ch.update(dt);
-      this.sc.labels.set(en.id, en.ch.head, en.id === this.me ? 'You' : this.app.name(en.id), { star: isStar, you: en.id === this.me, small: !isStar && !isPart && this.contestants.length > 6 });
+      // Names matter while Brennan is choosing. After that the jury is scenery: their tags
+      // would only pile up on the two big cards, so only the principals (and you) keep one.
+      if (step !== 'pick' && !isStar && !isPart && en.id !== this.me) this.sc.labels.remove(en.id);
+      else this.sc.labels.set(en.id, en.ch.head, en.id === this.me ? 'You' : this.app.name(en.id), { star: isStar, you: en.id === this.me, small: !isStar && !isPart && this.contestants.length > 6 });
     }
     // cards ride above the two principals
     const tmp = this.tmpA || (this.tmpA = new THREE.Vector3());
