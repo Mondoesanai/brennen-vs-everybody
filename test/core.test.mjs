@@ -167,10 +167,10 @@ test('only the instructor receives the colors, and only while they are on screen
 });
 
 // ───────────── real sockets: seat race, reconnect, membership ─────────────
-function startServer() {
+function startServer(env = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bve-test-'));
   const port = 4300 + Math.floor(Math.random() * 500);
-  const child = spawn(process.execPath, ['server/index.js'], { cwd: root, env: { ...process.env, PORT: String(port), BVE_DATA_DIR: dir, BVE_AI: '0' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, ['server/index.js'], { cwd: root, env: { ...process.env, PORT: String(port), BVE_DATA_DIR: dir, BVE_AI: '0', ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
   return new Promise((resolve, reject) => {
     const t = setTimeout(() => reject(new Error('server did not start')), 8000);
     child.stdout.on('data', (d) => {
@@ -309,4 +309,60 @@ test('the host can choose the lineup; the arena always closes it; nobody else ca
   const cleared = await host.next((m) => m.t === 'state' && m.s.settings.lineup === null);
   assert.equal(cleared.s.settings.lineup, null);
   for (const c of [host, ...guests]) c.close();
+});
+
+test('a whole match: the gift plays once, then a rematch starts clean without it', { timeout: 120000 }, async (t) => {
+  const srv = await startServer({ BVE_FAST: '1' });
+  t.after(() => srv.stop());
+  const host = new Client(srv.port);
+  const star = new Client(srv.port);
+  const others = [0, 1].map(() => new Client(srv.port));
+  await Promise.all([host.ready, star.ready, ...others.map((c) => c.ready)]);
+  host.send({ t: 'create', kind: 'gift' });
+  const { code } = await host.next((m) => m.t === 'created');
+  host.send({ t: 'join', code, name: 'Host', seat: 'guest' });
+  await host.next((m) => m.t === 'joined');
+  star.send({ t: 'join', code, name: 'x', seat: 'star' });
+  await star.next((m) => m.t === 'joined');
+  for (const [i, c] of others.entries()) {
+    c.send({ t: 'join', code, name: `P${i}`, seat: 'guest' });
+    await c.next((m) => m.t === 'joined');
+  }
+  // record every phase the host sees, in order
+  const phases = [];
+  host.ws.on('message', (raw) => {
+    const m = JSON.parse(String(raw));
+    if (m.t === 'state' && phases[phases.length - 1]?.name !== m.s.phase.name) phases.push({ name: m.s.phase.name, match: m.s.match?.n ?? null, totals: m.s.match?.totals });
+  });
+  const until = (pred, ms) => host.next((m) => m.t === 'state' && pred(m.s), ms);
+
+  // keep it short: one regular game, then the arena; no trust twist
+  host.send({ t: 'host', a: 'lineup', games: ['race'] });
+  host.send({ t: 'host', a: 'trust', on: false });
+  await until((s) => s.settings.lineup && s.settings.trust === false);
+  host.send({ t: 'host', a: 'start' });
+  // the gift arrives after round one; a stranger to the seat cannot skip it, the star can
+  await until((s) => s.phase.name === 'gift', 60000);
+  others[0].send({ t: 'giftContinue' });
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(phases[phases.length - 1].name, 'gift', 'a guest cannot dismiss Brennan\'s message');
+  star.send({ t: 'giftContinue' });
+  star.send({ t: 'giftContinue' }); // a double tap must not skip a second phase
+  const fin = await until((s) => s.phase.name === 'final', 90000);
+  const order1 = fin.s.match.order;
+  assert.equal(order1[order1.length - 1] === 'trust' ? order1[order1.length - 2] : order1[order1.length - 1], 'arena', 'the arena closes the regular games');
+  assert.equal(phases.filter((p) => p.name === 'gift').length, 1, 'the gift showed exactly once');
+  const totals1 = fin.s.match.totals;
+  for (const v of Object.values(totals1)) assert.ok(Number.isFinite(v) && v >= 0, 'every total is a real number');
+
+  // rematch: new match number, scores back to zero, no gift this time
+  const giftsBefore = phases.filter((p) => p.name === 'gift').length;
+  host.send({ t: 'host', a: 'rematch' });
+  host.send({ t: 'host', a: 'rematch' }); // a double press does not start two matches
+  const m2 = await until((s) => s.match && s.match.n !== fin.s.match.n, 10000);
+  assert.ok(Object.values(m2.s.match.totals).every((v) => v === 0), 'the rematch starts from zero');
+  const fin2 = await until((s) => s.phase.name === 'final' && s.match.n === m2.s.match.n, 90000);
+  assert.equal(phases.filter((p) => p.name === 'gift').length, giftsBefore, 'the rematch did not replay the gift');
+  assert.equal(fin2.s.match.n, fin.s.match.n + 1, 'exactly one new match');
+  for (const c of [host, star, ...others]) c.close();
 });
