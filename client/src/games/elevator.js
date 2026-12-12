@@ -957,7 +957,9 @@ export class ElevatorClient {
     if (board && this.teams.length) {
       const rows = board.map(([key, score, fl], i) => ({ key, score, fl, ids: this.teams[i] || [] })).sort((a, b) => b.score - a.score);
       const myRank = rows.findIndex((r) => r.ids.includes(this.me)) + 1;
-      setText(e.place, rows.length > 1 ? `${ordinal(myRank)} of ${rows.length}` : 'Solo');
+      // everyone still level (the start): no rank yet
+      const level = rows.every((r) => r.score === rows[0].score);
+      setText(e.place, rows.length > 1 ? (level ? '' : `${ordinal(myRank)} of ${rows.length}`) : 'Solo');
       const t = this.snap.team;
       e.board.replaceChildren(
         h('p', { class: 'eb-head', text: 'Highest floor' }),

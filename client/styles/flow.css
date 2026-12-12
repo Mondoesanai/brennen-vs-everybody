@@ -1412,3 +1412,11 @@ body.tvmode .award-skip {
     bottom: 40px;
   }
 }
+/* in-game rank chips stay out of sight until someone has actually moved */
+.el-place:empty,
+.mz-place:empty,
+.pk-place:empty,
+.sk-place:empty,
+.rh-place:empty {
+  visibility: hidden;
+}

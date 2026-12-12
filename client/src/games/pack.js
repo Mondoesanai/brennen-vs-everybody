@@ -1217,7 +1217,7 @@ export class PackClient {
     e.hud.classList.toggle('has-deal', Boolean(s.myDeal));
     const t = this.snap?.team;
     const score = t ? t.score : 0;
-    setText(e.val, `${score.toLocaleString('en-US')} PTS`);
+    setText(e.val, `BAG ${score.toLocaleString('en-US')}`);
     e.val.classList.toggle('lime', score > 0);
     e.val.classList.toggle('neg', score < 0);
     // standings
@@ -1225,7 +1225,9 @@ export class PackClient {
     if (board && this.teams.length) {
       const rows = board.map(([key, sc, n], i) => ({ key, score: sc, n, ids: this.teams[i] || [] })).sort((a, b) => b.score - a.score);
       const myRank = rows.findIndex((r) => r.ids.includes(this.me)) + 1;
-      setText(e.place, rows.length > 1 ? `${ordinal(myRank)} of ${rows.length}` : 'Solo');
+      // everyone still level (the start): no rank yet
+      const level = rows.every((r) => r.score === rows[0].score);
+      setText(e.place, rows.length > 1 ? (level ? '' : `${ordinal(myRank)} of ${rows.length}`) : 'Solo');
       e.board.replaceChildren(h('p', { class: 'pb-head', text: 'Teams' }), ...rows.map((r) => h('p', { class: 'pb-row' + (r.ids.includes(this.me) ? ' me' : '') }, h('span', { text: r.ids.map((id) => this.app.name(id)).join(' & ') }), h('b', { text: r.score.toLocaleString('en-US') }))));
     }
   }

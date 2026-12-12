@@ -682,7 +682,8 @@ export class RaceClient {
     const list = [...this.runners].map(([id, r]) => ({ id, d: id === you && this.pred ? this.pred.d : r.d, fin: id === you ? this.pred?.finishedAt : r.fin }));
     list.sort((a, b) => (a.fin != null && b.fin != null ? a.fin - b.fin : a.fin != null ? -1 : b.fin != null ? 1 : b.d - a.d));
     const myPlace = list.findIndex((x) => x.id === you) + 1;
-    setText(e.place, ordinal(myPlace));
+    // nobody has moved yet: a place would be a lie
+    setText(e.place, list.some((x) => x.d > 0.5) ? ordinal(myPlace) : '');
     if (this.rivals.length) {
       const rv = list.find((x) => x.id === this.rivals[0]);
       const me = list.find((x) => x.id === you);

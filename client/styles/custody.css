@@ -507,3 +507,9 @@
   top: auto;
   bottom: calc(var(--dock-h, 240px) + 12px);
 }
+/* on a narrow phone the role chip matters more than the game's name */
+@media (max-width: 520px) {
+  .cu-title {
+    visibility: hidden;
+  }
+}

@@ -914,7 +914,9 @@ export class StackClient {
     if (board && this.teams.length) {
       const rows = board.map(([key, hgt, n, best], i) => ({ key, hgt, n, best, ids: this.teams[i] || [] })).sort((a, b) => b.hgt - a.hgt);
       const myRank = rows.findIndex((r) => r.ids.includes(this.me)) + 1;
-      setText(e.place, rows.length > 1 ? `${ordinal(myRank)} of ${rows.length}` : 'Solo');
+      // everyone still level (the start): no rank yet
+      const level = rows.every((r) => r.hgt === rows[0].hgt);
+      setText(e.place, rows.length > 1 ? (level ? '' : `${ordinal(myRank)} of ${rows.length}`) : 'Solo');
       const bd = e.panel.querySelector('.sk-board');
       if (bd) bd.replaceChildren(h('p', { class: 'eyebrow', text: 'Towers' }), ...rows.map((r) => h('p', { class: 'skb-row' + (r.ids.includes(this.me) ? ' me' : '') }, h('span', { text: r.ids.map((id) => this.app.name(id)).join(' & ') }), h('b', { text: fmtMetres(r.hgt) }))));
     }

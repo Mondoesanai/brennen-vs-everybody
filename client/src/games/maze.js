@@ -900,7 +900,9 @@ export class MazeClient {
       const rows = board.map(([key, pct, fin, cp], i) => ({ key, pct, fin, cp, ids: this.teams[i] || [] }));
       rows.sort((a, b) => (a.fin != null && b.fin != null ? a.fin - b.fin : a.fin != null ? -1 : b.fin != null ? 1 : b.pct - a.pct));
       const myRank = rows.findIndex((r) => r.ids.includes(this.me)) + 1;
-      setText(e.place, rows.length > 1 ? `${ordinal(myRank)} of ${rows.length}` : 'Solo');
+      // everyone still level (the start): no rank yet
+      const level = rows.every((r) => r.pct === rows[0].pct);
+      setText(e.place, rows.length > 1 ? (level ? '' : `${ordinal(myRank)} of ${rows.length}`) : 'Solo');
       e.board.replaceChildren(
         h('li', { class: 'mb-head' }, 'Teams'),
         ...rows.map((r) => h('li', { class: r.ids.includes(this.me) ? 'me' : '' }, h('span', { class: 'mb-n', text: r.ids.map((id) => this.app.name(id)).join(' & ') }), h('span', { class: 'mb-p', text: r.fin != null ? `${(r.fin / 1000).toFixed(1)}s` : `${r.pct}%` }))),
