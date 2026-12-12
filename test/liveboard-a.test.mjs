@@ -125,7 +125,7 @@ test('pack: score order, item counts, and no item names on the board', () => {
       const sc = d.rows.map((r) => g.score(g.teams.find((t) => t.ids.join() === r.ids.join())));
       for (let i = 1; i < sc.length; i++) assert.ok(sc[i - 1] >= sc[i], 'best first');
       assert.ok(!/portrait|bowling|fog|tent|water|cooler/i.test(JSON.stringify(d)), 'no item names');
-      for (const r of d.rows) assert.match(r.text, /^\d+ packed$/);
+      for (const r of d.rows) assert.match(r.text, /^BAG -?[\d,]+$/);
     }
   }
   g.stop();

@@ -2055,7 +2055,7 @@ export function arenaPractice(app) {
   const prompt = h('p', { class: 'apr-prompt display' });
   const meEl = h('span', { class: 'apr-me' });
   const face = h('span', { class: 'apr-face', text: '◕‿◕' });
-  const dumEl = h('span', { class: 'apr-dummy' }, face, h('span', { class: 'apr-tag', text: star }));
+  const dumEl = h('span', { class: 'apr-dummy' }, face, h('span', { class: 'apr-tag', text: app.isStar ? 'EVERYBODY' : star }));
   const word = h('span', { class: 'apr-word display' });
 
   const inp = { x: 0, y: 0 };
@@ -2067,7 +2067,7 @@ export function arenaPractice(app) {
   // the controls sit on top of the little arena, exactly like the real fight
   const ctl = h('div', { class: 'apr-ctl' }, stick.el, actBtn);
   const field = h('div', { class: 'apr-field' }, dumEl, meEl, word, ctl);
-  const el = h('div', { class: 'practice ar-practice' }, h('p', { class: 'eyebrow', text: `Try it: bonk ${star}` }), prompt, field);
+  const el = h('div', { class: 'practice ar-practice' }, h('p', { class: 'eyebrow', text: app.isStar ? 'Try it: bonk a hater' : `Try it: bonk ${star}` }), prompt, field);
   const keys = new Set();
   let rep = 0;
   const near = () => Math.hypot(dummy.x - me.x, dummy.y - me.y) < NEAR;
@@ -2139,8 +2139,8 @@ export function arenaPractice(app) {
     let text;
     if (hits >= 3) text = pc() ? 'YES! Hold SPACE to keep hitting.' : 'YES! Hold it to keep hitting.';
     else if (n) text = pc() ? 'NOW! Press SPACE!' : 'NOW! Tap BONK!';
-    else if (!moved) text = pc() ? `WASD: walk to ${star}` : `Left thumb: walk to ${star}`;
-    else text = `Closer! Right next to ${star}`;
+    const target = app.isStar ? 'the hater' : star;
+    if (!(hits >= 3) && !n) text = !moved ? (pc() ? `WASD: walk to ${target}` : `Left thumb: walk to ${target}`) : `Closer! Right next to ${target}`;
     setText(prompt, text);
     prompt.classList.toggle('go', n && hits < 3);
     prompt.classList.toggle('done', hits >= 3);

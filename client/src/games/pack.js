@@ -726,7 +726,7 @@ export class PackClient {
           this.streak = 0;
           sfx.slideDown();
           haptic([20, 30, 20]);
-          this.toast(pickOne(FELL_WORDS), `${this.itemName(v.def)} fell out · −${v.def.value}`, 'bad');
+          this.toast(pickOne(FELL_WORDS), `${this.itemName(v.def)} left the bag · −${v.def.value}`, 'bad');
           if (v.def.value) this.floatAt(v.x, v.y - 20, `−${v.def.value}`, 'bad');
           this.bump(0.2);
           this.crewDo('defeat', 'sad', 1000);

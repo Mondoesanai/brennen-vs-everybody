@@ -7,7 +7,7 @@ import { sfx, haptic, crowd } from '../audio.js';
 import { muteButton } from './screens-entry.js';
 import { gearButton } from './screens-lobby.js';
 import { demo } from './demos.js';
-import { GAMES, PRODUCER, EXCUSES } from '../../../shared/games.js';
+import { GAMES, PRODUCER, excusesFor } from '../../../shared/games.js';
 import { TEACH } from '../../../shared/teach.js';
 import { fmtPoints } from '../../../shared/scoring.js';
 import { practiceFor } from '../games/index.js';
@@ -71,7 +71,8 @@ export function matchBar(app) {
         const lead = m.roster.slice().sort((a, b) => (m.totals[b] ?? 0) - (m.totals[a] ?? 0))[0];
         score.style.display = 'none';
         tokens.style.display = 'none';
-        setText(gap, lead && (m.totals[lead] ?? 0) > 0 ? `Leader: ${app.name(lead)} · ${fmt(m.totals[lead])}` : 'Room ' + app.s.code);
+        const top = lead ? m.roster.filter((id) => (m.totals[id] ?? 0) === (m.totals[lead] ?? 0)) : [];
+        setText(gap, lead && (m.totals[lead] ?? 0) > 0 ? `${top.length > 1 ? 'Tied' : 'Leader'}: ${top.slice(0, 2).map((id) => app.name(id)).join(' & ')}${top.length > 2 ? ' +' + (top.length - 2) : ''} · ${fmt(m.totals[lead])}` : 'Room ' + app.s.code);
         return;
       }
       const mine = m.totals[app.s.you] ?? 0;
@@ -101,7 +102,7 @@ export function matchBar(app) {
 export function introScreen(app) {
   const s = app.s;
   const g = app.gameDef();
-  const t = TEACH[g.id];
+  const t = TEACH[g.id] && app.isStar && TEACH[g.id].star ? { ...TEACH[g.id], ...TEACH[g.id].star } : TEACH[g.id];
   const total = s.match.order.filter((id) => !GAMES[id]?.finale).length;
   const pool = Object.values(GAMES).filter((x) => x.id !== g.id && !x.finale).map((x) => x.title.toUpperCase());
   // a short reel: shuffled decoys, then the real title last
@@ -142,7 +143,9 @@ export function introScreen(app) {
 // ───────────────────────── how to play: one big instruction ─────────────────────────
 export function howtoScreen(app) {
   const g = app.gameDef();
-  const t = TEACH[g.id] || { verb: g.title, phone: '', pc: '', win: '' };
+  const base = TEACH[g.id] || { verb: g.title, phone: '', pc: '', win: '' };
+  // the star sometimes has the opposite job (the arena): he gets his own card
+  const t = app.isStar && base.star ? { ...base, ...base.star } : base;
   const bar = matchBar(app);
   const timer = timerRing();
   const isPc = () => app.device === 'pc';
@@ -347,14 +350,14 @@ export function producerScreen(app) {
           'div',
           { class: 'deal-card' },
           h('div', { class: 'deal-amt display', text: `${fmt(offer.reward)}` }),
-          h('div', {}, h('p', { class: 'deal-short display', text: offer.short }), h('p', { class: 'deal-txt', text: offer.text }), h('p', { class: 'deal-cost', text: `They get paid only if they really do it. The show pays, not you. Uses ${offer.cost} bribe${offer.cost > 1 ? 's' : ''}.` })),
+          h('div', {}, h('p', { class: 'deal-short display', text: offer.short }), h('p', { class: 'deal-txt', text: offer.text }), h('p', { class: 'deal-cost', text: `Paid by the show if they pull it off. Costs you ${offer.cost} bribe${offer.cost > 1 ? 's' : ''}, not points.` })),
         ),
         h('p', { class: 'eyebrow', text: 'Who do you corrupt?' }),
         people,
         h(
           'div',
           { class: 'booth-actions' },
-          btn(picked ? `OFFER IT TO ${app.name(picked).toUpperCase()}` : 'PICK SOMEONE', { variant: 'gold', block: true, disabled: !picked || !affordable, onClick: () => { send({ t: 'producer', a: 'offer', target: picked, tier }); sfx.cash(); } }),
+          btn(picked ? `OFFER IT TO ${app.name(picked).toUpperCase()}` : 'TAP A FACE FIRST', { variant: picked ? 'gold' : 'ink', block: true, disabled: !picked || !affordable, onClick: () => { send({ t: 'producer', a: 'offer', target: picked, tier }); sfx.cash(); } }),
           btn('NO DEAL THIS ROUND', { variant: 'ink', small: true, block: true, onClick: () => send({ t: 'producer', a: 'pass' }) }),
         ),
       ),
@@ -415,7 +418,7 @@ export function offerScreen(app) {
               h('h3', { class: 'offer-short display', text: o.short }),
               h('p', { class: 'offer-txt', text: o.text }),
               o.flavor ? h('p', { class: 'offer-flavor', text: o.flavor }) : null,
-              h('p', { class: 'offer-fine', text: `From ${app.starName}'s producer budget. Paid only if you actually do it. Your normal points still count.` }),
+              h('p', { class: 'offer-fine', text: `${app.starName}'s idea, the show's money. Paid only if you really do it. Your normal points still count.` }),
               decided
                 ? h('p', { class: 'offer-done display', text: o.status === 'accepted' ? 'DEAL. ACT NATURAL.' : 'DECLINED.' })
                 : h('div', { class: 'offer-actions' }, btn('TAKE THE DEAL', { variant: 'gold', big: true, block: true, onClick: () => { send({ t: 'offer', accept: true }); sfx.cash(); haptic(30); } }), btn('NO THANKS', { variant: 'ink', block: true, onClick: () => { send({ t: 'offer', accept: false }); sfx.click(); } })),
@@ -465,14 +468,15 @@ export function revealScreen(app) {
   const plural = names.length > 1;
   const vs = mine.length
     ? h('div', { class: 'vs-row' }, face(app, s.you, 96, 'surprised'), h('span', { class: 'vs-badge display', text: 'VS' }), ...mine.slice(0, 2).map((id) => face(app, id, 96, 'smug')))
-    : h('div', { class: 'vs-row' }, ...(s.match?.groups || []).slice(0, 4).map((g) => h('div', { class: 'vs-pair' }, face(app, g[0], 56, 'surprised'), h('span', { class: 'vs-badge small display', text: 'VS' }), face(app, g[1], 56, 'smug'))));
+    : // the TV (or anyone without a group): every grudge match, trios included
+      h('div', { class: 'vs-row vs-all' }, ...(s.match?.groups || []).slice(0, 6).map((g) => h('div', { class: 'vs-pair' }, ...g.flatMap((id, i) => [...(i ? [h('span', { class: 'vs-badge small display', text: 'VS' })] : []), h('span', { class: 'vs-who' }, face(app, id, app.tv ? 88 : 56, i ? 'smug' : 'surprised'), h('span', { class: 'vs-name', text: app.name(id) }))]))));
   const el = h(
     'section',
     { class: 'reveal reveal-vs' },
     h('div', { class: 'stamp s1 display', text: 'SURPRISE!' }),
     vs,
-    h('div', { class: 'stamp s2 display extrude', text: mine.length ? `${who} ${plural ? 'ARE YOUR OPPONENTS' : 'IS YOUR OPPONENT'}.` : 'YOUR PARTNER IS YOUR OPPONENT.' }),
-    h('p', { class: 'vs-sub', text: 'You picked them. We just made it awkward.' }),
+    h('div', { class: 'stamp s2 display extrude', text: mine.length ? `${who} ${plural ? 'ARE YOUR OPPONENTS' : 'IS YOUR OPPONENT'}.` : 'YOU PICKED YOUR OPPONENT.' }),
+    h('p', { class: 'vs-sub', text: mine.length ? 'You picked them. We just made it awkward.' : 'Everybody just picked who they have to beat. Awkward.' }),
   );
   sfx.glitch();
   crowd.ooh();
@@ -557,15 +561,24 @@ export function resultsScreen(app) {
   if (app.isStar) {
     const ahead = r.standings.filter((x) => x.total > myTotal).length;
     gapText = ahead
-      ? rot([`${ahead} ${ahead === 1 ? 'PERSON IS' : 'PEOPLE ARE'} AHEAD OF YOU. UNACCEPTABLE.`, `${ahead} ${ahead === 1 ? 'TRAITOR' : 'TRAITORS'} AHEAD OF YOU.`, `${ahead} AHEAD. THIS IS YOUR SHOW, ACT LIKE IT.`])
-      : rot(['NOBODY HAS PASSED YOU. THEY’RE WHISPERING.', 'STILL ON TOP. DON’T GET COMFY.', 'UNDEFEATED. FOR NOW.']);
+      ? rot([
+          `${ahead} ${ahead === 1 ? 'PERSON IS' : 'PEOPLE ARE'} AHEAD OF YOU. UNACCEPTABLE.`,
+          `${ahead} ${ahead === 1 ? 'TRAITOR' : 'TRAITORS'} AHEAD OF YOU.`,
+          `${ahead === 1 ? 'SOMEONE IS' : `${ahead} PEOPLE ARE`} BEATING YOU. IT’S YOUR SHOW. ACT LIKE IT.`,
+          `YOU’RE #${ahead + 1}. ON YOUR OWN SHOW.`,
+          `${ahead} AHEAD OF YOU. THE CROWN IS SLIPPING.`,
+          `${ahead} AHEAD OF YOU. BRIBE HARDER.`,
+        ])
+      : rot(['NOBODY HAS PASSED YOU. THEY’RE WHISPERING.', 'STILL ON TOP. DON’T GET COMFY.', 'UNDEFEATED. FOR NOW.', 'STILL #1. THE PEOPLE ARE UPSET.', 'TOP OF THE BOARD. ACT HUMBLE. (YOU CAN’T.)']);
   } else {
     const d = myTotal - starTotal;
     gapText =
       d < 0
-        ? rot([`${fmt(-d)} BEHIND ${STAR}. HE’S DOING A LITTLE DANCE.`, `${fmt(-d)} BEHIND ${STAR}. EMBARRASSING.`, `${STAR} IS ${fmt(-d)} AHEAD. DO SOMETHING.`])
+        ? r.rows.some((x) => x.rank === 1 && x.ids.includes(s.you))
+          ? rot([`YOU WON THE ROUND. STILL ${fmt(-d)} BEHIND ${STAR}. RUDE.`, `ROUND WON. ${STAR} STILL LEADS BY ${fmt(-d)}. KEEP GOING.`])
+          : rot([`${fmt(-d)} BEHIND ${STAR}. HE’S DOING A LITTLE DANCE.`, `${fmt(-d)} BEHIND ${STAR}. EMBARRASSING.`, `${STAR} IS ${fmt(-d)} AHEAD. DO SOMETHING.`, `${fmt(-d)} BEHIND ${STAR}. HE’S TELLING EVERYONE.`, `${fmt(-d)} POINTS FROM GLORY.`])
         : d > 0
-          ? rot([`${fmt(d)} AHEAD OF ${STAR}. SCREENSHOT THIS.`, `${fmt(d)} AHEAD OF ${STAR}. HE’S NOT OK.`, `YOU’RE BEATING ${STAR} BY ${fmt(d)}. ICONIC.`])
+          ? rot([`${fmt(d)} AHEAD OF ${STAR}. SCREENSHOT THIS.`, `${fmt(d)} AHEAD OF ${STAR}. HE’S NOT OK.`, `YOU’RE BEATING ${STAR} BY ${fmt(d)}. ICONIC.`, `${fmt(d)} AHEAD OF ${STAR}. FRAME IT.`, `${fmt(d)} AHEAD OF ${STAR}. TELL YOUR GRANDKIDS.`, `${fmt(d)} AHEAD OF ${STAR}. PUT IT ON A MUG.`])
           : rot([`TIED WITH ${STAR}. GROSS.`, `DEAD EVEN WITH ${STAR}. AWKWARD.`]);
   }
   const gap = h('div', { class: 'gap-banner display' + (!app.isStar && myTotal > starTotal ? ' good' : ''), text: gapText });
@@ -596,7 +609,7 @@ export function resultsScreen(app) {
   if (starLost && app.isStar && !app.tv) {
     excuse.append(
       h('p', { class: 'eyebrow gold', text: 'You lost. Pick your excuse:' }),
-      h('div', { class: 'excuse-row' }, ...EXCUSES.map((t) => btn(t, { variant: 'cream', small: true, onClick: () => { send({ t: 'excuse', text: t }); sfx.pop(); excuse.replaceChildren(h('p', { class: 'excuse-said display', text: `You said: “${t}”` })); } }))),
+      h('div', { class: 'excuse-row' }, ...excusesFor(r.game, s.match?.round || 0).map((t) => btn(t, { variant: 'cream', small: true, onClick: () => { send({ t: 'excuse', text: t }); sfx.pop(); excuse.replaceChildren(h('p', { class: 'excuse-said display', text: `You said: “${t}”` })); } }))),
     );
   }
   const hostNext = app.isHost ? h('button', { class: 'linkbtn tiny host-next', text: 'Next →', onclick: () => send({ t: 'host', a: 'skip' }) }) : null;
@@ -663,7 +676,7 @@ export function resultsScreen(app) {
         crowd.cheer();
         crowd.laugh({ at: 0.4 });
       } else crowd.sad();
-      const dl = h('div', { class: 'dead-last display' + (starLast ? ' star' : ''), role: 'status' }, h('span', { class: 'dl-eye', text: starLast ? 'EVERYBODY WINS: DEAD LAST' : ['DEAD LAST · PRESIDENT OF THE BRENNAN FAN CLUB', 'DEAD LAST · PARTICIPATION TROPHY', 'DEAD LAST · EMOTIONAL SUPPORT CONTESTANT', 'DEAD LAST · BRAVE EFFORT, WRONG DIRECTION'][(s.match?.round || 0) % 4].replace('BRENNAN', app.starName.toUpperCase()) }), h('span', { text: lastIds.map((id) => app.name(id).toUpperCase()).join(' & ') }));
+      const dl = h('div', { class: 'dead-last display' + (starLast ? ' star' : ''), role: 'status' }, h('span', { class: 'dl-eye', text: starLast ? 'EVERYBODY WINS: DEAD LAST' : ['DEAD LAST · PRESIDENT OF THE BRENNAN FAN CLUB', 'DEAD LAST · PARTICIPATION TROPHY', 'DEAD LAST · EMOTIONAL SUPPORT CONTESTANT', 'DEAD LAST · BRAVE EFFORT, WRONG DIRECTION', 'DEAD LAST · STILL GETS DESSERT', 'DEAD LAST · ACCEPTING SYMPATHY HUGS', 'DEAD LAST · BRENNAN’S FAVORITE PERSON', 'DEAD LAST · IT’S AN HONOR JUST TO BE HERE', 'DEAD LAST · SPEEDRUNNING HUMILITY'][(s.match?.round || 0) % 9].replace('BRENNAN', app.starName.toUpperCase()) }), h('span', { text: lastIds.map((id) => app.name(id).toUpperCase()).join(' & ') }));
       el.appendChild(dl);
       setTimeout(() => dl.remove(), 3200);
     }, t0 + 1700);
@@ -691,11 +704,15 @@ function winnerStamp(app, r, delay = 0) {
   if (r.game === 'trust') {
     const t = r.highlights?.trust;
     if (!t?.partner) return null;
-    ids = [t.partner];
-    if (t.choice === 'steal') {
-      line = `${app.name(t.partner).toUpperCase()} STOLE IT!`;
-      mood = 'steal';
-    } else line = `${app.name(t.partner).toUpperCase()} KEPT THE FAITH`;
+    const P = app.name(t.partner).toUpperCase();
+    const S = app.starName.toUpperCase();
+    const outcome = {
+      stolen: [[t.partner], `${P} ROBBED ${S}!`, 'steal'],
+      caught: [[s.starId], `${S} CAUGHT ${P}!`, 'win'],
+      split: [[s.starId, t.partner], 'THEY SPLIT IT!', 'win'],
+      safe: [[s.starId, t.partner], 'BOTH PLAYED IT SAFE.', 'win'],
+    }[t.key] || [[t.partner], t.choice === 'steal' ? `${P} STOLE IT!` : `${P} KEPT THE FAITH`, t.choice === 'steal' ? 'steal' : 'win'];
+    [ids, line, mood] = outcome;
   } else {
     const top = r.rows.filter((x) => x.rank === 1 && x.valid);
     if (!top.length) return null;
@@ -767,7 +784,7 @@ function receiptStamp(app, r) {
       h('div', { class: 'rs-tag', text: 'RECEIPT' }),
       h('div', { class: 'ws-faces' }, face(app, d.recipientId, 72, 'guilty')),
       h('div', { class: 'ws-line', text: me ? 'YOU TOOK THE BRIBE!' : `${name} TOOK THE BRIBE!` }),
-      h('div', { class: 'rs-amt', text: `+${fmt(d.reward)} FROM ${app.starName.toUpperCase()}` }),
+      h('div', { class: 'rs-amt', text: `+${fmt(d.reward)} BRIBE MONEY` }),
       ...lines.slice(0, 2).map((t) => h('p', { class: 'rs-line', text: t })),
     ),
   );
@@ -1046,9 +1063,12 @@ function awardReel(app, host, awards, done) {
   const finish = () => {
     if (over) return;
     stop();
+    // a clean cut, never two layers of text: the reel leaves, THEN the winner arrives
     wrap.classList.add('gone');
-    setTimeout(() => wrap.remove(), 500);
-    done();
+    setTimeout(() => {
+      wrap.remove();
+      done();
+    }, 320);
   };
   const next = () => {
     if (over) return;
@@ -1066,7 +1086,7 @@ function awardReel(app, host, awards, done) {
     timers.push(setTimeout(() => !over && c.sound(), 260));
     app.stage.express(a.id, c.look, 2.6);
     if (a.id === app.s.you) haptic([20, 40, 20]);
-    timers.push(setTimeout(next, AWARD_MS));
+    timers.push(setTimeout(next, isStar ? AWARD_MS + 1500 : AWARD_MS));
   };
   wrap.addEventListener('click', finish);
   crowd.drumroll();

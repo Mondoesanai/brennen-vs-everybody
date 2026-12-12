@@ -778,7 +778,7 @@ export class ArenaGame {
       ids: [p.id],
       text: `${Math.round(total(p))} DMG`,
       pct: Math.max(0, Math.min(1, total(p) / scale)),
-      tag: this.defeated && this.finalHit === p.id ? 'FINAL HIT' : !p.alive ? 'OUT' : '',
+      tag: this.defeated && this.finalHit === p.id ? 'FINAL HIT' : !p.alive ? 'SPLATTED' : '',
     }));
     if (this.defeated) rows.push(starRow);
     else rows.unshift(starRow);
@@ -787,7 +787,7 @@ export class ArenaGame {
     else {
       // knocked out in the last ~2.5 s, and still out (K.O. time = respawnAt - respawnMs)
       const out = ch.filter((p) => !p.alive && T - (p.respawnAt - ARENA.respawnMs) <= 2500).sort((x, y) => x.respawnAt - y.respawnAt);
-      if (out.length) callout = { ids: out.map((p) => p.id), text: `${out.length > 1 ? 'ARE' : 'IS'} OUT!` };
+      if (out.length) callout = { ids: out.map((p) => p.id), text: 'GOT SPLATTED!' };
       else if (T > 0 && b.hp / Math.max(1, b.maxHp) <= 0.25) callout = { ids: [b.id], text: 'IS ALMOST DOWN!' };
       else if (b.armorState === 'vuln') callout = { ids: [b.id], text: 'HAS NO ARMOR! HIT NOW!' };
       // a leader only when the board shows one: more damage than the next, to the point

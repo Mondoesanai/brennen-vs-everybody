@@ -337,7 +337,7 @@ export class PackGame {
     const order = this.teams.map((t) => ({ t, score: this.score(t), n: t.items.filter((it) => it.packed && !it.lost).length })).sort((a, b) => b.score - a.score || a.t.lost - b.t.lost);
     const rows = order.map(({ t, score, n }) => ({
       ids: t.ids,
-      text: `${n} packed`,
+      text: `BAG ${score.toLocaleString('en-US')}`, // the same number the phones show
       pct: Math.max(0, Math.min(1, score / MAX_VALUE)),
       tag: t.lost ? `${t.lost} LOST` : '',
     }));

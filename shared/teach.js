@@ -3,6 +3,7 @@
 // verb  - the one giant line on the instruction card (what you DO).
 // phone - one short line for touch players.  pc - the same for keyboard/mouse.
 // win   - how you win, one line.
+// star  - optional: the star's own verb/phone/pc/win when his job is different.
 // jobs  - shown huge during the 3-2-1 so nobody starts a game confused.
 //         Keyed by the role the game client reports from job(); 'all' is the default.
 //         {partner} and {star} are filled in on the device.
@@ -24,7 +25,7 @@ export const TEACH = {
     win: 'Most colors right wins.',
     jobs: {
       instructor: { big: 'REMEMBER THE COLORS!', phone: 'You watch first. Then shout them to {partner}', pc: 'You watch first. Then shout them to {partner}' },
-      executor: { big: 'LISTEN & TAP!', phone: 'You tap first. Tap what {watcher} shouts', pc: 'You tap first. Click (or 1-6) what {watcher} shouts' },
+      executor: { big: 'YOU’RE THE TAPPER!', phone: '{watcher} memorizes, then shouts. You tap.', pc: '{watcher} memorizes, then shouts. Click (or 1-6).' },
       solo: { big: 'WATCH, THEN TAP!', phone: 'Remember the colors, then tap them', pc: 'Remember the colors, then click them (or 1-6)' },
       all: { big: 'WATCH. SHOUT. TAP.', phone: 'Help your partner', pc: 'Help your partner' },
     },
@@ -56,6 +57,12 @@ export const TEACH = {
     phone: 'Left thumb walks. Hold the big button to hit.',
     pc: 'WASD walks. Hold SPACE to hit.',
     win: 'Hit {star} the most. The final hit pays big.',
+    star: {
+      verb: 'SURVIVE!',
+      phone: 'Everybody’s coming for you. Left thumb runs. Hold the big button to hit back.',
+      pc: 'Everybody’s coming for you. WASD runs. Hold SPACE to hit back.',
+      win: 'Last until the buzzer for the big bonus. Every bonk you land pays.',
+    },
     jobs: {
       star: { big: 'SURVIVE!', phone: 'Run! Bonk them back!', pc: 'Run! Bonk them back!' },
       all: { big: 'GET {STAR}!', phone: 'Walk up · hold the big button', pc: 'WASD walk up · hold SPACE' },

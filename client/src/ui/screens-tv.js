@@ -281,17 +281,34 @@ export function tvPlayScreen(app) {
       if (live.hidden) {
         live.hidden = false;
         card.hidden = true;
+        // the board now covers the right side: reframe the cast into the open space
+        requestAnimationFrame(() => app.measureInsets?.());
       }
       setText(lvTitle, d.title || app.sub(t.win || ''));
       const call = d.callout?.text ? `${d.callout.ids.map((id) => app.name(id).toUpperCase()).join(' + ')} ${d.callout.text}` : '';
       if (call !== lastCall) {
         lastCall = call;
+        // the dolls act out the callout: bad news slumps, good news celebrates
+        const ids = d.callout?.ids || [];
+        const txt = d.callout?.text || '';
+        const bad = /SPLAT|HOLE|FLATTEN|CAUGHT|LATE|LOST|STALL|BUZZER/.test(txt);
+        if (ids.length) {
+          for (const id of ids) {
+            app.stage.act(id, bad ? 'defeat' : 'victory');
+            app.stage.express(id, bad ? 'sad' : 'joy', 2.2);
+          }
+          clearTimeout(this.actT);
+          this.actT = setTimeout(() => ids.forEach((id) => app.stage.act(id, 'idle')), 2400);
+          if (bad) crowd.ooh?.();
+        }
         lvCall.textContent = call;
         lvCall.classList.remove('pop');
         void lvCall.offsetWidth;
         if (call) lvCall.classList.add('pop');
       }
       const rows = d.rows.slice(0, 8);
+      // the first moments of a game: everyone level, so no ranks and no leader yet
+      const level = rows.length > 1 && rows.every((r) => r.text === rows[0].text && (r.pct ?? 0) === (rows[0].pct ?? 0));
       const keep = new Set();
       rows.forEach((r, i) => {
         const key = r.ids.join('+');
@@ -303,11 +320,11 @@ export function tvPlayScreen(app) {
           el2.fill = bar2;
           rowEls.set(key, el2);
         }
-        el2.querySelector('.tvl-rank').textContent = String(i + 1);
+        el2.querySelector('.tvl-rank').textContent = level ? '–' : String(i + 1);
         el2.querySelector('.tvl-val').textContent = r.text || '';
         el2.querySelector('.tvl-tag').textContent = r.tag || '';
         el2.fill.style.transform = `scaleX(${Math.max(0.02, Math.min(1, r.pct ?? 0)).toFixed(3)})`;
-        el2.classList.toggle('lead', i === 0);
+        el2.classList.toggle('lead', i === 0 && !level);
       });
       for (const [k, e2] of rowEls) if (!keep.has(k)) (e2.remove(), rowEls.delete(k));
       lvRows.replaceChildren(...rows.map((r) => rowEls.get(r.ids.join('+'))));

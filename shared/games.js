@@ -6,7 +6,28 @@ export const GAME_IDS = ['race', 'signal', 'maze', 'pack', 'pass', 'custody', 'e
 /** The closing twist after the arena (host can switch it off). */
 export const FINALE = 'trust';
 /** What the star can say after losing a round. Fixed list: shown to everyone. */
-export const EXCUSES = ['LAG.', 'I WAS LETTING YOU WIN.', 'MY THUMB SLIPPED.', 'THE SUN WAS IN MY EYES.'];
+// Brennan's excuses when he loses a round: two that fit the game, two classics,
+// different every round. The server accepts any line from any list.
+export const EXCUSES_BY_GAME = {
+  any: ['LAG.', 'I WAS LETTING YOU WIN.', 'MY THUMB SLIPPED.', 'THE SUN WAS IN MY EYES.', 'MY PHONE IS ON 3%.', 'I WAS DISTRACTED BY MY OWN GREATNESS.', 'I WASN’T EVEN TRYING.', 'THE CONTROLS ARE BACKWARDS. FOR ME ONLY.'],
+  race: ['MY SHOELACE HAS A SHOELACE.', 'I WAS SAVING MY LEGS FOR CHRISTMAS.', 'THE HURDLES WERE RIGGED.'],
+  signal: ['PURPLE IS JUST BLUE WITH ATTITUDE.', 'MY PARTNER SHOUTS IN CURSIVE.', 'I’M COLORBLIND. EMOTIONALLY.'],
+  maze: ['THE BALL HAS A MIND OF ITS OWN.', 'I WAS STEERING THE OTHER WAY ON PURPOSE.', 'THE HOLES MOVED.'],
+  pack: ['THE TENT WANTED TO BE FREE.', 'I PACKED FOR VIBES.', 'WHO PACKS A TENT ANYWAY?'],
+  pass: ['IT WAS HOT. LITERALLY.', 'I HAVE BUTTER FINGERS. ALLEGEDLY.', 'I WAS HOLDING IT FOR A FRIEND.'],
+  custody: ['MY THUMB UNIONIZED.', 'THE GATE STARTED IT.', 'I WAS TESTING THE GATE.'],
+  elevator: ['I HAVE A FEAR OF FLOORS.', 'GRAVITY IS A HATER.', 'THE LUGGAGE WAS HEAVY. EMOTIONALLY.'],
+  stack: ['THE VASE STARTED IT.', 'THAT TOWER WAS MODERN ART.', 'I BUILT IT SIDEWAYS ON PURPOSE.'],
+  arena: ['I LET THEM WIN. IT’S CHRISTMAS.', 'FIVE AGAINST ONE IS RUDE.', 'I WAS SAVING MY GOOD MOVES.'],
+};
+export const EXCUSES = [...new Set(Object.values(EXCUSES_BY_GAME).flat())];
+/** Four excuses for this round: two for the game, two classics, rotating by round. */
+export function excusesFor(game, round = 0) {
+  const g = EXCUSES_BY_GAME[game] || [];
+  const a = EXCUSES_BY_GAME.any;
+  const pickN = (list, n, off) => Array.from({ length: Math.min(n, list.length) }, (_, i) => list[(off + i) % list.length]);
+  return [...pickN(g, 2, round), ...pickN(a, g.length ? 2 : 4, round * 2)];
+}
 // Later matches draw four of these, then the arena.
 export const REGULAR_GAMES = ['race', 'signal', 'maze', 'pack', 'pass', 'custody', 'elevator', 'stack'];
 export const FIRST_MATCH_ORDER = ['race', 'signal', 'maze', 'pack', 'arena'];
@@ -339,7 +360,7 @@ export const PRODUCER = {
   forceLines: [
     'You two need bonding time.',
     'The producers want to see this.',
-    'Nobody asked for this pairing. That is the point.',
+    'Nobody asked for this pairing. That’s the point.',
     'Consider it a team-building exercise.',
   ],
 };

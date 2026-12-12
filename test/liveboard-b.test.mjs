@@ -163,10 +163,10 @@ test('arena: star health on top, challengers by damage, a K.O. callout that stic
   P('p1').alive = false;
   P('p1').respawnAt = T + ARENA.respawnMs;
   d = g.liveBoard();
-  assert.deepEqual(d.callout, { ids: ['p1'], text: 'IS OUT!' });
-  assert.equal(d.rows.find((r) => r.ids[0] === 'p1').tag, 'OUT');
+  assert.deepEqual(d.callout, { ids: ['p1'], text: 'GOT SPLATTED!' });
+  assert.equal(d.rows.find((r) => r.ids[0] === 'p1').tag, 'SPLATTED');
   g.T = T + 2400;
-  assert.equal(g.liveBoard().callout.text, 'IS OUT!', 'still called just before the respawn');
+  assert.equal(g.liveBoard().callout.text, 'GOT SPLATTED!', 'still called just before the respawn');
   g.T = T + 2600;
   P('p1').alive = true; // respawned
   assert.equal(g.liveBoard().callout.text, 'LEADS THE ATTACK!');

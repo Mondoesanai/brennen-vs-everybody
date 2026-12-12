@@ -413,10 +413,14 @@ export class App {
         txt.className = 'eb-txt display';
         txt.textContent = `“${m.text}”`;
         bub.append(who, txt);
-        document.body.appendChild(bub);
-        setTimeout(() => bub.remove(), 3500);
-        crowd.boo({ gain: 0.9 });
-        setTimeout(() => crowd.laugh(), 600);
+        // never on top of the dead-last banner: wait for it to leave
+        const wait = document.querySelector('.dead-last') ? 2600 : 0;
+        setTimeout(() => {
+          document.body.appendChild(bub);
+          setTimeout(() => bub.remove(), 3500);
+          crowd.boo({ gain: 0.9 });
+          setTimeout(() => crowd.laugh(), 600);
+        }, wait);
         this.stage.express(m.id, 'smug', 2.5);
         break;
       }
