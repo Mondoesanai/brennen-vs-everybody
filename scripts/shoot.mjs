@@ -9,7 +9,7 @@ const BASE = process.env.BASE || 'http://localhost:3390';
 const args = process.argv.slice(2);
 const scenario = args.find((a) => !a.startsWith('--')) || 'lobby';
 const nPlayers = Number((args.find((a) => a.startsWith('--players=')) || '--players=4').split('=')[1]);
-const outDir = path.resolve('shots', scenario);
+const outDir = path.resolve('shots', process.env.OUT || scenario);
 fs.rmSync(outDir, { recursive: true, force: true });
 fs.mkdirSync(outDir, { recursive: true });
 
