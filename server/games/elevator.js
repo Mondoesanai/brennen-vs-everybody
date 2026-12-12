@@ -4,7 +4,7 @@
 // stiffness), carry and fling. Level enough and the car rises.
 import Matter from 'matter-js';
 import { GAMES } from '../../shared/games.js';
-import { ELEV, dropSchedule, toDeck, zonesFor, zoneAt } from '../../shared/elevator.js';
+import { ELEV, dropSchedule, toDeck, zonesFor, zoneAt, floorsOf } from '../../shared/elevator.js';
 import { makeRng } from '../../shared/rng.js';
 
 const { Engine, Bodies, Body, Composite, Constraint, Query } = Matter;
@@ -347,6 +347,39 @@ export class ElevatorGame {
   end() {
     // Hands off at the bell. A suitcase somebody was still holding has not settled anywhere.
     for (const t of this.teams) for (const id of Object.keys(t.holds)) this.release(t, id);
+  }
+
+  /**
+   * The TV's live board: every team's floor, ranked the way every phone's
+   * standings already rank them (by score). Public facts only: floors and
+   * rank are on every phone; a stall or a lost bag shows there as the floor
+   * count freezing or dropping. Never who let go of a bag, the golden
+   * suitcase's corner, or the deal.
+   * @returns {{ title: string, callout: { ids: string[], text: string } | null, rows: { ids: string[], text: string, pct: number, tag: string }[] } | null}
+   */
+  liveBoard(now = Date.now()) {
+    if (!this.teams.length) return null;
+    const top = Math.max(1, this.duration * ELEV.riseRate);
+    const order = this.teams.slice().sort((a, b) => this.score(b) - this.score(a) || b.floors - a.floors || a.ti - b.ti);
+    const rows = order.map((t) => {
+      const f = floorsOf(t.floors);
+      return { ids: t.ids.slice(), text: `${f} ${f === 1 ? 'floor' : 'floors'}`, pct: Math.max(0, Math.min(1, t.floors / top)), tag: t.stalled ? 'STALLED' : '' };
+    });
+    // read-only memory for the callout: when each team last lost a bag
+    const seen = (this.liveSeen ??= {});
+    for (const t of this.teams) {
+      const s = (seen[t.key] ??= { lost: t.lost, at: -1e12 });
+      if (t.lost > s.lost) s.at = now;
+      s.lost = t.lost;
+    }
+    const drop = this.teams.filter((t) => now - seen[t.key].at <= 2500).sort((a, b) => seen[b.key].at - seen[a.key].at)[0];
+    const lead = order[0];
+    // only call a leader the room can see: a whole floor higher than the next team
+    const clearLead = lead && floorsOf(lead.floors) >= 1 && !(order[1] && floorsOf(order[1].floors) >= floorsOf(lead.floors));
+    let callout = null;
+    if (drop) callout = { ids: drop.ids.slice(), text: 'LOST A BAG!' };
+    else if (clearLead) callout = { ids: lead.ids.slice(), text: `${lead.ids.length > 1 ? 'ARE' : 'IS'} ON TOP!` };
+    return { title: 'HIGHEST FLOOR WINS', callout, rows };
   }
 
   snapshotFor(id, now) {

@@ -4,7 +4,7 @@
 // buzzer every hand lets go, the tower gets two seconds to prove it can stand,
 // and only then is it measured. Each player also carries a private alibi.
 import Matter from 'matter-js';
-import { STACK, PROPS, propSize, assignAlibis, alibiHolds, ALIBIS, wrapAngle } from '../../shared/stack.js';
+import { STACK, PROPS, propSize, assignAlibis, alibiHolds, ALIBIS, wrapAngle, fmtMetres } from '../../shared/stack.js';
 import { makeRng } from '../../shared/rng.js';
 
 const { Engine, Bodies, Body, Composite, Constraint, Vertices, Events } = Matter;
@@ -503,6 +503,39 @@ export class StackGame {
       }
     }
     return out;
+  }
+
+  /**
+   * The TV's live board: every team's tower height, tallest first. Public
+   * facts only: height and prop count are in every phone's standings, and a
+   * collapse shows there as the height dropping. Never an alibi (not even
+   * whether one holds), which props are in a tower, or the vase.
+   * @returns {{ title: string, callout: { ids: string[], text: string } | null, rows: { ids: string[], text: string, pct: number, tag: string }[] } | null}
+   */
+  liveBoard(now = Date.now()) {
+    if (!this.teams.length) return null;
+    const room = Math.max(1, STACK.plinth.top - STACK.ceil);
+    const hOf = (t) => (t.final ? t.final.height : t.height) || 0;
+    const nOf = (t) => (t.final ? t.final.count : t.tower?.count) || 0;
+    const order = this.teams.slice().sort((a, b) => hOf(b) - hOf(a) || a.ti - b.ti);
+    const rows = order.map((t) => {
+      const n = nOf(t);
+      return { ids: t.ids.slice(), text: fmtMetres(hOf(t)), pct: Math.max(0, Math.min(1, hOf(t) / room)), tag: n ? `${n} ${n === 1 ? 'PROP' : 'PROPS'}` : '' };
+    });
+    // read-only memory for the callout: when each team's tower last fell
+    const seen = (this.liveSeen ??= {});
+    for (const t of this.teams) {
+      const s = (seen[t.key] ??= { n: t.collapses, at: -1e12 });
+      if (t.collapses > s.n) s.at = now;
+      s.n = t.collapses;
+    }
+    const fell = this.teams.filter((t) => now - seen[t.key].at <= 2500).sort((a, b) => seen[b.key].at - seen[a.key].at)[0];
+    const lead = order[0];
+    const clearLead = lead && hOf(lead) > 0 && !(order[1] && hOf(order[1]) === hOf(lead));
+    let callout = null;
+    if (fell) callout = { ids: fell.ids.slice(), text: fell.ids.length > 1 ? 'LOST THEIR TOWER!' : 'LOST THE TOWER!' };
+    else if (clearLead) callout = { ids: lead.ids.slice(), text: `${lead.ids.length > 1 ? 'HAVE' : 'HAS'} THE TALLEST!` };
+    return { title: this.step === 'build' ? 'TALLEST TOWER WINS' : 'HANDS OFF! DOES IT STAND?', callout, rows };
   }
 
   snapshotFor(id, now) {

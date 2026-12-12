@@ -230,6 +230,48 @@ export class PassGame {
     };
   }
 
+  /**
+   * The TV's live board. Public facts only: bursts per player (every phone's
+   * board shows them), who has the problem or has it flying at them (every
+   * phone draws it), and the last blame (broadcast to all). Never the fuse.
+   * Ranked like results(): fewest bursts, then least time spent holding it
+   * (who held it, and for how long, is on every screen the whole game).
+   */
+  liveBoard(now) {
+    if (!this.roster.length) return null;
+    const T = this.nowMs(now);
+    const live = new Map();
+    for (const p of this.problems) {
+      if ((p.state === 'land' || p.state === 'hold') && p.holder) live.set(p.holder, 'HAS IT!');
+      else if ((p.state === 'fly' || p.state === 'drop') && p.to && !live.has(p.to)) live.set(p.to, 'INCOMING');
+    }
+    const held = (id) => {
+      let ms = this.stats.get(id)?.holdMs || 0;
+      for (const p of this.problems) if (p.holder === id && (p.state === 'land' || p.state === 'hold')) ms += Math.max(0, T - p.holdSince);
+      return ms;
+    };
+    const seat = (id) => this.seats.indexOf(id);
+    const caught = (id) => this.stats.get(id)?.caught || 0;
+    const order = this.roster.map((id) => ({ id, n: caught(id), ms: held(id) })).sort((a, b) => a.n - b.n || a.ms - b.ms || seat(a.id) - seat(b.id));
+    const rows = order.map(({ id, n }) => ({
+      ids: [id],
+      text: `${n} burst${n === 1 ? '' : 's'}`,
+      pct: 1 / (1 + n),
+      tag: live.get(id) || (this.connected(id) ? '' : 'AWAY'),
+    }));
+    let callout = null;
+    const last = this.bursts[this.bursts.length - 1];
+    if (last && T - last.t < 3000) {
+      const who = last.reason === 'buzzer' ? [...new Set(this.bursts.filter((b) => b.reason === 'buzzer' && b.who).map((b) => b.who))] : last.who ? [last.who] : [];
+      if (who.length) callout = { ids: who, text: last.reason === 'buzzer' ? 'GOT CAUGHT AT THE BUZZER!' : last.inFlight ? 'THREW IT TOO LATE!' : 'GOT CAUGHT!' };
+    }
+    if (!callout && live.size) {
+      const ids = [...live.keys()];
+      callout = { ids, text: ids.length > 1 ? 'HAVE PROBLEMS!' : 'HAS THE PROBLEM!' };
+    }
+    return { title: 'FEWEST BURSTS WINS', callout, rows };
+  }
+
   results() {
     const active = (id) => this.present.has(id);
     const entries = this.roster.map((id) => {

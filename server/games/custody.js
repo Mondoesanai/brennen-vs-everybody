@@ -223,6 +223,51 @@ export class CustodyGame {
     return this.nowMs(now) >= this.duration * 1000 || this.teams.every((t) => t.finishedAt != null);
   }
 
+  /**
+   * The TV's live board: how far each team has got, best first. Public facts
+   * only: every lane's progress, its runner, swaps and flattenings are on every
+   * phone. It never names the keeper behind a flattening, and never says
+   * whether it was a slip or a release: that is what the secret deal pays for.
+   * @returns {{ title: string, callout: { ids: string[], text: string } | null, rows: { ids: string[], text: string, pct: number, tag: string }[] } | null}
+   */
+  liveBoard() {
+    if (!this.teams.length) return null;
+    const L = this.course.length;
+    const T = this.T;
+    const order = this.teams.slice().sort((a, b) => this.score(b) - this.score(a) || a.ti - b.ti);
+    const rows = order.map((t) => {
+      const done = t.finishedAt != null;
+      const n = t.squashes.length;
+      let tag = '';
+      if (done) tag = 'MADE IT';
+      else if (T < t.flatUntil) tag = 'FLAT!';
+      else if (t.swapPending || T < t.swapUntil) tag = 'SWAP';
+      else if (n) tag = `FLAT ×${n}`;
+      return {
+        ids: t.ids.slice(),
+        text: done ? `${(t.finishedAt / 1000).toFixed(1)} s` : `${Math.floor(Math.min(1, t.best / L) * 100)}%`,
+        pct: Math.max(0, Math.min(1, t.best / L)),
+        tag,
+      };
+    });
+    // the moment: the latest flattening (2.5 s), a team reaching the end (3 s), else the leader
+    let squash = null;
+    for (const t of this.teams) {
+      const s = t.squashes[t.squashes.length - 1];
+      if (s && s.runner && T - s.t <= 2500 && (!squash || s.t > squash.t)) squash = s;
+    }
+    const fin = this.teams.filter((t) => t.finishedAt != null && T - t.finishedAt <= 3000).sort((a, b) => b.finishedAt - a.finishedAt)[0];
+    // only call a leader the room can see: a finish, or a whole percent ahead
+    const lead = order[0];
+    const second = order[1];
+    const clearLead = lead && lead.best > 3 && (!second || (lead.finishedAt != null ? second.finishedAt == null || lead.finishedAt < second.finishedAt : rows[0].text !== rows[1].text));
+    let callout = null;
+    if (squash) callout = { ids: [squash.runner], text: 'GOT FLATTENED!' };
+    else if (fin) callout = { ids: fin.ids.slice(), text: 'MADE IT!' };
+    else if (clearLead) callout = { ids: lead.ids.slice(), text: lead.finishedAt != null ? 'MADE IT FIRST!' : `${lead.ids.length > 1 ? 'ARE' : 'IS'} IN FRONT!` };
+    return { title: 'FIRST TEAM TO THE END', callout, rows };
+  }
+
   snapshotFor(id) {
     // every lane is public: positions, gates, roles, grip
     return {

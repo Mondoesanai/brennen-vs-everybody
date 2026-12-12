@@ -749,6 +749,53 @@ export class ArenaGame {
     };
   }
 
+  /**
+   * The TV's live board. Everything in the arena is public (every phone sees
+   * every health bar, hit and K.O.), so this is just the fight told big: the
+   * star's health on top (bottom once they're down), then the challengers by
+   * damage dealt. A K.O. is called for as long as that player is out
+   * (ARENA.respawnMs, ~2.5 s), then the board goes back to the leader.
+   * @returns {{ title: string, callout: { ids: string[], text: string } | null, rows: { ids: string[], text: string, pct: number, tag: string }[] } | null}
+   */
+  liveBoard() {
+    const b = this.boss;
+    if (!b) return null;
+    const T = this.T;
+    const starName = String(this.room.players?.get(this.starId)?.name || 'the star').toUpperCase();
+    const ch = this.players.filter((p) => !p.boss);
+    const total = (p) => p.dmg + p.armorDmg;
+    const contrib = (p) => p.dmg + p.armorDmg * ARENA_SCORE.armorWeight;
+    const order = ch.slice().sort((x, y) => total(y) - total(x) || contrib(y) - contrib(x) || x.idx - y.idx);
+    const fair = this.pool / Math.max(1, ch.length);
+    const scale = Math.max(1, fair, order.length ? total(order[0]) : 0);
+    let starTag;
+    if (this.defeated || !b.alive) starTag = 'DEFEATED';
+    else if (b.armorState === 'up') starTag = `ARMOR ${Math.round((100 * b.armor) / Math.max(1, b.armorMax))}%`;
+    else if (b.armorState === 'vuln') starTag = 'NO ARMOR';
+    else starTag = 'ARMOR BACK…';
+    const starRow = { ids: [b.id], text: `${Math.max(0, Math.ceil(b.hp))} HP`, pct: Math.max(0, Math.min(1, b.hp / Math.max(1, b.maxHp))), tag: starTag };
+    const rows = order.map((p) => ({
+      ids: [p.id],
+      text: `${Math.round(total(p))} DMG`,
+      pct: Math.max(0, Math.min(1, total(p) / scale)),
+      tag: this.defeated && this.finalHit === p.id ? 'FINAL HIT' : !p.alive ? 'OUT' : '',
+    }));
+    if (this.defeated) rows.push(starRow);
+    else rows.unshift(starRow);
+    let callout = null;
+    if (this.defeated) callout = this.finalHit ? { ids: [this.finalHit], text: `TOOK DOWN ${starName}!` } : { ids: [b.id], text: 'IS DOWN!' };
+    else {
+      // knocked out in the last ~2.5 s, and still out (K.O. time = respawnAt - respawnMs)
+      const out = ch.filter((p) => !p.alive && T - (p.respawnAt - ARENA.respawnMs) <= 2500).sort((x, y) => x.respawnAt - y.respawnAt);
+      if (out.length) callout = { ids: out.map((p) => p.id), text: `${out.length > 1 ? 'ARE' : 'IS'} OUT!` };
+      else if (T > 0 && b.hp / Math.max(1, b.maxHp) <= 0.25) callout = { ids: [b.id], text: 'IS ALMOST DOWN!' };
+      else if (b.armorState === 'vuln') callout = { ids: [b.id], text: 'HAS NO ARMOR! HIT NOW!' };
+      // a leader only when the board shows one: more damage than the next, to the point
+      else if (order[0] && Math.round(total(order[0])) > Math.round(order[1] ? total(order[1]) : 0)) callout = { ids: [order[0].id], text: 'LEADS THE ATTACK!' };
+    }
+    return { title: `EVERYBODY VS ${starName}`, callout, rows };
+  }
+
   // ───────────── results ─────────────
 
   results() {

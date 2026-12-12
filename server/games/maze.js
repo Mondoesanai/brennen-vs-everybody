@@ -275,6 +275,42 @@ export class MazeGame {
     return snap;
   }
 
+  /**
+   * The TV's live board. Public facts only: how far each marble has got (every
+   * phone's standings show it, and every phone sees the other marbles as
+   * ghosts, holes included) and escape times. Never the marked wall or bumps.
+   * Ranked exactly like results(): score (holes cost), then fewer holes.
+   */
+  liveBoard(now) {
+    if (!this.teams.length) return null;
+    const ms = this.nowMs(now);
+    // display-only memory of when each team last fell in, so the callout
+    // stays up long enough to read (the fall itself lasts under a second)
+    this.lbFalls ??= new Map();
+    for (const t of this.teams) {
+      const seen = this.lbFalls.get(t.key);
+      if (!seen) this.lbFalls.set(t.key, { n: t.pits, at: -1e9 });
+      else if (t.pits > seen.n) this.lbFalls.set(t.key, { n: t.pits, at: ms });
+    }
+    const order = this.teams.slice().sort((a, b) => this.score(b) - this.score(a) || a.pits - b.pits);
+    const holes = (n) => `${n} HOLE${n === 1 ? '' : 'S'}`;
+    const rows = order.map((t) => ({
+      ids: t.ids,
+      text: t.finishedAt != null ? `${(t.finishedAt / 1000).toFixed(1)}s` : `${Math.round(t.best * 100)}%`,
+      pct: t.finishedAt != null ? 1 : Math.max(0, Math.min(1, t.best)),
+      tag: t.finishedAt != null ? 'ESCAPED' : t.falling ? 'IN A HOLE!' : t.pits ? holes(t.pits) : '',
+    }));
+    const are = (ids) => (ids.length > 1 ? 'ARE' : 'IS');
+    let callout = null;
+    const escaped = this.teams.filter((t) => t.finishedAt != null).sort((a, b) => a.finishedAt - b.finishedAt);
+    const lastOut = escaped.slice().sort((a, b) => b.finishedAt - a.finishedAt)[0];
+    const fell = this.teams.filter((t) => t.finishedAt == null && ms - (this.lbFalls.get(t.key)?.at ?? -1e9) < 2500).sort((a, b) => this.lbFalls.get(b.key).at - this.lbFalls.get(a.key).at)[0];
+    if (lastOut && ms - lastOut.finishedAt < 5000) callout = { ids: lastOut.ids, text: escaped.length === 1 && this.teams.length > 1 ? 'ESCAPED FIRST!' : 'ESCAPED!' };
+    else if (fell) callout = { ids: fell.ids, text: 'FELL IN A HOLE!' };
+    else if (order.length > 1 && order[0].best > 0.05 && this.score(order[0]) > this.score(order[1])) callout = { ids: order[0].ids, text: order[0].finishedAt != null ? 'GOT OUT FIRST!' : `${are(order[0].ids)} IN FRONT!` };
+    return { title: 'RACE TO THE EXIT', callout, rows };
+  }
+
   score(t) {
     if (t.finishedAt != null) return 100000 - Math.round(t.finishedAt / 10);
     return Math.round(t.best * 10000) - Math.min(t.pits, MAZE.pitPenaltyCap) * 150;

@@ -3,7 +3,7 @@
 // stiffness; the rotating Tilt Captain steers one shared gravity vector.
 import Matter from 'matter-js';
 import { GAMES } from '../../shared/games.js';
-import { PACK, itemsFor, inBag, gravityFor, wrapAngle } from '../../shared/pack.js';
+import { PACK, itemsFor, inBag, gravityFor, wrapAngle, MAX_VALUE } from '../../shared/pack.js';
 import { makeRng } from '../../shared/rng.js';
 
 const { Engine, Bodies, Body, Composite, Constraint, Vertices } = Matter;
@@ -315,6 +315,38 @@ export class PackGame {
   isDone(now) {
     if (this.ms(now) >= this.duration * 1000) return true;
     return this.teams.every((t) => !t.ids.some((id) => this.connected(id)));
+  }
+
+  /**
+   * The TV's live board. Public facts only: each team's score and how many
+   * things sit in its suitcase (both on every phone's board), and how many
+   * fell out a side hole. Never WHICH items are packed (the portrait deal).
+   * Ranked exactly like results(): score, then fewer lost.
+   */
+  liveBoard(now) {
+    if (!this.teams.length) return null;
+    const ms = this.ms(now);
+    // display-only memory of when each team last lost something, so the
+    // callout stays up long enough to read across the room
+    this.lbLost ??= new Map();
+    for (const t of this.teams) {
+      const seen = this.lbLost.get(t.key);
+      if (!seen) this.lbLost.set(t.key, { n: t.lost, at: -1e9 });
+      else if (t.lost > seen.n) this.lbLost.set(t.key, { n: t.lost, at: ms });
+    }
+    const order = this.teams.map((t) => ({ t, score: this.score(t), n: t.items.filter((it) => it.packed && !it.lost).length })).sort((a, b) => b.score - a.score || a.t.lost - b.t.lost);
+    const rows = order.map(({ t, score, n }) => ({
+      ids: t.ids,
+      text: `${n} packed`,
+      pct: Math.max(0, Math.min(1, score / MAX_VALUE)),
+      tag: t.lost ? `${t.lost} LOST` : '',
+    }));
+    const are = (ids) => (ids.length > 1 ? 'ARE' : 'IS');
+    let callout = null;
+    const drop = this.teams.filter((t) => ms - (this.lbLost.get(t.key)?.at ?? -1e9) < 2500).sort((a, b) => this.lbLost.get(b.key).at - this.lbLost.get(a.key).at)[0];
+    if (drop) callout = { ids: drop.ids, text: 'LOST ONE OUT THE SIDE!' };
+    else if (order.length > 1 && order[0].score > 0 && order[0].score > order[1].score) callout = { ids: order[0].t.ids, text: `${are(order[0].t.ids)} IN FRONT!` };
+    return { title: 'BEST-PACKED SUITCASE', callout, rows };
   }
 
   end() {

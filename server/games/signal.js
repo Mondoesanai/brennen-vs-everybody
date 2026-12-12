@@ -223,6 +223,33 @@ export class SignalGame {
     return snap;
   }
 
+  /**
+   * The TV's live board. Public facts only: the same team totals every phone's
+   * scoreboard already shows (rounds cleared, score order), plus how far each
+   * team is through its current round. Never the colors, never who is Watcher.
+   * Ranked exactly like results(): score, then who finished their last round first.
+   */
+  liveBoard(now) {
+    if (!this.teams.length) return null;
+    const ms = this.nowMs(now);
+    const tb = (t) => (t.stagesDone ? t.lastDoneT : 1e9);
+    const order = this.teams.map((t) => ({ t, score: teamScore(t) })).sort((a, b) => b.score - a.score || tb(a.t) - tb(b.t));
+    const top = Math.max(1, order[0].score);
+    const rows = order.map(({ t, score }) => ({
+      ids: t.ids,
+      text: `${t.stagesDone} round${t.stagesDone === 1 ? '' : 's'}`,
+      pct: Math.max(0, Math.min(1, score / top)),
+      tag: t.st === 'between' ? 'CLEARED!' : t.st === 'input' ? `${t.pos}/${t.len}` : t.st === 'show' ? (t.rev ? 'BACKWARDS' : 'WATCHING') : '',
+    }));
+    const are = (ids) => (ids.length > 1 ? 'ARE' : 'IS');
+    let callout = null;
+    // The moment to yell: a team just cleared a round (the swap screen is up).
+    const fresh = this.teams.filter((t) => t.st === 'between' && ms - t.stT < BETWEEN_MS).sort((a, b) => b.stT - a.stT)[0];
+    if (fresh) callout = { ids: fresh.ids, text: `CLEARED ROUND ${fresh.stagesDone}!` };
+    else if (order.length > 1 && order[0].score > 0 && order[0].score > order[1].score) callout = { ids: order[0].t.ids, text: `${are(order[0].t.ids)} IN FRONT!` };
+    return { title: 'MOST ROUNDS CLEARED', callout, rows };
+  }
+
   results() {
     const absent = this.roster.filter((id) => !this.present.has(id));
     const entries = this.teams.map((t) => ({
