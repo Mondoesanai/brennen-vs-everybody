@@ -64,7 +64,7 @@ export class TrustGame {
     const name = this.room.players.get(id)?.name || 'They';
     if (!f) return '';
     const words = ['no', 'one', 'two', 'three', 'four', 'five'];
-    if (f.paid) return `${name} accepted ${words[f.paid] || f.paid} sabotage ${f.paid === 1 ? 'payment' : 'payments'} tonight.`;
+    if (f.paid) return `${name} took ${words[f.paid] || f.paid} secret ${f.paid === 1 ? 'deal' : 'deals'} tonight.`;
     if (f.rejected) return `${name} turned down ${words[f.rejected] || f.rejected} secret ${f.rejected === 1 ? 'deal' : 'deals'} tonight.`;
     return `${name} has not taken a single secret deal tonight.`;
   }

@@ -60,7 +60,7 @@ test('known items map to the right behaviours and verbs', () => {
   const expect = {
     'toilet paper': ['tether', 'WRAP', 'roll'],
     'giant frying pan': ['melee', 'BONK', 'pan'],
-    'angry goose': ['companion', 'RELEASE', 'goose'],
+    'angry goose': ['companion', 'HONK', 'goose'],
     sword: ['melee', 'SLICE', 'sword'],
     'shopping cart': ['dash', 'RAM', 'cart'],
     'cosmic gauntlet': ['pulse', 'SNAP', 'gauntlet'],

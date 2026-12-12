@@ -454,7 +454,7 @@ export class CustodyClient {
         break;
       case 'cu_swap':
         if (!mine) break;
-        this.toast('SWAP!', m.runner === this.me ? 'You run now.' : m.keepers?.includes(this.me) ? 'You hold the button now.' : '', 'gold');
+        this.toast('SWAP!', m.runner === this.me ? 'You run now.' : m.keepers?.includes(this.me) ? 'You hold the gates now.' : '', 'gold');
         sfx.whoosh();
         sfx.whistle();
         haptic([20, 40, 20]);

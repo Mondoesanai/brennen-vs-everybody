@@ -24,7 +24,7 @@ export const TEACH = {
     pc: 'Watcher sees colors, SHOUTS them. Tapper clicks them (or keys 1-6). Swap!',
     win: 'Most colors right wins.',
     jobs: {
-      instructor: { big: 'REMEMBER THE COLORS!', phone: 'You watch first. Then shout them to {partner}', pc: 'You watch first. Then shout them to {partner}' },
+      instructor: { big: 'REMEMBER THE COLORS!', phone: 'Then SHOUT them to {partner}. Loud.', pc: 'Then SHOUT them to {partner}. Loud.' },
       executor: { big: 'YOU’RE THE TAPPER!', phone: '{watcher} memorizes, then shouts. You tap.', pc: '{watcher} memorizes, then shouts. Click (or 1-6).' },
       solo: { big: 'WATCH, THEN TAP!', phone: 'Remember the colors, then tap them', pc: 'Remember the colors, then click them (or 1-6)' },
       all: { big: 'WATCH. SHOUT. TAP.', phone: 'Help your partner', pc: 'Help your partner' },
@@ -73,7 +73,7 @@ export const TEACH = {
     verb: 'DON’T HOLD THE PROBLEM',
     phone: 'It lands on you? Tap a name to throw it away before it bursts!',
     pc: 'It lands on you? Click a name (or press its number) to throw it away.',
-    win: 'Fewest times caught wins.',
+    win: 'Get stuck holding it the fewest times.',
     jobs: {
       all: { big: 'THROW IT AWAY!', phone: 'Tap a name, fast', pc: 'Click a name or press its number' },
     },
@@ -85,7 +85,7 @@ export const TEACH = {
     win: 'Farthest team wins. You swap halfway.',
     jobs: {
       runner: { big: 'THUMB ON RUN!', phone: 'Keep it pressed. Go when the gate is UP', pc: 'Hold → when the gate is UP' },
-      keeper: { big: 'HOLD THE GATE UP!', phone: 'Let go on {partner} = SPLAT', pc: 'Hold SPACE. Let go on {partner} = SPLAT' },
+      keeper: { big: 'HOLD THE GATE UP!', phone: 'Hold while {partner} is under. GRIP runs out, so rest between.', pc: 'Hold SPACE while {partner} is under. GRIP runs out, so rest between.' },
       all: { big: 'RUN. HOLD. SWAP.', phone: 'Talk to each other', pc: 'Talk to each other' },
     },
   },

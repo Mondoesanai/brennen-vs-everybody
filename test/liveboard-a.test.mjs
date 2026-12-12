@@ -151,7 +151,7 @@ test('pass: fewest bursts first, the holder is tagged, the fuse never shows', ()
       const json = JSON.stringify(d);
       for (const p of g.problems) assert.ok(!json.includes(String(Math.round(p.burstAt))) && !json.includes(String(p.burstAt)), 'no fuse');
       if (d.rows.some((r) => r.tag === 'HAS IT!')) sawHolder = true;
-      if (d.callout && /CAUGHT|TOO LATE/.test(d.callout.text)) sawBlame = true;
+      if (d.callout && /STUCK|TOO LATE/.test(d.callout.text)) sawBlame = true;
     }
   }
   assert.ok(sawHolder, 'the holder was tagged at some point');

@@ -655,7 +655,7 @@ export class SignalClient {
     e.role.className = `sig-role ${roleKind}`;
     setText(e.role, roleTxt);
     setText(e.stage, live ? `LEVEL ${t.stage + 1} · ${t.len} COLORS` : 'LEVEL 1');
-    setText(e.score, `${t ? t.score.toLocaleString('en-US') : 0} pts`);
+    setText(e.score, `TEAM ${t ? t.score.toLocaleString('en-US') : 0}`);
     e.twist.style.display = live && t.rev && t.st !== 'between' ? '' : 'none';
     // progress dots
     const len = live ? t.len : 0;

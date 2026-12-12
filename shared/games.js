@@ -319,7 +319,7 @@ export const GAMES = {
         { icon: 'key', key: 'Space', text: 'Catch and hold while you choose' },
       ],
       penalty: 'Too slow to react and you fumble it. If it bursts in the air, the thrower takes the blame.',
-      scoring: 'Fewest times caught wins. Ties go to whoever held it least.',
+      scoring: 'Fewest times stuck holding it wins. Ties go to whoever held it least.',
     },
     deal: {
       rival: 'above',

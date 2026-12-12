@@ -1061,7 +1061,7 @@ export class TrustClient {
     if (step === 'decide') {
       if (role === 'star') return [`DO YOU TRUST ${PU}?`, 'Listen to the room… or don’t.', 'gold'];
       if (role === 'partner') return ['HELP OR STEAL?', 'Keep a straight face.', 'bad'];
-      return [`WILL ${PU} STEAL?`, `Tell ${S} what to do!`, 'bad'];
+      return [`WILL ${PU} HELP OR STEAL?`, `Tell ${S} what to do!`, 'bad'];
     }
     return null;
   }
@@ -1120,7 +1120,7 @@ export class TrustClient {
   lockButton(kinds) {
     const k = this.sel == null ? null : kinds[this.sel];
     const variant = !k ? 'ink' : k === 'steal' ? 'coral' : k === 'help' ? 'lime' : 'gold';
-    return btn(k ? h('span', { class: 'tr-lockbtn' }, icon('lock'), `LOCK IN ${CHOICE[k].label}`) : 'TAP ONE FIRST', { variant, big: true, block: true, cls: `tr-lock ${k || ''}`, disabled: k ? null : '', onClick: () => this.lock() });
+    return btn(k ? h('span', { class: 'tr-lockbtn' }, icon('lock'), `LOCK IN ${CHOICE[k].label}`) : 'TAP ONE, THEN LOCK IT', { variant, big: true, block: true, cls: `tr-lock ${k || ''}`, disabled: k ? null : '', onClick: () => this.lock() });
   }
 
   /** After locking: the choice hides itself. Hold to peek. */
@@ -1212,7 +1212,7 @@ export class TrustClient {
         }
       } else if (role === 'jury') {
         const eyebrow = lastCall && !mine ? 'Last call! Guess now!' : `Guess right: +${TRUST.predictBonus}`;
-        kids.push(...this.instr(eyebrow, `WILL ${PU} STEAL?`, this.fact ? null : `Yell at ${S}!`, lastCall && !mine ? 'hot' : 'gold'));
+        kids.push(...this.instr(eyebrow, `WILL ${PU} HELP OR STEAL?`, this.fact ? null : `Yell at ${S}!`, lastCall && !mine ? 'hot' : 'gold'));
         if (this.fact) kids.push(h('p', { class: 'tr-fact', text: this.fact }));
         if (mine) kids.push(this.lockedCard(role, mine));
         else {

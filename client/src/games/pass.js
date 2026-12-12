@@ -502,7 +502,7 @@ export class PassClient {
       who.ch.squash(-0.6);
       who.until = performance.now() + 1600;
       who.sooty = 1;
-      this.floater(who, m.air ? 'TOO LATE!' : 'CAUGHT!', 'ko');
+      this.floater(who, m.air ? 'TOO LATE!' : 'STUCK WITH IT!', 'ko');
     }
     // everyone else enjoys it
     for (const e of this.ents.values()) if (e !== who && e.on) e.ch.express('joy', 1.2);
@@ -510,7 +510,7 @@ export class PassClient {
       haptic([40, 40, 60]);
       this.shake = this.app.reduced ? 0 : 0.35;
     }
-    const msg = m.final ? (name ? `${name} ${m.who === this.me ? 'WERE' : 'WAS'} HOLDING IT AT THE BUZZER` : 'THE BUZZER WENT OFF') : name ? (m.air ? `${name} THREW IT TOO LATE` : `${name} GOT CAUGHT`) : 'IT WENT OFF';
+    const msg = m.final ? (name ? `${name} ${m.who === this.me ? 'WERE' : 'WAS'} HOLDING IT AT THE BUZZER` : 'THE BUZZER WENT OFF') : name ? (m.air ? `${name} THREW IT TOO LATE` : `${name} GOT STUCK WITH IT`) : 'IT WENT OFF';
     const sub = m.who ? (m.air ? 'It blew up mid-air. The thrower gets the blame.' : `with ${skin.name}`) : '';
     if (m.who && m.who !== this.me) haptic(15);
     this.toast(msg, sub, m.who === this.me ? 'bad' : '');
@@ -716,14 +716,14 @@ export class PassClient {
     const e = this.hud;
     if (!e) return;
     const me = this.ents.get(this.me);
-    setText(e.mine, me ? (me.caught ? `Caught ${me.caught}×` : 'Never caught') : '');
+    setText(e.mine, me ? (me.caught ? `Stuck ${me.caught}×` : 'Never stuck') : '');
     e.mine.classList.toggle('bad', Boolean(me?.caught));
     const rows = [...this.ents.values()].sort((a, b) => a.caught - b.caught || a.i - b.i);
     const sig = rows.map((r) => `${r.id}:${r.caught}`).join('|');
     if (sig !== this.boardSig) {
       this.boardSig = sig;
       e.board.replaceChildren(
-        h('li', { class: 'pb-head', text: 'Fewest times caught' }),
+        h('li', { class: 'pb-head', text: 'Fewest times stuck' }),
         ...rows.map((r) => h('li', { class: (r.id === this.me ? 'me' : '') + (r.id === this.app.s.starId ? ' star' : '') }, h('span', { class: 'pb-n', text: r.id === this.me ? 'You' : this.app.name(r.id) }), h('span', { class: 'pb-c', text: r.caught ? '💥'.repeat(Math.min(4, r.caught)) + (r.caught > 4 ? `×${r.caught}` : '') : '—' }))),
       );
     }

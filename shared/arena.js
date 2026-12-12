@@ -66,7 +66,7 @@ export const FAMILIES = {
 };
 export const FAMILY_IDS = Object.keys(FAMILIES);
 
-export const VERB_FOR = { melee: 'WHACK', projectile: 'YEET', spray: 'SPRAY', tether: 'WRAP', pull: 'YANK', dash: 'CHARGE', pulse: 'BLAST', companion: 'RELEASE', shield: 'BASH' };
+export const VERB_FOR = { melee: 'WHACK', projectile: 'YEET', spray: 'SPRAY', tether: 'WRAP', pull: 'YANK', dash: 'CHARGE', pulse: 'BLAST', companion: 'UNLEASH', shield: 'BASH' };
 export const MOTIF_FOR = { melee: 'swing', projectile: 'throw', spray: 'thrust', tether: 'throw', pull: 'throw', dash: 'push', pulse: 'raise', companion: 'throw', shield: 'push' };
 export const MOTIFS = ['swing', 'thrust', 'throw', 'raise', 'push'];
 export const EFFECTS = ['metal', 'paper', 'feather', 'splash', 'spark', 'cosmic', 'wood', 'squish', 'sound', 'ice', 'leaf', 'heat'];
@@ -87,8 +87,8 @@ const L = (words, shape, family, verb, effect, palette, extra = {}) => ({ words,
 const LEXICON = [
   L(['toilet paper', 'tp', 'paper towel', 'paper towels', 'toilet roll', 'mummy wrap', 'streamer', 'streamers', 'tape', 'duct tape'], 'roll', 'tether', 'WRAP', 'paper', ['#FFFDF6', '#E9E1CF', '#8FD3FF'], { quip: 'bathroom supplies', mass: true }),
   L(['frying pan', 'pan', 'skillet', 'wok', 'cast iron', 'pot', 'saucepan'], 'pan', 'melee', 'BONK', 'metal', ['#2B2B38', '#4A4A5C', '#C8C8D8'], { quip: 'kitchenware', heft: 3 }),
-  L(['goose', 'geese', 'swan', 'duck', 'ducks', 'rubber duck', 'chicken', 'rooster', 'turkey', 'pigeon', 'seagull', 'penguin', 'flamingo'], 'goose', 'companion', 'RELEASE', 'feather', ['#FFFFFF', '#2B2B38', '#FF9E1F'], { quip: 'a bird with a grudge' }),
-  L(['dog', 'puppy', 'cat', 'kitten', 'hamster', 'raccoon', 'bear', 'tiger', 'lion', 'dinosaur', 't rex', 'trex', 'goat', 'llama', 'alpaca', 'pig', 'bull', 'horse', 'monkey', 'gorilla', 'crab', 'lobster', 'squirrel', 'possum', 'capybara', 'frog', 'kangaroo', 'rhino', 'elephant', 'dragon', 'unicorn', 'wolf', 'fox', 'cow', 'sheep', 'snake'], 'creature', 'companion', 'RELEASE', 'squish', ['#C98A55', '#6B4226', '#FFF4E0'], { quip: 'a friend' }),
+  L(['goose', 'geese', 'swan', 'duck', 'ducks', 'rubber duck', 'chicken', 'rooster', 'turkey', 'pigeon', 'seagull', 'penguin', 'flamingo'], 'goose', 'companion', 'HONK', 'feather', ['#FFFFFF', '#2B2B38', '#FF9E1F'], { quip: 'a bird with a grudge' }),
+  L(['dog', 'puppy', 'cat', 'kitten', 'hamster', 'raccoon', 'bear', 'tiger', 'lion', 'dinosaur', 't rex', 'trex', 'goat', 'llama', 'alpaca', 'pig', 'bull', 'horse', 'monkey', 'gorilla', 'crab', 'lobster', 'squirrel', 'possum', 'capybara', 'frog', 'kangaroo', 'rhino', 'elephant', 'dragon', 'unicorn', 'wolf', 'fox', 'cow', 'sheep', 'snake'], 'creature', 'companion', 'POUNCE', 'squish', ['#C98A55', '#6B4226', '#FFF4E0'], { quip: 'a friend' }),
   L(['bees', 'bee', 'hornets', 'wasps', 'swarm', 'butterflies', 'mosquitoes', 'fireflies'], 'bees', 'companion', 'UNLEASH', 'sound', ['#FFC93C', '#1B1147', '#FFFFFF'], { quip: 'a swarm', mass: true }),
   L(['sword', 'katana', 'saber', 'sabre', 'longsword', 'broadsword', 'rapier', 'cutlass', 'scimitar', 'dagger', 'laser sword', 'lightsaber', 'light saber', 'foam sword'], 'sword', 'melee', 'SLICE', 'metal', ['#D9E2F2', '#7A4A1F', '#FFC23D'], { motif: 'swing', reach: 3 }),
   L(['shopping cart', 'cart', 'grocery cart', 'trolley', 'wagon', 'wheelbarrow', 'stroller', 'wheelchair', 'office chair', 'scooter', 'skateboard', 'bike', 'bicycle', 'tricycle', 'golf cart', 'go kart', 'gokart', 'car', 'truck', 'tractor', 'bulldozer', 'zamboni', 'lawn mower', 'roomba', 'segway', 'hoverboard', 'shopping trolley'], 'cart', 'dash', 'RAM', 'metal', ['#C8CEDA', '#FF6B57', '#2B2B38'], { quip: 'a vehicle' }),

@@ -140,7 +140,7 @@ test('the evidence line comes only from verified deals', () => {
     { recipientId: 'p3', status: 'unfulfilled' },
   ];
   const { g } = setup({ deals });
-  assert.equal(g.factLine('p1'), 'P1 accepted two sabotage payments tonight.');
+  assert.equal(g.factLine('p1'), 'P1 took two secret deals tonight.');
   assert.equal(g.factLine('p2'), 'P2 turned down one secret deal tonight.');
   assert.equal(g.factLine('p3'), 'P3 has not taken a single secret deal tonight.', 'an unfulfilled deal is not called sabotage');
   assert.equal(g.initFor('p2').facts, null, 'the evidence list is for the star');

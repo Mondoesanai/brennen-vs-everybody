@@ -186,7 +186,7 @@ export function buildReceipts(room, { gid, res, ranked, dealOutcome, dealEvidenc
   if (gid === 'pass') {
     const buzzer = hl.buzzer || [];
     for (const id of buzzer.slice(0, 2)) add(62, [id], `${name(id)} was holding it when the buzzer went. Timing is a skill.`);
-    if (hl.most) add(56, [hl.most.id], `${name(hl.most.id)} was caught holding it ${numberWord(hl.most.n) || hl.most.n} times. The problem has chosen a favorite.`);
+    if (hl.most) add(56, [hl.most.id], `${name(hl.most.id)} got stuck holding it ${numberWord(hl.most.n) || hl.most.n} times. The problem has chosen a favorite.`);
     const airCounts = {};
     for (const id of hl.air || []) airCounts[id] = (airCounts[id] || 0) + 1;
     const airTop = Object.entries(airCounts).sort((a, b) => b[1] - a[1])[0];
@@ -194,8 +194,8 @@ export function buildReceipts(room, { gid, res, ranked, dealOutcome, dealEvidenc
     const paidPass = dealOutcome?.status === 'paid' && hl.fav && dealOutcome.recipientId === hl.fav.id;
     if (hl.fav && !paidPass) add(40, [hl.fav.id, hl.fav.to], `${name(hl.fav.id)} threw it to ${name(hl.fav.to)} ${numberWord(hl.fav.n) || hl.fav.n} times. Unpaid. Just personal.`);
     const clean = hl.clean || [];
-    if (clean.length === 1) add(50, clean, `${name(clean[0])} never got caught. Not once.`, 'praise');
-    else if (clean.length > 1) add(22, clean.slice(0, 3), `${listNames(clean.slice(0, 3).map(name))} never got caught. Quick hands.`, 'praise');
+    if (clean.length === 1) add(50, clean, `${name(clean[0])} never got stuck with it. Not once.`, 'praise');
+    else if (clean.length > 1) add(22, clean.slice(0, 3), `${listNames(clean.slice(0, 3).map(name))} never got stuck with it. Quick hands.`, 'praise');
   }
 
   if (gid === 'elevator') {
@@ -274,7 +274,7 @@ export function buildReceipts(room, { gid, res, ranked, dealOutcome, dealEvidenc
       caught: [`${p} tried to steal. ${star} saw it coming.`, `${p} reached for the money. The vault was locked.`],
     };
     add(100, [t.partner, room.starId], pick(lines[t.key] || [`${p} and ${star} made their choices.`], seed), t.choice === 'steal' ? 'betrayal' : 'loyal');
-    if (t.choice === 'steal' && t.facts?.paid) add(90, [t.partner], `${p} accepted ${numberWord(t.facts.paid)} sabotage ${t.facts.paid === 1 ? 'payment' : 'payments'} earlier tonight. This was not a surprise.`, 'betrayal');
+    if (t.choice === 'steal' && t.facts?.paid) add(90, [t.partner], `${p} took ${numberWord(t.facts.paid)} secret ${t.facts.paid === 1 ? 'deal' : 'deals'} earlier tonight. This was not a surprise.`, 'betrayal');
     else if (t.choice === 'help' && t.facts?.paid) add(70, [t.partner], `${p} took ${numberWord(t.facts.paid)} secret ${t.facts.paid === 1 ? 'deal' : 'deals'} tonight and still helped. Character growth.`, 'loyal');
     if (t.defaulted?.partner) add(60, [t.partner], `${p} didn't choose in time. The producers recorded it as HELP.`, 'info');
     const jurors = (t.jury?.help?.length || 0) + (t.jury?.steal?.length || 0);

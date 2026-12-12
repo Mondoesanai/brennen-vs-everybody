@@ -255,7 +255,7 @@ export class PassGame {
     const order = this.roster.map((id) => ({ id, n: caught(id), ms: held(id) })).sort((a, b) => a.n - b.n || a.ms - b.ms || seat(a.id) - seat(b.id));
     const rows = order.map(({ id, n }) => ({
       ids: [id],
-      text: `${n} caught`,
+      text: `${n} stuck`,
       pct: 1 / (1 + n),
       tag: live.get(id) || (this.connected(id) ? '' : 'AWAY'),
     }));
@@ -263,13 +263,13 @@ export class PassGame {
     const last = this.bursts[this.bursts.length - 1];
     if (last && T - last.t < 3000) {
       const who = last.reason === 'buzzer' ? [...new Set(this.bursts.filter((b) => b.reason === 'buzzer' && b.who).map((b) => b.who))] : last.who ? [last.who] : [];
-      if (who.length) callout = { ids: who, text: last.reason === 'buzzer' ? 'GOT CAUGHT AT THE BUZZER!' : last.inFlight ? 'THREW IT TOO LATE!' : 'GOT CAUGHT!' };
+      if (who.length) callout = { ids: who, text: last.reason === 'buzzer' ? 'STUCK WITH IT AT THE BUZZER!' : last.inFlight ? 'THREW IT TOO LATE!' : 'GOT STUCK WITH IT!' };
     }
     if (!callout && live.size) {
       const ids = [...live.keys()];
       callout = { ids, text: ids.length > 1 ? 'HAVE PROBLEMS!' : 'HAS THE PROBLEM!' };
     }
-    return { title: 'FEWEST TIMES CAUGHT', callout, rows };
+    return { title: 'FEWEST TIMES STUCK', callout, rows };
   }
 
   results() {
@@ -281,7 +281,7 @@ export class PassGame {
         score: -s.caught,
         tiebreak: Math.round(s.holdMs),
         valid: active(id),
-        meta: { members: [id], label: `${s.caught === 0 ? 'never caught' : `caught ${s.caught}×`} · held ${(s.holdMs / 1000).toFixed(1)}s` },
+        meta: { members: [id], label: `${s.caught === 0 ? 'never stuck' : `stuck ${s.caught}×`} · held ${(s.holdMs / 1000).toFixed(1)}s` },
       };
     });
     const ids = this.roster.filter(active);

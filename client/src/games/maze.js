@@ -892,7 +892,7 @@ export class MazeClient {
     if (!e) return;
     const s = this.app.s;
     if (s.myDeal) {
-      setText(e.deal, this.marked != null ? `Secret deal: bump the GOLD wall with the coin · +${s.myDeal.reward}` : `Secret deal: ${s.myDeal.text}`);
+      setText(e.deal, this.marked != null ? `Secret deal: roll the ball into the GOLD wall (the $ coin) · +${s.myDeal.reward}` : `Secret deal: ${s.myDeal.text}`);
       e.deal.style.display = '';
     } else e.deal.style.display = 'none';
     e.hud.classList.toggle('has-deal', Boolean(s.myDeal));

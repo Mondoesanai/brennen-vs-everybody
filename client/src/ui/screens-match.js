@@ -314,7 +314,7 @@ function pledgeBlock(app) {
   const paint = () => {
     const mine = app.s.pledges?.[app.s.you];
     wrap.replaceChildren(
-      h('p', { class: 'eyebrow', text: `Promise ${partners.map((id) => app.name(id)).join(' & ')} something (just for drama)` }),
+      h('p', { class: 'eyebrow', text: `Swear to ${partners.map((id) => app.name(id)).join(' & ')} you won’t take ${app.starName}’s bribe` }),
       mine
         ? h('p', { class: 'pledge-done', text: `You said: “${mine}”` })
         : h(
@@ -550,7 +550,7 @@ export function resultsScreen(app) {
     { class: 'you-card paper' },
     h('p', { class: 'eyebrow ink', text: `${g.title} · results` }),
     h('div', { class: 'you-pts display' + (mine.total < 0 ? ' neg' : ''), text: signed(mine.total) }),
-    h('p', { class: 'you-detail' }, myRow?.rank ? `${ordinal(myRow.rank)} place` : myRow && !myRow.valid ? 'No result recorded' : !mine.total && !mine.deal && !mine.bonus ? (r.game === 'trust' && s.you !== s.starId && s.you !== r.highlights?.trust?.partner ? 'Didn’t call it. Nothing this round.' : 'Nothing this round.') : '', mine.deal ? h('span', { class: 'deal-tag', text: ` +${fmt(mine.deal)} secret deal` }) : null, mine.bonus ? h('span', { class: 'bonus-tag' + (mine.bonus < 0 ? ' neg' : ''), text: ` ${signed(mine.bonus)} ${r.game === 'trust' ? (s.you === s.starId || s.you === r.highlights?.trust?.partner ? 'Trust Account' : 'you called it') : r.game === 'stack' ? 'secret alibi' : 'bonus'}` }) : null),
+    h('p', { class: 'you-detail' }, myRow?.rank ? `${ordinal(myRow.rank)} place${myRow.label ? ` · ${myRow.label}` : ''}` : myRow && !myRow.valid ? 'No result recorded' : !mine.total && !mine.deal && !mine.bonus ? (r.game === 'trust' && s.you !== s.starId && s.you !== r.highlights?.trust?.partner ? 'Didn’t call it. Nothing this round.' : 'Nothing this round.') : '', mine.deal ? h('span', { class: 'deal-tag', text: ` +${fmt(mine.deal)} secret deal` }) : r.deal?.recipientId === s.you && r.deal.status === 'unfulfilled' ? h('span', { class: 'deal-tag', text: ' · secret deal missed: +0' }) : null, mine.bonus ? h('span', { class: 'bonus-tag' + (mine.bonus < 0 ? ' neg' : ''), text: ` ${signed(mine.bonus)} ${r.game === 'trust' ? (s.you === s.starId || s.you === r.highlights?.trust?.partner ? 'Trust Account' : 'you called it') : r.game === 'stack' ? 'secret alibi' : 'bonus'}` }) : null),
   );
 
   // ranking rows
@@ -614,7 +614,7 @@ export function resultsScreen(app) {
       d < 0
         ? r.rows.some((x) => x.rank === 1 && x.ids.includes(s.you))
           ? rot([`YOU WON THE ROUND. STILL ${fmt(-d)} BEHIND ${STAR}. RUDE.`, `ROUND WON. ${STAR} STILL LEADS BY ${fmt(-d)}. KEEP GOING.`])
-          : rot([`${fmt(-d)} BEHIND ${STAR}. CUE THE VICTORY DANCE.`, `${fmt(-d)} BEHIND ${STAR}. EMBARRASSING.`, `${STAR} IS ${fmt(-d)} AHEAD. DO SOMETHING.`, `${fmt(-d)} BEHIND ${STAR}. THEY’RE TELLING EVERYONE.`, `${fmt(-d)} POINTS FROM GLORY.`])
+          : rot([`${fmt(-d)} BEHIND ${STAR}. ${STAR} IS ALREADY DANCING.`, `${fmt(-d)} BEHIND ${STAR}. EMBARRASSING.`, `${STAR} IS ${fmt(-d)} AHEAD. DO SOMETHING.`, `${fmt(-d)} BEHIND ${STAR}. THEY’RE TELLING EVERYONE.`, `${fmt(-d)} POINTS FROM GLORY.`])
         : d > 0
           ? rot([`${fmt(d)} AHEAD OF ${STAR}. SCREENSHOT THIS.`, `${fmt(d)} AHEAD OF ${STAR}. SOMEBODY CHECK ON THEM.`, `YOU’RE BEATING ${STAR} BY ${fmt(d)}. ICONIC.`, `${fmt(d)} AHEAD OF ${STAR}. FRAME IT.`, `${fmt(d)} AHEAD OF ${STAR}. TELL YOUR GRANDKIDS.`, `${fmt(d)} AHEAD OF ${STAR}. PUT IT ON A MUG.`])
           : rot([`TIED WITH ${STAR}. GROSS.`, `DEAD EVEN WITH ${STAR}. AWKWARD.`]);
@@ -677,7 +677,7 @@ export function resultsScreen(app) {
     reactBar.classList.add('tv-floats'); // no buttons on the TV, but the room's reactions float up big
   }
   // the excuse sits right under his score, where he'll see it without scrolling
-  body.append(youCard, ...(excuse.childNodes.length ? [excuse] : []), gap, strip, receipts, h('div', { class: 'results-cols' }, h('div', { class: 'panel results-panel' }, h('p', { class: 'eyebrow', text: 'This round' }), roundPanel), h('div', { class: 'panel results-panel' }, h('p', { class: 'eyebrow', text: 'Overall' }), board)), reactBar, ...(hostNext ? [hostNext] : []));
+  body.append(youCard, ...(excuse.childNodes.length ? [excuse] : []), gap, strip, reactBar, receipts, h('div', { class: 'results-cols' }, h('div', { class: 'panel results-panel' }, h('p', { class: 'eyebrow', text: 'This round' }), roundPanel), h('div', { class: 'panel results-panel' }, h('p', { class: 'eyebrow', text: 'Overall' }), board)), ...(hostNext ? [hostNext] : []));
 
   // stage acting from real results
   const winners = new Set(r.rows.filter((row) => row.rank === 1).flatMap((row) => row.ids));
@@ -787,7 +787,7 @@ function winnerStamp(app, r, delay = 0) {
   const starLost = r.game !== 'trust' && mood !== 'tie' && starPlayed && !ids.includes(s.starId);
   const S = app.starName.toUpperCase();
   const rnd = s.match?.round || 0;
-  const lossLine = app.isStar ? ['YOU LOST. ON YOUR OWN SHOW.', 'YOUR SHOW. THEIR WIN.', 'THE CROWD IS… THRILLED, ACTUALLY.', 'THEY’RE CHEERING. NOT FOR YOU.', 'DEMAND A RECOUNT.', 'THAT ONE’S GOING IN THE BLOOPER REEL.'][rnd % 6] : [`${S} LOST. THE CROWD GOES WILD.`, `${S} HAS LEFT THE CHAT.`, `SOMEBODY CHECK ON ${S}.`, `${S} WILL BE TALKING TO THE PRODUCERS.`, `${S} IS ALREADY ASKING FOR A REMATCH.`, `${S} LOST. NOBODY IS SAD.`][rnd % 6];
+  const lossLine = app.isStar ? ['YOU LOST. ON YOUR OWN SHOW.', 'YOUR SHOW. THEIR WIN.', 'THE CROWD IS… THRILLED, ACTUALLY.', 'THEY’RE CHEERING. NOT FOR YOU.', 'DEMAND A RECOUNT.', 'THAT ONE’S GOING IN THE BLOOPER REEL.'][rnd % 6] : [`${S} LOST. THE CROWD GOES WILD.`, `${S} HAS LEFT THE CHAT.`, `${S} NEEDS A MINUTE.`, `${S} WILL BE TALKING TO THE PRODUCERS.`, `${S} IS ALREADY ASKING FOR A REMATCH.`, `${S} LOST. NOBODY IS SAD.`][rnd % 6];
   const starWinLine = r.game === 'arena' ? 'YOU SURVIVED EVERYBODY. THEY’RE FURIOUS.' : ['THEY’RE BOOING. TAKE A BOW.', 'THE CROWD HATES THIS. PERFECT.', 'YOUR SHOW. YOUR WIN. THEIR PROBLEM.', 'SAY SOMETHING HUMBLE. (DON’T.)', 'EVERYBODY LOST TO YOU. AGAIN.', 'SOMEBODY IS TYPING AN APPEAL.'][rnd % 6];
   const contenders = r.game === 'trust' ? [] : r.rows.filter((x) => x.valid).flatMap((x) => x.ids).slice(0, 6);
   const big = h(
@@ -1012,7 +1012,7 @@ export function boothScreen(app) {
       if (lastSig === 'other') return;
       lastSig = 'other';
       // nothing to do while the star schemes, so the room heckles them
-      body.replaceChildren(h('div', { class: 'booth sheet' }, h('div', { class: 'pick-head' }, h('div', {}, h('p', { class: 'eyebrow gold', text: 'Meanwhile' }), h('h2', { class: 'h-m', text: `${app.starName} is in the producer booth.` })), timer.el), h('p', { class: 'muted', text: `Up next: ${next?.title || 'the next game'}. ${['It’s probably about you.', 'Somebody in this room is about to get paid.', `${app.starName} is buying favors. Look innocent.`, `Stare at ${app.starName} until it gets weird.`][(s.match?.round || 0) % 4]}` }), heckleGrid(app)));
+      body.replaceChildren(h('div', { class: 'booth sheet' }, h('div', { class: 'pick-head' }, h('div', {}, h('p', { class: 'eyebrow gold', text: 'Meanwhile' }), h('h2', { class: 'h-m', text: `${app.starName} is in the producer booth.` })), timer.el), h('p', { class: 'muted', text: `Up next: ${next ? `${next.title}${next.short && next.short !== next.title ? ` (${next.short})` : ''}` : 'the next game'}. ${['It’s probably about you.', 'Somebody in this room is about to get paid.', `${app.starName} is buying favors. Look innocent.`, `Stare at ${app.starName} until it gets weird.`][(s.match?.round || 0) % 4]}` }), heckleGrid(app)));
       return;
     }
     const b = s.booth;
@@ -1020,7 +1020,7 @@ export function boothScreen(app) {
     const sig = JSON.stringify([b, sel, line]);
     if (sig === lastSig) return;
     lastSig = sig;
-    const parts = [h('div', { class: 'pick-head' }, h('div', {}, h('p', { class: 'eyebrow gold', text: 'SECRET · HIDE YOUR PHONE' }), h('h2', { class: 'h-m', text: `Next: ${next?.title}` })), h('div', { class: 'head-r' }, timer.el, h('button', { class: 'skip-pill', type: 'button', text: 'Skip', onclick: () => send({ t: 'producer', a: 'pass' }) }))), h('div', { class: 'tokens-row' }, h('span', { class: 'muted', text: 'Bribes left' }), ...Array.from({ length: PRODUCER.startTokens }, (_, i) => h('span', { class: 'tok big' + (i < b.tokens ? ' on' : '') })))];
+    const parts = [h('div', { class: 'pick-head' }, h('div', {}, h('p', { class: 'eyebrow gold', text: 'SECRET · HIDE YOUR PHONE' }), h('h2', { class: 'h-m', text: `Next: ${next?.title}${next?.short && next.short !== next.title ? ` (${next.short})` : ''}` })), h('div', { class: 'head-r' }, timer.el, h('button', { class: 'skip-pill', type: 'button', text: 'Skip', onclick: () => send({ t: 'producer', a: 'pass' }) }))), h('div', { class: 'tokens-row' }, h('span', { class: 'muted', text: 'Bribes left' }), ...Array.from({ length: PRODUCER.startTokens }, (_, i) => h('span', { class: 'tok big' + (i < b.tokens ? ' on' : '') })))];
     if (b.forced) parts.push(h('p', { class: 'ok', text: `Done: ${b.forced.ids.map((id) => app.name(id)).join(' + ')} are partners next round.` }));
     else if (b.canForce && b.tokens >= 1) {
       const people = s.match.roster.filter((id) => id !== s.you);

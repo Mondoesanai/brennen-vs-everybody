@@ -314,7 +314,7 @@ export function tvPlayScreen(app) {
         // the dolls act out the callout: bad news slumps, good news celebrates
         const ids = d.callout?.ids || [];
         const txt = d.callout?.text || '';
-        const bad = /SPLAT|HOLE|FLATTEN|CAUGHT|LATE|LOST|STALL|BUZZER/.test(txt);
+        const bad = /SPLAT|HOLE|FLATTEN|CAUGHT|STUCK|LATE|LOST|STALL|BUZZER/.test(txt);
         if (ids.length) {
           for (const id of ids) {
             app.stage.act(id, bad ? 'defeat' : 'victory');
