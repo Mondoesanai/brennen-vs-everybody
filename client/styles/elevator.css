@@ -1,0 +1,456 @@
+/* ───────── Elevator Pitch ───────── */
+.el-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.el-hud > * {
+  pointer-events: auto;
+}
+.el-top {
+  position: absolute;
+  top: calc(var(--safe-t) + 10px);
+  left: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.el-time {
+  background: rgba(18, 11, 51, 0.75) !important;
+  font-weight: 400;
+  font-size: 18px;
+  height: 36px;
+  padding: 0 14px;
+  transition: transform 0.2s var(--spring);
+}
+.el-time.urgent {
+  background: var(--coral) !important;
+  transform: scale(1.06);
+}
+/* the floor indicator: a brass elevator dial chip */
+.el-floor {
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px 0 10px;
+  font-weight: 400;
+  font-size: 17px;
+  letter-spacing: 0.02em;
+  background: var(--gold) !important;
+  color: var(--ink);
+  box-shadow: 0 3px 0 var(--gold-d);
+  transition: transform 0.18s var(--spring), background-color 0.2s;
+}
+.ef-arrow {
+  font-size: 12px;
+  transition: transform 0.25s var(--spring), opacity 0.2s;
+}
+.el-floor.bump {
+  animation: el-bump 0.42s var(--spring);
+}
+.el-floor.stalled {
+  background: var(--coral) !important;
+  color: var(--cream);
+  box-shadow: 0 3px 0 var(--coral-d);
+}
+.el-floor.stalled .ef-arrow {
+  opacity: 0.35;
+  transform: scale(0.8);
+}
+@keyframes el-bump {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  35% {
+    transform: translateY(-4px) scale(1.08, 0.94);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+.el-place {
+  margin-left: auto;
+  background: var(--cream);
+  color: var(--ink);
+  font-weight: 900;
+}
+
+/* tilt meter: the green band is the real red line, to scale */
+.el-meter {
+  --ok: 18%;
+  position: absolute;
+  top: calc(var(--safe-t) + 54px);
+  left: 12px;
+  right: 12px;
+  display: grid;
+  gap: 3px;
+  justify-items: center;
+}
+.em-track {
+  position: relative;
+  width: 100%;
+  height: 12px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255, 107, 87, 0.95), rgba(255, 107, 87, 0.55) 30%, rgba(255, 107, 87, 0.55) 70%, rgba(255, 107, 87, 0.95));
+  box-shadow: inset 0 2px 4px rgba(5, 0, 30, 0.45), 0 0 0 2px rgba(18, 11, 51, 0.7);
+}
+.em-ok {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - var(--ok));
+  width: calc(var(--ok) * 2);
+  border-radius: 999px;
+  background: var(--lime);
+  box-shadow: inset 0 -2px 0 var(--lime-d);
+}
+.em-needle {
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  width: 6px;
+  height: 22px;
+  margin-left: -3px;
+  border-radius: 3px;
+  background: var(--cream);
+  box-shadow: 0 2px 0 var(--ink), 0 0 0 2px var(--ink);
+}
+.em-label {
+  padding: 2px 12px 3px;
+  border-radius: 999px;
+  background: rgba(18, 11, 51, 0.85);
+  font-family: var(--display);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  color: var(--lime);
+}
+.el-meter.stalled .em-label {
+  color: var(--coral);
+  animation: el-throb 0.9s ease-in-out infinite;
+}
+@keyframes el-throb {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* private golden-suitcase status */
+.el-gold {
+  position: absolute;
+  top: calc(var(--safe-t) + 96px);
+  left: 12px;
+  max-width: calc(100% - 24px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 999px;
+  background: rgba(18, 11, 51, 0.8);
+  border: 1px solid rgba(255, 194, 61, 0.35);
+  font-weight: 800;
+  font-size: 12px;
+  line-height: 1.25;
+  color: var(--cream);
+  transition: background-color 0.2s, border-color 0.2s;
+}
+.eg-star {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--gold);
+  color: var(--ink);
+  font-size: 13px;
+  box-shadow: 0 2px 0 var(--gold-d);
+}
+.eg-bar {
+  display: none;
+  flex-shrink: 0;
+  width: 38px;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 244, 224, 0.18);
+}
+.eg-bar i {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+  transform-origin: left;
+  transform: scaleX(0);
+}
+.el-gold.mine {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--ink);
+}
+.el-gold.mine .eg-star {
+  background: var(--ink);
+  color: var(--gold);
+  box-shadow: none;
+}
+.el-gold.mine .eg-bar,
+.el-gold.theirs .eg-bar {
+  display: block;
+}
+.el-gold.set .eg-bar {
+  display: none;
+}
+.el-gold.mine .eg-bar i {
+  background: var(--ink);
+}
+.el-gold.lost {
+  border-color: rgba(255, 107, 87, 0.5);
+  color: var(--muted);
+}
+.el-gold.lost .eg-star {
+  background: var(--coral);
+  color: var(--cream);
+  box-shadow: none;
+}
+
+.el-deal {
+  position: absolute;
+  top: calc(var(--safe-t) + 132px);
+  left: 12px;
+  max-width: calc(100% - 24px);
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: var(--gold);
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 12px;
+  box-shadow: 0 3px 0 var(--gold-d);
+}
+
+/* moment toasts: they pop over the HUD strip, never over the air the luggage
+   falls through (the golden suitcase has to be grabbable while it announces) */
+.el-toast {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--safe-t) + 50px);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 10px 18px 12px;
+  border-radius: 22px;
+  background: rgba(18, 11, 51, 0.92);
+  box-shadow: 0 14px 30px -12px rgba(5, 0, 30, 0.7);
+  transform: translate(-50%, 0) scale(0.6);
+  opacity: 0;
+  text-align: center;
+  z-index: 3;
+  pointer-events: none !important;
+  transition: transform 0.22s var(--out), opacity 0.22s var(--out);
+}
+.el-toast.on {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+  transition: transform 0.38s var(--spring), opacity 0.12s var(--out);
+}
+.et-big {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1;
+  color: var(--cream);
+  text-shadow: 0 4px 0 var(--violet), 0 14px 28px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+}
+.el-toast.bad .et-big {
+  color: var(--coral);
+  text-shadow: 0 4px 0 var(--coral-d), 0 14px 28px rgba(0, 0, 0, 0.45);
+}
+.el-toast.small .et-big {
+  font-size: 20px;
+}
+.el-toast.gold .et-big {
+  color: var(--gold);
+  text-shadow: 0 4px 0 var(--gold-d), 0 14px 28px rgba(0, 0, 0, 0.45);
+}
+.et-sub {
+  margin: 6px 0 0;
+  font-weight: 800;
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--cream);
+}
+.et-sub:empty {
+  display: none;
+}
+.el-count {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  transform: translate(-50%, -50%);
+  font-size: 120px;
+  color: var(--cream);
+  text-shadow: 0 8px 0 var(--coral-d), 0 20px 40px rgba(0, 0, 0, 0.5);
+  pointer-events: none !important;
+}
+.el-count.pop {
+  animation: count-pop 0.5s var(--spring);
+}
+.el-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--safe-b) + 14px);
+  transform: translateX(-50%);
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(18, 11, 51, 0.82);
+  font-weight: 800;
+  font-size: 12px;
+  color: var(--cream);
+  white-space: nowrap;
+  pointer-events: none !important;
+  transition: opacity 0.4s var(--out), transform 0.4s var(--out);
+}
+.el-hint.gone {
+  opacity: 0;
+  transform: translate(-50%, 8px);
+}
+.el-board {
+  display: none;
+}
+
+/* practice */
+.el-practice {
+  justify-items: center;
+}
+.elp-canvas {
+  width: 260px;
+  max-width: 100%;
+  aspect-ratio: 260 / 170;
+  border-radius: 14px;
+  border: 3px solid rgba(255, 244, 224, 0.16);
+  touch-action: none;
+  cursor: grab;
+}
+.elp-canvas:active {
+  cursor: grabbing;
+}
+.elp-line {
+  margin: 0;
+  min-height: 1.3em;
+  font-weight: 800;
+  font-size: 13px;
+  color: var(--gold);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .el-floor.bump,
+  .el-meter.stalled .em-label {
+    animation: none;
+  }
+}
+.reduced .el-floor.bump,
+.reduced .el-meter.stalled .em-label {
+  animation: none;
+}
+
+@media (min-width: 900px) {
+  .el-top {
+    left: 24px;
+    right: 24px;
+  }
+  .el-meter {
+    top: 64px;
+    left: 50%;
+    right: auto;
+    width: 420px;
+    transform: translateX(-50%);
+  }
+  .el-gold {
+    top: 64px;
+    left: 24px;
+    max-width: 300px;
+    border-radius: 16px;
+  }
+  .el-deal {
+    top: auto;
+    bottom: 24px;
+    left: 24px;
+    max-width: 320px;
+  }
+  .el-board {
+    display: grid;
+    position: absolute;
+    right: 24px;
+    top: 64px;
+    width: 280px;
+    gap: 6px;
+    padding: 14px 16px;
+    border-radius: var(--r-l);
+    background: rgba(18, 11, 51, 0.78);
+    border: 1px solid var(--line);
+  }
+  .eb-head {
+    margin: 0;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .eb-row {
+    margin: 0;
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 14px;
+  }
+  .eb-row b {
+    font-family: var(--display);
+    font-weight: 400;
+    font-size: 16px;
+    color: var(--gold);
+  }
+  .eb-row.me {
+    color: var(--lime);
+  }
+  .eb-bags,
+  .eb-corner {
+    margin: 4px 0 0;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .eb-corner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-top: 0;
+    padding-top: 0;
+  }
+  .eb-corner i {
+    flex-shrink: 0;
+    width: 12px;
+    height: 12px;
+    border-radius: 4px;
+  }
+  /* PC: moments land in the empty left column, under the golden-suitcase pill */
+  .el-toast {
+    left: 24px;
+    top: 128px;
+    max-width: 320px;
+    padding: 14px 20px 16px;
+    text-align: left;
+    transform-origin: left top;
+    transform: scale(0.6);
+  }
+  .el-toast.on {
+    transform: scale(1);
+  }
+  .et-big {
+    font-size: 34px;
+    white-space: normal;
+  }
+  .el-hint {
+    bottom: 24px;
+    font-size: 13px;
+  }
+}

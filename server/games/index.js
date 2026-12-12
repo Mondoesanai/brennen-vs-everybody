@@ -6,6 +6,7 @@ import { ArenaGame } from './arena.js';
 import { PassGame } from './pass.js';
 import { TrustGame } from './trust.js';
 import { CustodyGame } from './custody.js';
+import { ElevatorGame } from './elevator.js';
 import { StackGame } from './stack.js';
 
 const REGISTRY = {
@@ -17,6 +18,7 @@ const REGISTRY = {
   pass: PassGame,
   trust: TrustGame,
   custody: CustodyGame,
+  elevator: ElevatorGame,
   stack: StackGame,
 };
 

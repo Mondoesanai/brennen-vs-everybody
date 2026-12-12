@@ -396,6 +396,39 @@ async function playRound(r, { shots = true } = {}) {
     await wait(5000);
     await shot(clients[2], 'pass-play-b');
     await shot(bren, 'pass-play-b');
+  } else if (shots && game === 'elevator') {
+    await wait(4500);
+    await shot(host, 'elevator-play-a');
+    await shot(bren, 'elevator-play-a');
+    // the golden suitcase drops ~40% in. Bots grab it the instant it appears, so
+    // freeze every bot's hands just before, photograph the parachute, then let go.
+    const hold = (on) => Promise.all(clients.map((c) => c.page.evaluate((on) => { const g = window.__app?.game; if (g) g.botHold = on; }, on).catch(() => {})));
+    await bren.page.waitForFunction(() => { const g = window.__app?.game; const v = g && [...g.items.values()].find((q) => q.def.golden); return v && v.def.at - g.gtMs() < 900; }, null, { timeout: 30000, polling: 60 }).catch(() => {});
+    await hold(true);
+    const gold = await bren.page.waitForFunction(() => document.querySelector('.el-toast.on.gold'), null, { timeout: 5000, polling: 60 }).then(() => true).catch(() => false);
+    if (gold) {
+      await wait(150);
+      await shot(bren, 'elevator-golden');
+      await shot(host, 'elevator-golden');
+      // trace the parachute: flag on, canopy drawn, y (world px) falling slowly
+      const trace = [];
+      for (let k = 0; k < 8; k++) {
+        trace.push(await bren.page.evaluate(() => { const v = [...(window.__app?.game?.items?.values() || [])].find((q) => q.def.golden); return v ? `${v.chuteOn ? 'C' : '-'}${v.chute?.visible ? 'v' : '-'}${Math.round(v.y)}` : 'none'; }).catch((e) => e.message));
+        await wait(150);
+      }
+      log('golden trace', trace.join(' '));
+    }
+    await hold(false);
+    const lost = await Promise.race(clients.map((c) => c.page.waitForFunction(() => document.querySelector('.el-toast.on.bad'), null, { timeout: 20000, polling: 60 }).then(() => c))).catch(() => null);
+    if (lost) {
+      await wait(120);
+      await shot(lost, 'elevator-lost');
+    }
+    await wait(4000);
+    await shot(clients[2], 'elevator-play-b');
+    await shot(host, 'elevator-play-b');
+    log('elevator state', JSON.stringify(await host.page.evaluate(() => { const t = window.__app?.game?.snap?.team; return t && { fl: t.fl, ab: t.ab, dr: t.dr, lost: t.lost, gz: t.gz }; }).catch((e) => e.message)));
+    if (process.env.PROBE_ELEV) log('probe-elev', JSON.stringify(await host.page.evaluate(process.env.PROBE_ELEV).catch((e) => e.message)));
   } else if (shots) {
     await wait(4000);
     await shot(bren, `${game}-play-a`);
