@@ -2111,11 +2111,14 @@ img.face {
     width: 520px;
     align-content: start;
   }
+  /* the 3D marquee shows the winner on wide screens; keep the text for screen readers */
   .final-hero {
-    position: fixed;
-    left: 0;
-    right: 560px;
-    top: 12vh;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
     margin: 0;
   }
   .gift {

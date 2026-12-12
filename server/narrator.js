@@ -16,12 +16,15 @@ export function introLine(room, gid) {
     maze: [`Two people. One brain. Statistically, that is not enough brain.`, `You each get half a steering wheel.`],
     pack: [`It's a camping trip. ${star} sent luggage.`, `Pack for the outdoors. Leave room for regret.`],
     arena: [`Everybody versus ${star}. Bring something.`, `${star} has been powered up. This was not a fair decision.`],
+    trust: [`One more thing. ${star} has to trust somebody.`, `The Trust Account is open. Friendship is about to have a price.`],
+    pass: [`Something is ticking. It is not yours for long, if you're quick.`, `Every problem is somebody else's problem. Briefly.`],
+    custody: [`One of you runs. One of you holds a button. The button holds the gate. Choose carefully.`, `Your life is in your partner's hands. Specifically, their thumb.`],
   };
   const arr = lines[gid] || ['Next challenge.'];
   return pick(arr, (m?.n || 1) + (m?.round || 0));
 }
 
-export function buildReceipts(room, { gid, res, ranked, dealOutcome, before, after }) {
+export function buildReceipts(room, { gid, res, ranked, dealOutcome, dealEvidence, before, after }) {
   const m = room.match;
   const star = room.starName();
   const name = (id) => room.players.get(id)?.name || 'Someone';
@@ -44,6 +47,8 @@ export function buildReceipts(room, { gid, res, ranked, dealOutcome, before, aft
         maze: () => `${name(partner)} brought directions. ${name(rec)} brought an invoice.`,
         pack: () => `${star}'s portrait made the trip. ${name(rec)} has been paid for their packing services.`,
         race: () => `${name(rec)} finished behind ${name(d?.rivalId)}. ${star} has financed a competitor.`,
+        pass: () => `${name(rec)} threw the problem at ${name(d?.rivalId)} ${numberWord(dealEvidence?.passes) || 'several'} times. ${star} paid for every throw.`,
+        custody: () => `The gate was in ${name(rec)}'s custody. ${name(dealEvidence?.victim || partner)} was under it. ${name(rec)}'s grip was fine.`,
       };
       add(100, [rec, ...partners], (lines[gid] || (() => `${name(rec)} took ${fmtPoints(dealOutcome.reward)} points from ${star}.`))(), 'betrayal');
       if (pledge === 'I WOULD NEVER' || pledge === 'TRUST ME') add(95, [rec], `Before the round, ${name(rec)} said “${pledge}.” Receipt attached.`, 'betrayal');
@@ -126,6 +131,59 @@ export function buildReceipts(room, { gid, res, ranked, dealOutcome, before, aft
     if (hl.bossKos >= 5) add(40, [room.starId], `${star} handed out ${hl.bossKos} knockouts. Powered up, as advertised.`, 'praise');
     if (hl.autopilot) add(60, [room.starId], `The producers drove ${star} for part of the fight. The connection has been spoken to.`, 'info');
     else if (hl.bossItem && hl.bossKos >= 2) add(28, [room.starId], `${star} defended the title with ${hl.bossItem}.`, 'info');
+  }
+
+  if (gid === 'pass') {
+    const buzzer = hl.buzzer || [];
+    for (const id of buzzer.slice(0, 2)) add(62, [id], `${name(id)} was holding it when the buzzer went. Timing is a skill.`);
+    if (hl.most) add(56, [hl.most.id], `${name(hl.most.id)} was caught holding it ${numberWord(hl.most.n) || hl.most.n} times. The problem has chosen a favourite.`);
+    const airCounts = {};
+    for (const id of hl.air || []) airCounts[id] = (airCounts[id] || 0) + 1;
+    const airTop = Object.entries(airCounts).sort((a, b) => b[1] - a[1])[0];
+    if (airTop) add(46, [airTop[0]], airTop[1] >= 2 ? `${name(airTop[0])} threw ${numberWord(airTop[1])} problems that went off mid-air. Blame travels with the throw.` : `${name(airTop[0])} threw it a little too late. It went off mid-air.`);
+    const paidPass = dealOutcome?.status === 'paid' && hl.fav && dealOutcome.recipientId === hl.fav.id;
+    if (hl.fav && !paidPass) add(40, [hl.fav.id, hl.fav.to], `${name(hl.fav.id)} threw it to ${name(hl.fav.to)} ${numberWord(hl.fav.n) || hl.fav.n} times. Unpaid. Just personal.`);
+    const clean = hl.clean || [];
+    if (clean.length === 1) add(50, clean, `${name(clean[0])} never got caught. Not once.`, 'praise');
+    else if (clean.length > 1) add(22, clean.slice(0, 3), `${clean.slice(0, 3).map(name).join(', ')} never got caught. Quick hands.`, 'praise');
+  }
+
+  if (gid === 'custody') {
+    const paidRec = dealOutcome?.status === 'paid' ? dealOutcome.recipientId : null;
+    const flat = Object.entries(hl.flattened || {}).sort((a, b) => b[1].n - a[1].n);
+    for (const [runner, f] of flat.slice(0, 2)) {
+      const top = Object.entries(f.by).sort((a, b) => b[1] - a[1])[0];
+      if (!top || top[0] === paidRec) continue;
+      if (f.n >= 2) add(54, [runner, top[0]], `${name(runner)} was flattened ${numberWord(f.n) || f.n} times. The gate was in ${name(top[0])}'s custody.`);
+      else add(34, [runner, top[0]], `${name(runner)} got flattened once. ${name(top[0])} would like to talk about grip strength.`);
+    }
+    const slipTop = Object.entries(hl.slips || {}).sort((a, b) => b[1] - a[1])[0];
+    if (slipTop && slipTop[1] >= 2) add(30, [slipTop[0]], `${name(slipTop[0])}'s grip gave out ${numberWord(slipTop[1]) || slipTop[1]} times. Hold less, more often.`);
+    if (hl.fastest) add(46, hl.fastest, `${hl.fastest.map(name).join(' and ')} made it to the end first. Excellent custody.`, 'praise');
+    for (const ids of (hl.clean || []).slice(0, 1)) if (!hl.fastest || ids.join() !== hl.fastest.join()) add(40, ids, `${ids.map(name).join(' and ')} got through without a single flattening. An honest team. Somebody check the settings.`, 'praise');
+  }
+
+  if (gid === 'trust' && hl.trust?.partner) {
+    const t = hl.trust;
+    const p = name(t.partner);
+    const pts = fmtPoints(Math.abs(t.pay.partner || t.stake));
+    const lines = {
+      split: [`${star} trusted ${p}. ${p} helped. The account doubled. Friendship: confirmed, for now.`, `${p} could have taken ${fmtPoints(t.stake)} points. ${p} helped instead.`],
+      stolen: [`${star} trusted ${p}. ${p} took ${pts} points.`, `${p} took the money. ${star} would like a moment.`],
+      safe: [`${p} helped. ${star} protected the account anyway. Trust issues, professionally managed.`],
+      caught: [`${p} tried to steal. ${star} saw it coming.`, `${p} reached for the money. The vault was locked.`],
+    };
+    add(100, [t.partner, room.starId], pick(lines[t.key] || [`${p} and ${star} made their choices.`], seed), t.choice === 'steal' ? 'betrayal' : 'loyal');
+    if (t.choice === 'steal' && t.facts?.paid) add(90, [t.partner], `${p} accepted ${numberWord(t.facts.paid)} sabotage ${t.facts.paid === 1 ? 'payment' : 'payments'} earlier tonight. This was not a surprise.`, 'betrayal');
+    else if (t.choice === 'help' && t.facts?.paid) add(70, [t.partner], `${p} took ${numberWord(t.facts.paid)} secret ${t.facts.paid === 1 ? 'deal' : 'deals'} tonight and still helped. Character growth.`, 'loyal');
+    if (t.defaulted?.partner) add(60, [t.partner], `${p} didn't choose in time. The producers recorded it as HELP.`, 'info');
+    const jurors = (t.jury?.help?.length || 0) + (t.jury?.steal?.length || 0);
+    if (jurors >= 2) {
+      const right = t.right?.length || 0;
+      if (right === 0) add(50, [], `Nobody saw that coming.`, 'info');
+      else if (right === jurors) add(45, t.right, `Everybody called it. ${p} is very predictable.`, 'info');
+      else add(30, t.right.slice(0, 3), `${t.right.slice(0, 3).map(name).join(', ')} called it.`, 'praise');
+    }
   }
 
   // ── forced pairing payoff ──

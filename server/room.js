@@ -1,7 +1,7 @@
 // A room: roster, the reserved featured seat, the server-owned phase machine,
 // score ledger, producer deals, and the per-player private views.
 import crypto from 'node:crypto';
-import { GAMES, PHASE_TIMES, EXTENDED_FACTOR, FIRST_MATCH_ORDER, PRODUCER, sub } from '../shared/games.js';
+import { GAMES, PHASE_TIMES, EXTENDED_FACTOR, FIRST_MATCH_ORDER, REGULAR_GAMES, FINALE, PRODUCER, sub } from '../shared/games.js';
 import { DESIGNS, STAR_DESIGN, pickDesign } from '../shared/characters.js';
 import { rankAndPay, rankDirect } from '../shared/scoring.js';
 import { makeRng, randomSeed } from '../shared/rng.js';
@@ -30,7 +30,7 @@ export class Room {
     this.phase = { name: 'lobby', startedAt: Date.now(), endsAt: null };
     this.match = null;
     this.matchCount = 0;
-    this.settings = { extended: false, fast, narration: false };
+    this.settings = { extended: false, fast, narration: false, trust: true };
     this.version = 1;
     this.sentVersion = new Map();
     this.game = null;
@@ -278,8 +278,11 @@ export class Room {
     const first = this.matchCount === 1;
     const rng = makeRng(randomSeed());
     const avail = (g) => AVAILABLE.includes(g);
-    let order = first ? FIRST_MATCH_ORDER.slice() : [...rng.shuffle(FIRST_MATCH_ORDER.filter((g) => g !== 'arena')), 'arena'];
+    // First match: the five launch games in teaching order. After that, four
+    // from the whole library, then the arena, never repeating a game.
+    let order = first ? FIRST_MATCH_ORDER.slice() : [...rng.shuffle(REGULAR_GAMES.filter(avail)).slice(0, 4), 'arena'];
     order = order.filter(avail);
+    if (this.settings.trust && avail(FINALE)) order.push(FINALE);
     // Development only: BVE_DEV_ORDER=maze,arena runs just those rounds.
     const devOrder = (process.env.BVE_DEV_ORDER || '').split(',').map((s) => s.trim()).filter(avail);
     if (devOrder.length) order = devOrder;
@@ -355,6 +358,7 @@ export class Room {
       case 'howto':
         if (g.pairing) this.startPairing();
         else if (gid === 'arena') this.startEquip();
+        else if (g.finale) this.startFinale();
         else this.startCountdown();
         break;
       case 'pairing':
@@ -467,6 +471,18 @@ export class Room {
     });
   }
 
+  /** The contestant one place above `id` on the scoreboard (never the star), or the closest below. */
+  rivalAbove(id) {
+    const m = this.match;
+    const totals = m.ledger.totals(m.roster);
+    const others = m.roster.filter((x) => x !== id && x !== this.starId && this.players.get(x)?.connected);
+    if (!others.length) return m.roster.find((x) => x !== id) || null;
+    const mine = totals[id] ?? 0;
+    const above = others.filter((x) => totals[x] >= mine).sort((a, b) => totals[a] - totals[b]);
+    if (above.length) return above[0];
+    return others.sort((a, b) => totals[b] - totals[a])[0];
+  }
+
   onProducer(p, msg) {
     const m = this.match;
     if (p.id !== this.starId) return;
@@ -481,7 +497,7 @@ export class Room {
         if (!this.eligibleTargets().includes(msg.target)) return;
         if (m.tokens - m.reserved < offer.cost) return;
         const grp = m.groups.find((g) => g.includes(msg.target));
-        const rivalId = grp.find((id) => id !== msg.target);
+        const rivalId = def.rival === 'above' ? this.rivalAbove(msg.target) : grp.find((id) => id !== msg.target);
         m.reserved += offer.cost;
         m.deal = {
           id: newId(),
@@ -494,8 +510,8 @@ export class Room {
           reward: offer.reward,
           predicate: offer.predicate,
           text: sub(offer.text, { star: this.starName(), rival: this.players.get(rivalId)?.name || 'your rival' }),
-          short: sub(offer.short, { star: this.starName() }),
-          flavor: offer.flavor || '',
+          short: sub(offer.short, { star: this.starName(), rival: this.players.get(rivalId)?.name || 'them', RIVAL: (this.players.get(rivalId)?.name || 'them').toUpperCase() }),
+          flavor: sub(offer.flavor || '', { star: this.starName(), rival: this.players.get(rivalId)?.name || 'Your rival' }),
           status: 'offered',
           offeredAt: Date.now(),
         };
@@ -586,7 +602,7 @@ export class Room {
 
   nextGameOptions() {
     const m = this.match;
-    return m.order.slice(m.round + 1).filter((g) => g !== 'arena').slice(0, 2);
+    return m.order.slice(m.round + 1).filter((g) => g !== 'arena' && !GAMES[g]?.finale).slice(0, 2);
   }
 
   // Countdown / play ---------------------------------------------------
@@ -601,6 +617,15 @@ export class Room {
     if (!keepGame || !this.game) this.createGameInstance();
     this.setPhase('countdown', this.dur('countdown'));
     this.sendGameInit();
+  }
+
+  /** The finale is a ceremony, not a race: no 3-2-1, straight into play. */
+  startFinale() {
+    this.createGameInstance();
+    this.sendGameInit();
+    const now = Date.now();
+    this.game.begin(now);
+    this.setPhase('play', null, { gameStart: now, gameEnds: now + this.game.duration * 1000 });
   }
 
   createGameInstance() {
@@ -654,6 +679,7 @@ export class Room {
     }
     // Secret deal verification: explicit predicate, paid once.
     let dealOutcome = null;
+    let dealEvidence = null;
     const d = m.deal;
     if (d && d.status === 'accepted') {
       const met = game.dealMet?.(d) || { met: false };
@@ -662,6 +688,7 @@ export class Room {
         if (paid) {
           m.paidSabotage.add(d.recipientId);
           d.status = 'paid';
+          dealEvidence = met.detail || null;
           this.logEvent({ type: 'deal_paid', recipient: d.recipientId, reward: d.reward, partners: d.partnerIds, evidence: met.detail });
         }
       } else {
@@ -692,7 +719,7 @@ export class Room {
       else payouts[e.playerId].bonus += e.amount;
       payouts[e.playerId].total += e.amount;
     }
-    const receipts = buildReceipts(this, { gid, res, ranked, dealOutcome, before, after });
+    const receipts = buildReceipts(this, { gid, res, ranked, dealOutcome, dealEvidence, before, after });
     const result = {
       round: m.round,
       game: gid,
@@ -817,6 +844,12 @@ export class Room {
       case 'narration':
         this.settings.narration = Boolean(msg.on);
         this.touch();
+        break;
+      case 'trust':
+        if (this.phase.name === 'lobby' || this.phase.name === 'final') {
+          this.settings.trust = Boolean(msg.on);
+          this.touch();
+        }
         break;
       case 'rematch':
         if (this.phase.name === 'final') {
@@ -964,7 +997,7 @@ export class Room {
         v.producer = {
           tokens: m.tokens,
           reserved: m.reserved,
-          offers: def.offers.map((o) => ({ tier: o.tier, cost: o.cost, reward: o.reward, short: sub(o.short, { star: this.starName() }), text: sub(o.text, { star: this.starName(), rival: 'their partner' }) })),
+          offers: def.offers.map((o) => ({ tier: o.tier, cost: o.cost, reward: o.reward, short: sub(o.short, { star: this.starName(), RIVAL: def.rival === 'above' ? 'THEIR RIVAL' : 'THEIR PARTNER' }), text: sub(o.text, { star: this.starName(), rival: def.rival === 'above' ? 'the person just above them' : 'their partner' }) })),
           eligible: this.eligibleTargets(),
           decided: Boolean(m.deal),
         };

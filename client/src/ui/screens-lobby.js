@@ -35,6 +35,7 @@ export function settingsSheet(app) {
   if (app.isHost && s) {
     rows.push(row('Extended timers', 'More time to read and decide.', s.settings.extended, (v) => send({ t: 'host', a: 'extended', on: v })));
     rows.push(row('Narrator voice', 'Spoken lines from THIS device only.', s.settings.narration, (v) => send({ t: 'host', a: 'narration', on: v })));
+    if (s.phase.name === 'lobby' || s.phase.name === 'final') rows.push(row('Trust Account finale', `After the arena, ${app.starName} trusts one person with a quarter of their points.`, s.settings.trust !== false, (v) => send({ t: 'host', a: 'trust', on: v })));
   }
   const panel = h(
     'div',

@@ -1,0 +1,503 @@
+/* ───────── Button Custody ───────── */
+.cu-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cu-top {
+  position: absolute;
+  top: calc(var(--safe-t) + 10px);
+  left: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cu-time {
+  flex-shrink: 0;
+  height: 40px;
+  padding: 0 14px;
+  font-size: 20px;
+  background: rgba(18, 11, 51, 0.78) !important;
+  transition: transform 0.2s var(--spring);
+}
+.cu-time.urgent {
+  background: var(--coral) !important;
+  transform: scale(1.07);
+}
+.cu-title {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-size: 17px;
+  letter-spacing: 0.02em;
+  color: var(--cream);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 2px 0 rgba(18, 11, 51, 0.6);
+}
+.cu-role {
+  flex-shrink: 0;
+  height: 34px;
+  font-weight: 800;
+  background: rgba(18, 11, 51, 0.78) !important;
+}
+.cu-role.runner,
+.cu-role.solo {
+  background: var(--lime) !important;
+  color: var(--ink);
+}
+.cu-role.keeper {
+  background: var(--coral) !important;
+  color: var(--cream);
+}
+
+/* course progress: gates and every team's runner */
+.cu-track {
+  position: absolute;
+  top: calc(var(--safe-t) + 60px);
+  left: 22px;
+  right: 22px;
+  height: 18px;
+}
+.cu-rail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 7px;
+  height: 4px;
+  border-radius: 4px;
+  background: rgba(255, 244, 224, 0.2);
+}
+.cu-gates i {
+  position: absolute;
+  top: 3px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--coral);
+  opacity: 0.7;
+}
+.cu-dot {
+  position: absolute;
+  top: 2px;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border-radius: 50%;
+  background: var(--cream);
+  box-shadow: 0 0 0 2px rgba(18, 11, 51, 0.8);
+  transition: left 0.15s linear;
+}
+.cu-dot.star {
+  background: var(--gold);
+}
+.cu-dot.me {
+  z-index: 2;
+  width: 18px;
+  height: 18px;
+  top: 0;
+  margin-left: -9px;
+  background: var(--lime);
+  box-shadow: 0 0 0 3px var(--ink);
+}
+
+/* what to do right now */
+.cu-status {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--safe-t) + 88px);
+  transform: translateX(-50%);
+  padding: 7px 16px 8px;
+  border-radius: 999px;
+  background: rgba(18, 11, 51, 0.72);
+  color: var(--cream);
+  font-size: 17px;
+  white-space: nowrap;
+  transition: transform 0.25s var(--spring);
+}
+.cu-status:empty {
+  display: none;
+}
+.cu-status.warn,
+.cu-status.gold {
+  background: var(--gold);
+  color: var(--ink);
+  box-shadow: 0 4px 0 var(--gold-d);
+}
+.cu-status.good {
+  background: var(--lime);
+  color: var(--ink);
+  box-shadow: 0 4px 0 var(--lime-d);
+}
+.cu-status.bad {
+  background: var(--coral);
+  color: var(--cream);
+  box-shadow: 0 4px 0 var(--coral-d);
+}
+.cu-status.hot {
+  background: var(--coral);
+  color: var(--cream);
+  box-shadow: 0 4px 0 var(--coral-d);
+  animation: cu-hot 0.45s var(--spring) infinite alternate;
+}
+@keyframes cu-hot {
+  to {
+    transform: translateX(-50%) scale(1.08);
+  }
+}
+
+/* event banner */
+.cu-toast {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--safe-t) + 136px);
+  width: min(88vw, 440px);
+  padding: 10px 16px 12px;
+  border-radius: 18px;
+  text-align: center;
+  background: var(--cream);
+  color: var(--ink);
+  box-shadow: 0 4px 0 var(--cream-d), 0 22px 44px -16px rgba(10, 2, 60, 0.85);
+  opacity: 0;
+  transform: translate(-50%, -14px) scale(0.92);
+  transition:
+    opacity 0.2s var(--out),
+    transform 0.3s var(--spring);
+}
+.cu-toast.on {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+}
+.cu-toast.bad {
+  background: var(--coral);
+  color: var(--cream);
+  box-shadow: 0 4px 0 var(--coral-d), 0 22px 44px -16px rgba(10, 2, 60, 0.85);
+}
+.cu-toast.gold {
+  background: var(--gold);
+  box-shadow: 0 4px 0 var(--gold-d), 0 22px 44px -16px rgba(10, 2, 60, 0.85);
+}
+.cu-toast.good {
+  background: var(--lime);
+  box-shadow: 0 4px 0 var(--lime-d), 0 22px 44px -16px rgba(10, 2, 60, 0.85);
+}
+.cut-big {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.1;
+}
+.cut-sub {
+  margin: 4px 0 0;
+  font-weight: 700;
+  font-size: 14px;
+}
+.cut-sub:empty {
+  display: none;
+}
+
+/* the control dock: one big hold button */
+.cu-dock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 12px 14px calc(14px + var(--safe-b));
+  border-radius: 24px 24px 0 0;
+  background: rgba(18, 11, 51, 0.88);
+  box-shadow: 0 -10px 30px -16px rgba(10, 2, 60, 0.9);
+  display: grid;
+  gap: 10px;
+}
+.cu-grip {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
+}
+.cg-label {
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+.cg-bars {
+  display: grid;
+  gap: 6px;
+}
+.cg-bar {
+  position: relative;
+  height: 22px;
+  border-radius: 11px;
+  background: rgba(255, 244, 224, 0.1);
+  overflow: hidden;
+}
+.cg-bar i {
+  position: absolute;
+  inset: 0;
+  border-radius: 11px;
+  background: var(--lime);
+  transform-origin: left center;
+  transition: background-color 0.15s;
+}
+.cg-bar:not(.me) i {
+  background: rgba(197, 242, 58, 0.5);
+}
+.cg-bar.low i {
+  background: var(--coral);
+}
+.cg-bar.slip i {
+  background: rgba(255, 107, 87, 0.45);
+}
+.cg-bar span {
+  position: relative;
+  display: block;
+  padding: 0 10px;
+  line-height: 22px;
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--ink);
+  mix-blend-mode: normal;
+  text-shadow: 0 0 6px rgba(255, 244, 224, 0.7);
+}
+.cu-act {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 2px;
+  height: 112px;
+  border: 0;
+  border-radius: 26px;
+  background: var(--lime);
+  color: var(--ink);
+  box-shadow: 0 8px 0 var(--lime-d), 0 20px 30px -14px rgba(10, 2, 60, 0.9), inset 0 2px 0 rgba(255, 255, 255, 0.5);
+  pointer-events: auto;
+  touch-action: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  transition:
+    transform 0.12s var(--spring),
+    box-shadow 0.12s var(--out);
+}
+.cu-act.keeper {
+  background: radial-gradient(circle at 50% 30%, #ff8d7a, var(--coral) 60%, #e5503c);
+  color: var(--cream);
+  box-shadow: 0 8px 0 var(--coral-d), 0 20px 30px -14px rgba(10, 2, 60, 0.9), inset 0 2px 0 rgba(255, 255, 255, 0.4);
+}
+.cu-act.watch {
+  background: rgba(255, 244, 224, 0.1);
+  color: var(--muted);
+  box-shadow: none;
+  pointer-events: none;
+}
+.cu-act.down {
+  transform: translateY(6px) scale(0.98, 0.94);
+  box-shadow: 0 2px 0 var(--lime-d), 0 8px 16px -10px rgba(10, 2, 60, 0.9), inset 0 2px 0 rgba(255, 255, 255, 0.5);
+}
+.cu-act.keeper.down {
+  box-shadow: 0 2px 0 var(--coral-d), 0 8px 16px -10px rgba(10, 2, 60, 0.9), inset 0 2px 0 rgba(255, 255, 255, 0.4);
+}
+.cu-act:focus-visible {
+  outline: 3px solid var(--cream);
+  outline-offset: 3px;
+}
+.ca-verb {
+  font-size: 44px;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+.ca-sub {
+  font-family: var(--text);
+  font-size: 13px;
+  font-weight: 800;
+  opacity: 0.75;
+}
+.ca-sub:empty {
+  display: none;
+}
+.cu-legend {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.cu-legend:empty {
+  display: none;
+}
+
+/* PC: the dock moves to a right-hand column */
+.cu-hud.pc .cu-dock {
+  left: auto;
+  right: 20px;
+  bottom: 20px;
+  width: 330px;
+  border-radius: 24px;
+  padding: 16px;
+}
+.cu-hud.pc .cu-track {
+  left: 50%;
+  right: auto;
+  width: min(60vw, 720px);
+  transform: translateX(-50%);
+}
+.cu-hud.pc .cu-top {
+  left: 50%;
+  right: auto;
+  width: min(60vw, 720px);
+  transform: translateX(-50%);
+}
+.cu-hud.pc .cu-act {
+  height: 128px;
+}
+.cu-hud.pc .ca-verb {
+  font-size: 50px;
+}
+
+/* ───── how-to practice ───── */
+.cu-practice {
+  display: grid;
+  gap: 10px;
+}
+.cpp-field {
+  position: relative;
+  height: 96px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: linear-gradient(#2b1a7a, #241565 70%, #3446e8 70%, #3446e8);
+  box-shadow: inset 0 0 0 2px rgba(255, 244, 224, 0.12);
+}
+.cpp-gate {
+  position: absolute;
+  top: 0;
+  bottom: 30%;
+  overflow: hidden;
+  border-left: 3px solid var(--cream);
+  border-right: 3px solid var(--cream);
+}
+.cpp-block {
+  position: absolute;
+  inset: 0;
+  border-radius: 0 0 6px 6px;
+  background: repeating-linear-gradient(-45deg, var(--coral) 0 10px, #e5503c 10px 20px);
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.18);
+  transition: transform 0.06s linear;
+}
+.cpp-runner {
+  position: absolute;
+  bottom: 30%;
+  width: 22px;
+  height: 30px;
+  margin-left: -11px;
+  border-radius: 11px 11px 8px 8px;
+  background: var(--lime);
+  box-shadow: inset 0 -4px 0 var(--lime-d);
+  transform-origin: bottom center;
+  transition: transform 0.15s var(--spring);
+}
+.cpp-runner::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 7px;
+  width: 12px;
+  height: 5px;
+  border-radius: 3px;
+  background: radial-gradient(circle at 25% 50%, var(--ink) 2px, transparent 3px), radial-gradient(circle at 75% 50%, var(--ink) 2px, transparent 3px);
+}
+.cpp-runner.flat {
+  transform: scale(1.7, 0.25);
+}
+.cpp-flag {
+  position: absolute;
+  right: 4%;
+  bottom: 30%;
+  width: 8px;
+  height: 46px;
+  background: repeating-linear-gradient(var(--ink) 0 6px, var(--cream) 6px 12px);
+  border-radius: 2px;
+}
+.cpp-grip {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.cpp-gbar {
+  position: relative;
+  height: 14px;
+  border-radius: 7px;
+  background: rgba(255, 244, 224, 0.1);
+  overflow: hidden;
+}
+.cpp-gbar i {
+  position: absolute;
+  inset: 0;
+  border-radius: 7px;
+  background: var(--lime);
+  transform-origin: left center;
+}
+.cpp-grip.low .cpp-gbar i {
+  background: var(--coral);
+}
+.cpp-ctl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.cpp-btn {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 2px;
+  height: 76px;
+  border: 0;
+  border-radius: 20px;
+  font-size: 26px;
+  touch-action: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.12s var(--spring);
+}
+.cpp-btn.hold {
+  background: var(--coral);
+  color: var(--cream);
+  box-shadow: 0 6px 0 var(--coral-d);
+}
+.cpp-btn.run {
+  background: var(--lime);
+  color: var(--ink);
+  box-shadow: 0 6px 0 var(--lime-d);
+}
+.cpp-btn.down {
+  transform: translateY(5px) scale(0.98, 0.94);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+}
+.cpp-btn:focus-visible {
+  outline: 3px solid var(--cream);
+  outline-offset: 3px;
+}
+.cpp-k {
+  font-family: var(--text);
+  font-size: 12px;
+  font-weight: 800;
+  opacity: 0.75;
+}
+.cpp-k:empty {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cu-status.hot {
+    animation: none;
+  }
+}

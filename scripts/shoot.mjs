@@ -279,6 +279,83 @@ async function playRound(r, { shots = true } = {}) {
       await shot(clients[2], 'arena-defeat');
       await shot(bren, 'arena-defeat');
     }
+  } else if (shots && game === 'trust') {
+    await wait(700);
+    await shot(bren, 'trust-pick');
+    await shot(host, 'trust-pick');
+    await host.page.waitForFunction(() => window.__app?.game?.partner, null, { timeout: 30000, polling: 50 }).catch(() => {});
+    await wait(350);
+    const roles = {};
+    for (const c of clients) roles[c.name] = await c.page.evaluate(() => window.__app?.game?.role?.()).catch(() => null);
+    log('trust roles', JSON.stringify(roles));
+    const partner = clients.find((c) => roles[c.name] === 'partner');
+    const juror = clients.find((c) => roles[c.name] === 'jury' && c.kind === 'phone') || clients.find((c) => roles[c.name] === 'jury');
+    if (partner) await shot(partner, 'trust-decide');
+    await shot(bren, 'trust-decide');
+    if (juror) await shot(juror, 'trust-decide');
+    if (host !== partner && host !== juror) await shot(host, 'trust-decide');
+    await host.page.waitForFunction(() => (window.__app?.game?.reveal?.stage || 0) >= 4, null, { timeout: 30000, polling: 50 }).catch(() => {});
+    await wait(500);
+    await shot(host, 'trust-reveal');
+    await shot(bren, 'trust-reveal');
+    await host.page.waitForFunction(() => (window.__app?.game?.reveal?.stage || 0) >= 6, null, { timeout: 20000, polling: 50 }).catch(() => {});
+    await wait(500);
+    await shot(host, 'trust-outcome');
+    if (partner) await shot(partner, 'trust-outcome');
+  } else if (shots && game === 'custody') {
+    await wait(2500);
+    const roles = {};
+    for (const c of clients) roles[c.name] = await c.page.evaluate(() => window.__app?.game?.myRole?.()).catch(() => null);
+    log('custody roles', JSON.stringify(roles));
+    const keeperPhone = clients.find((c) => roles[c.name] === 'keeper' && c.kind === 'phone');
+    const runnerPhone = clients.find((c) => roles[c.name] === 'runner' && c.kind === 'phone');
+    await shot(host, 'custody-play-a');
+    if (runnerPhone) await shot(runnerPhone, 'custody-runner');
+    if (keeperPhone) await shot(keeperPhone, 'custody-keeper');
+    const squash = await host.page.waitForFunction(() => document.querySelector('.cu-toast.on.bad'), null, { timeout: 15000, polling: 60 }).then(() => true).catch(() => false);
+    if (squash) {
+      await wait(120);
+      await shot(host, 'custody-squash');
+    }
+    const swapped = await bren.page.waitForFunction(() => (window.__app?.game?.view?.[window.__app.game.myTeamIdx()]?.rot || 0) >= 1, null, { timeout: 30000, polling: 100 }).then(() => true).catch(() => false);
+    if (swapped) {
+      await wait(1800);
+      await shot(bren, 'custody-swapped');
+      await shot(host, 'custody-swapped');
+    }
+    await wait(6000);
+    await shot(clients[2], 'custody-play-b');
+  } else if (shots && game === 'pass') {
+    await wait(1500);
+    await shot(host, 'pass-play-a');
+    await shot(bren, 'pass-play-a');
+    log('top-edge element', await bren.page.evaluate(() => { const el = document.elementFromPoint(innerWidth / 2, 2); return el ? `${el.tagName}.${el.className} > ${el.parentElement?.className}` : 'none'; }).catch((e) => e.message));
+    // catch somebody holding it (tray lit), one phone and one PC if possible
+    const holdShot = async (want, label) => {
+      for (let k = 0; k < 80; k++) {
+        for (const c of clients) {
+          if (want && !want(c)) continue;
+          const holding = await c.page.evaluate(() => Boolean(window.__app?.game?.myProblem?.())).catch(() => false);
+          if (holding) {
+            await shot(c, label);
+            return true;
+          }
+        }
+        await wait(60);
+      }
+      return false;
+    };
+    await holdShot((c) => c !== host, 'pass-holding');
+    await holdShot((c) => c === host, 'pass-holding');
+    const burst = await host.page.waitForFunction(() => document.querySelector('.pp-toast.on'), null, { timeout: 20000, polling: 80 }).then(() => true).catch(() => false);
+    if (burst) {
+      await wait(250);
+      await shot(host, 'pass-burst');
+      await shot(clients[2], 'pass-burst');
+    }
+    await wait(5000);
+    await shot(clients[2], 'pass-play-b');
+    await shot(bren, 'pass-play-b');
   } else if (shots) {
     await wait(4000);
     await shot(bren, `${game}-play-a`);

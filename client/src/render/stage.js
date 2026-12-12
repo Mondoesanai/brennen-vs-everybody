@@ -163,9 +163,10 @@ export function buildStageSet(scene, opts = {}) {
     spots,
     sign,
     signTex,
-    redrawSign(star) {
+    redrawSign(star, winner) {
       const g = signTex.image.getContext('2d');
-      drawMarquee(g, signTex.image.width, signTex.image.height, star);
+      if (winner) drawWinnerSign(g, signTex.image.width, signTex.image.height, winner);
+      else drawMarquee(g, signTex.image.width, signTex.image.height, star);
       signTex.needsUpdate = true;
     },
     update(t) {
@@ -215,6 +216,37 @@ export function drawMarquee(g, w, h, star) {
   g.fillText('EVERYBODY', w * 0.58, h * 0.78);
 }
 
+/** The marquee flips to the champion's name at the end of a match. */
+export function drawWinnerSign(g, w, h, { name, pts }) {
+  g.clearRect(0, 0, w, h);
+  const grd = g.createLinearGradient(0, 0, 0, h);
+  grd.addColorStop(0, '#2A1580');
+  grd.addColorStop(1, '#1B0F5C');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, w, h);
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = `52px "Lilita One", system-ui, sans-serif`;
+  g.fillStyle = '#C5F23A';
+  g.fillText("TONIGHT'S WINNER", w / 2, h * 0.17);
+  const up = String(name || '').toUpperCase();
+  let size = 140;
+  g.font = `${size}px "Lilita One", system-ui, sans-serif`;
+  while (g.measureText(up).width > w * 0.86 && size > 56) {
+    size -= 6;
+    g.font = `${size}px "Lilita One", system-ui, sans-serif`;
+  }
+  for (let i = 10; i > 0; i--) {
+    g.fillStyle = i > 5 ? '#A8321F' : '#D94A33';
+    g.fillText(up, w / 2, h * 0.5 + i);
+  }
+  g.fillStyle = '#FFF4E0';
+  g.fillText(up, w / 2, h * 0.5);
+  g.font = `60px "Lilita One", system-ui, sans-serif`;
+  g.fillStyle = '#FFF4E0';
+  g.fillText(pts, w / 2, h * 0.82);
+}
+
 // ─────────────────────────────────────────────────────────────
 
 export class StageScene extends BaseScene {
@@ -242,8 +274,17 @@ export class StageScene extends BaseScene {
     const up = (n || 'BRENNAN').toUpperCase();
     if (up !== this.starName) {
       this.starName = up;
-      this.stage.redrawSign(up);
+      this.stage.redrawSign(up, this.signWinner);
     }
+  }
+
+  /** {name, pts} turns the marquee into the winner sign; null restores the title. */
+  setSignWinner(w) {
+    const key = w ? `${w.name}|${w.pts}` : '';
+    if (key === (this.signKey || '')) return;
+    this.signKey = key;
+    this.signWinner = w;
+    this.stage.redrawSign(this.starName, w);
   }
 
   /** Decorative cast for the home/join screens before you are in a room. */

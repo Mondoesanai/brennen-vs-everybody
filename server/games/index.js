@@ -3,6 +3,9 @@ import { SignalGame } from './signal.js';
 import { MazeGame } from './maze.js';
 import { PackGame } from './pack.js';
 import { ArenaGame } from './arena.js';
+import { PassGame } from './pass.js';
+import { TrustGame } from './trust.js';
+import { CustodyGame } from './custody.js';
 
 const REGISTRY = {
   race: RaceGame,
@@ -10,6 +13,9 @@ const REGISTRY = {
   maze: MazeGame,
   pack: PackGame,
   arena: ArenaGame,
+  pass: PassGame,
+  trust: TrustGame,
+  custody: CustodyGame,
 };
 
 // Games that are fully implemented. Matches only schedule these, so the

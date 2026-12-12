@@ -48,6 +48,7 @@ export class Labels {
     it.el.classList.toggle('is-rival', Boolean(flags.rival));
     it.el.classList.toggle('is-small', Boolean(flags.small));
     it.hidden = Boolean(flags.hidden);
+    it.lift = flags.lift || 0;
   }
 
   remove(id) {
@@ -82,7 +83,8 @@ export class Labels {
         continue;
       }
       it.obj.getWorldPosition(_v);
-      _v.y += this.offsetY * (it.obj.parent ? it.obj.getWorldScale(_s).y / 0.95 : 1);
+      it.liftCur = (it.liftCur || 0) + ((it.lift || 0) - (it.liftCur || 0)) * 0.22;
+      _v.y += (this.offsetY + it.liftCur) * (it.obj.parent ? it.obj.getWorldScale(_s).y / 0.95 : 1);
       _v.project(camera);
       if (_v.z > 1 || _v.x < -1.2 || _v.x > 1.2 || _v.y < -1.2 || _v.y > 1.2) {
         it.el.style.opacity = '0';

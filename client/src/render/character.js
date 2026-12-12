@@ -98,6 +98,14 @@ const STATES = {
     const b = sin(t * 3);
     return { y: b * 0.01, lean: 0.08, aLx: -1.35, aRx: -1.35, aLz: 0.15, aRz: 0.15, eL: 0.5, eR: 0.5, mouth: 'grit', eye: 0.85, hx: 0.1 };
   },
+  hoist(t, c) {
+    // holding something overhead with both hands, nervously
+    const j = sin(t * 11) * 0.05;
+    return {
+      y: Math.abs(sin(t * 6)) * 0.012, lean: -0.05, aLx: -2.85, aRx: -2.85, aLz: 0.3 + j, aRz: 0.3 - j, eL: 0.4, eR: 0.4,
+      lL: 0.05, lR: -0.05, mouth: 'grit', eye: 0.95, sweat: 1, bL: -0.25, bR: 0.25,
+    };
+  },
   victory(t, c) {
     const hop = Math.max(0, sin(t * 7));
     return {

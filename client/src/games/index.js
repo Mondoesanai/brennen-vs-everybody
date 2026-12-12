@@ -3,6 +3,9 @@ import { SignalClient, signalPractice } from './signal.js';
 import { MazeClient, mazePractice } from './maze.js';
 import { PackClient, packPractice } from './pack.js';
 import { ArenaClient, arenaPractice } from './arena.js';
+import { PassClient, passPractice } from './pass.js';
+import { TrustClient, trustPractice } from './trust.js';
+import { CustodyClient, custodyPractice } from './custody.js';
 
 const CLIENTS = {
   race: RaceClient,
@@ -10,6 +13,9 @@ const CLIENTS = {
   maze: MazeClient,
   pack: PackClient,
   arena: ArenaClient,
+  pass: PassClient,
+  trust: TrustClient,
+  custody: CustodyClient,
 };
 
 const PRACTICE = {
@@ -18,6 +24,9 @@ const PRACTICE = {
   maze: mazePractice,
   pack: packPractice,
   arena: arenaPractice,
+  pass: passPractice,
+  trust: trustPractice,
+  custody: custodyPractice,
 };
 
 export function createGameClient(id, app) {

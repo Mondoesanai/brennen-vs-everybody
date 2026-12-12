@@ -12,6 +12,14 @@ import { fmtPoints } from '../../../shared/scoring.js';
 import { practiceFor } from '../games/index.js';
 
 const fmt = fmtPoints;
+const signed = (n) => (n < 0 ? `−${fmt(-n)}` : `+${fmt(n)}`);
+/** "3/5" for the games; the finale twist is labelled on its own. */
+function roundLabel(m) {
+  const g = GAMES[m.game];
+  if (g?.finale) return 'Final twist';
+  const games = m.order.filter((id) => !GAMES[id]?.finale).length;
+  return `${m.round + 1}/${games} · ${g?.short || ''}`;
+}
 
 export function face(app, id, size = 40, faceKind = 'neutral') {
   const p = app.player(id);
@@ -55,7 +63,7 @@ export function matchBar(app) {
       const m = app.s?.match;
       if (!m) return;
       const g = GAMES[m.game];
-      setText(round, `${m.round + 1}/${m.order.length} · ${g?.short || ''}`);
+      setText(round, roundLabel(m));
       const mine = m.totals[app.s.you] ?? 0;
       setText(score, fmt(mine));
       if (app.isStar) {
@@ -84,7 +92,7 @@ export function introScreen(app) {
     h(
       'div',
       { class: 'title-card' },
-      h('p', { class: 'tc-round', text: `ROUND ${s.match.round + 1} OF ${s.match.order.length}` }),
+      h('p', { class: 'tc-round', text: g.finale ? 'ONE MORE THING' : `ROUND ${s.match.round + 1} OF ${s.match.order.filter((id) => !GAMES[id]?.finale).length}` }),
       h('h1', { class: 'tc-title extrude', text: g.title.toUpperCase() }),
       s.phase.line ? h('p', { class: 'tc-line', text: s.phase.line }) : null,
     ),
@@ -117,7 +125,7 @@ export function howtoScreen(app) {
     );
     practice = practiceFor(g.id, app);
     card.replaceChildren(
-      h('div', { class: 'howto-head' }, h('div', {}, h('p', { class: 'eyebrow', text: `Game ${g.number} · How to play` }), h('h2', { class: 'h-l', text: g.title })), timer.el),
+      h('div', { class: 'howto-head' }, h('div', {}, h('p', { class: 'eyebrow', text: g.finale ? 'Final twist · How it works' : `Game ${g.number} · How to play` }), h('h2', { class: 'h-l', text: g.title })), timer.el),
       h('p', { class: 'howto-role', text: app.sub(hw.role) }),
       h('p', { class: 'howto-goal', text: app.sub(hw.goal) }),
       h('ul', { class: 'ctl-list' }, ...controls),
@@ -438,8 +446,8 @@ export function resultsScreen(app) {
     'div',
     { class: 'you-card paper' },
     h('p', { class: 'eyebrow ink', text: `${g.title} · results` }),
-    h('div', { class: 'you-pts display', text: `+${fmt(mine.total)}` }),
-    h('p', { class: 'you-detail' }, myRow?.rank ? `${ordinal(myRow.rank)} place` : myRow && !myRow.valid ? 'No result recorded' : '', mine.deal ? h('span', { class: 'deal-tag', text: ` +${fmt(mine.deal)} secret deal` }) : null, mine.bonus ? h('span', { class: 'bonus-tag', text: ` +${fmt(mine.bonus)} bonus` }) : null),
+    h('div', { class: 'you-pts display' + (mine.total < 0 ? ' neg' : ''), text: signed(mine.total) }),
+    h('p', { class: 'you-detail' }, myRow?.rank ? `${ordinal(myRow.rank)} place` : myRow && !myRow.valid ? 'No result recorded' : '', mine.deal ? h('span', { class: 'deal-tag', text: ` +${fmt(mine.deal)} secret deal` }) : null, mine.bonus ? h('span', { class: 'bonus-tag' + (mine.bonus < 0 ? ' neg' : ''), text: ` ${signed(mine.bonus)} ${r.game === 'trust' ? 'Trust Account' : 'bonus'}` }) : null),
   );
 
   // ranking rows
@@ -490,7 +498,7 @@ export function resultsScreen(app) {
         face(app, st.id, 28),
         h('span', { class: 'b-name', text: app.name(st.id) }),
         moved ? h('span', { class: `b-move ${moved}`, text: moved === 'up' ? '▲' : '▼' }) : h('span', {}),
-        h('span', { class: 'b-delta', text: st.delta ? `+${fmt(st.delta)}` : '' }),
+        h('span', { class: 'b-delta' + (st.delta < 0 ? ' neg' : ''), text: st.delta ? signed(st.delta) : '' }),
         h('span', { class: 'b-total', text: fmt(st.total) }),
       );
     }),
@@ -499,19 +507,25 @@ export function resultsScreen(app) {
   const reactBar = reactions(app);
   const hostNext = app.isHost ? h('button', { class: 'linkbtn tiny host-next', text: 'Next →', onclick: () => send({ t: 'host', a: 'skip' }) }) : null;
 
-  body.append(youCard, gap, receipts, h('div', { class: 'results-cols' }, h('div', { class: 'panel results-panel' }, h('p', { class: 'eyebrow', text: 'This round' }), rows), h('div', { class: 'panel results-panel' }, h('p', { class: 'eyebrow', text: 'Overall' }), board)), reactBar, hostNext);
+  const roundPanel = r.game === 'trust' ? trustSummary(app, r) : rows;
+  body.append(youCard, gap, receipts, h('div', { class: 'results-cols' }, h('div', { class: 'panel results-panel' }, h('p', { class: 'eyebrow', text: 'This round' }), roundPanel), h('div', { class: 'panel results-panel' }, h('p', { class: 'eyebrow', text: 'Overall' }), board)), reactBar, hostNext);
 
   // stage acting from real results
   const winners = new Set(r.rows.filter((row) => row.rank === 1).flatMap((row) => row.ids));
   const lastRank = Math.max(...r.rows.filter((x) => x.rank).map((x) => x.rank));
   for (const row of r.rows) for (const id of row.ids) app.stage.act(id, winners.has(id) ? 'victory' : row.rank === lastRank && r.rows.length > 1 ? 'defeat' : 'idle');
+  const tr = r.highlights?.trust;
+  if (tr?.partner) {
+    app.stage.act(s.starId, tr.pay.star > 0 ? 'victory' : tr.pay.star < 0 ? 'defeat' : 'idle');
+    app.stage.act(tr.partner, tr.pay.partner > 0 ? (tr.choice === 'steal' ? 'smug' : 'victory') : tr.choice === 'steal' ? 'guilty' : 'idle');
+  }
   if (r.deal?.status === 'paid') {
     setTimeout(() => app.stage.act(r.deal.recipientId, 'guilty'), 1200);
   }
   app.stage.setGroups(null);
   // count up my payout
   const pts = youCard.querySelector('.you-pts');
-  countUp(pts, mine.total, app.reduced ? 0 : 900, '+');
+  countUp(pts, mine.total, app.reduced ? 0 : 900, signed);
   if (r.deal?.status === 'paid' && r.deal.recipientId === s.you) setTimeout(() => sfx.cash(), 1100);
 
   return {
@@ -523,6 +537,22 @@ export function resultsScreen(app) {
       reactBar.float?.(m);
     },
   };
+}
+
+/** The Trust Account has no ranking: show both choices and who called it. */
+function trustSummary(app, r) {
+  const t = r.highlights?.trust;
+  if (!t?.partner) return h('p', { class: 'tr-sum-none', text: 'The account stayed closed.' });
+  const label = { trust: 'TRUST', protect: 'PROTECT', help: 'HELP', steal: 'STEAL' };
+  const row = (id, choice, amount) => h('div', { class: `tr-sum-row ${choice}` }, face(app, id, 34), h('span', { class: 'rk-names', text: app.name(id) }), h('span', { class: `tr-sum-choice ${choice}`, text: label[choice] }), h('span', { class: 'rk-pts' + (amount < 0 ? ' neg' : ''), text: amount ? signed(amount) : '±0' }));
+  const jurors = (t.jury?.help?.length || 0) + (t.jury?.steal?.length || 0);
+  return h(
+    'div',
+    { class: 'tr-sum' },
+    row(app.s.starId, t.star, t.pay.star),
+    row(t.partner, t.choice, t.pay.partner),
+    jurors ? h('p', { class: 'tr-sum-jury', text: `${t.right.length} of ${jurors} called it${t.right.length ? `: ${t.right.map((id) => app.name(id)).join(', ')}` : '.'}` }) : null,
+  );
 }
 
 function reactions(app) {
@@ -545,16 +575,16 @@ function reactions(app) {
   return bar;
 }
 
-function countUp(el, to, ms, prefix = '') {
+function countUp(el, to, ms, format = fmt) {
   if (!ms) {
-    el.textContent = prefix + fmt(to);
+    el.textContent = format(to);
     return;
   }
   const t0 = performance.now();
   const step = (now) => {
     const k = Math.min(1, (now - t0) / ms);
     const e = 1 - Math.pow(1 - k, 3);
-    el.textContent = prefix + fmt(Math.round(to * e));
+    el.textContent = format(Math.round(to * e));
     if (k < 1) requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
@@ -671,9 +701,21 @@ export function finalScreen(app) {
   app.stage.setGroups(null);
   st.forEach((x, i) => app.stage.act(x.id, i === 0 ? 'victory' : i === st.length - 1 ? 'defeat' : x.total > starTotal ? 'cheer' : 'idle'));
   if (winner.id !== s.starId) app.stage.express(s.starId, 'surprised', 4);
+  // On wide screens the marquee itself becomes the winner sign (the DOM hero
+  // would otherwise sit on top of the sign's own title).
+  const wide = matchMedia('(min-width: 900px)');
+  const paintSign = () => app.stage.setSignWinner(wide.matches ? { name: app.name(winner.id), pts: `${fmt(winner.total)} POINTS` } : null);
+  paintSign();
+  wide.addEventListener?.('change', paintSign);
   sfx.fanfare();
   setTimeout(() => sfx.crowd(true), 300);
-  return { el };
+  return {
+    el,
+    unmount() {
+      wide.removeEventListener?.('change', paintSign);
+      app.stage.setSignWinner(null);
+    },
+  };
 }
 
 // ───────────────────────── waiting (late joiner) ─────────────────────────

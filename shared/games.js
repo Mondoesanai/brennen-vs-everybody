@@ -2,7 +2,11 @@
 // Copy uses {star} for the featured contestant's name so the New Group flow
 // can substitute any name.
 
-export const GAME_IDS = ['race', 'signal', 'maze', 'pack', 'arena'];
+export const GAME_IDS = ['race', 'signal', 'maze', 'pack', 'pass', 'custody', 'arena', 'trust'];
+/** The closing twist after the arena (host can switch it off). */
+export const FINALE = 'trust';
+// Later matches draw four of these, then the arena.
+export const REGULAR_GAMES = ['race', 'signal', 'maze', 'pack', 'pass', 'custody'];
 export const FIRST_MATCH_ORDER = ['race', 'signal', 'maze', 'pack', 'arena'];
 
 export const PHASE_TIMES = {
@@ -161,6 +165,86 @@ export const GAMES = {
       scoring: 'Damage, assists and the final hit all score.',
     },
     deal: null,
+  },
+  custody: {
+    id: 'custody',
+    title: 'Button Custody',
+    short: 'Custody',
+    number: 7,
+    pairing: true,
+    pairPrompt: 'Pick someone to hold your life in their hands. Literally, a button.',
+    duration: 50,
+    howto: {
+      role: 'One of you runs. The other holds the button that keeps the gates up. You swap at half time.',
+      goal: 'Get the runner to the end of the lane. Talk to each other.',
+      phone: [
+        { icon: 'hold', text: 'Runner: hold RUN to move' },
+        { icon: 'hold', text: 'Keeper: hold the button to lift the gates' },
+      ],
+      pc: [
+        { icon: 'key', key: '→ / D', text: 'Runner: hold to run' },
+        { icon: 'key', key: 'Space', text: 'Keeper: hold to lift the gates' },
+      ],
+      penalty: 'Grip runs out if you hold too long. A gate that drops on the runner flattens them.',
+      scoring: 'Teams ranked on how far they got, then how fast.',
+    },
+    deal: {
+      offers: [
+        { tier: 1, cost: 1, reward: 300, text: 'Let go of the button while your partner is under a gate.', short: 'DROP THE GATE', predicate: 'custody_drop', flavor: 'Your partner has been told you have an excellent grip.' },
+      ],
+    },
+  },
+  trust: {
+    id: 'trust',
+    title: 'The Trust Account',
+    short: 'Trust',
+    number: 0,
+    finale: true,
+    pairing: false,
+    duration: 40,
+    howto: {
+      role: '{star} picks one person and puts a quarter of their points in the Trust Account.',
+      goal: 'That person secretly chooses HELP or STEAL. {star} secretly chooses TRUST or PROTECT. Everyone else guesses.',
+      phone: [
+        { icon: 'tap', text: 'Tap your choice' },
+        { icon: 'tap', text: 'Then LOCK IT IN' },
+      ],
+      pc: [
+        { icon: 'mouse', text: 'Click your choice, then LOCK IT IN' },
+        { icon: 'key', key: '1 / 2', text: 'Or choose with the keyboard, Enter to lock' },
+      ],
+      penalty: 'No choice in time counts as HELP, and {star} PROTECTS.',
+      scoring: 'Trust + Help splits a bonus. Trust + Steal: the partner takes the stake. Guess right: +100.',
+    },
+    deal: null,
+  },
+  pass: {
+    id: 'pass',
+    title: 'Pass the Problem',
+    short: 'Problem',
+    number: 6,
+    pairing: false,
+    duration: 45,
+    howto: {
+      role: 'Everybody stands in a circle.',
+      goal: 'Don’t be holding the problem when it goes off.',
+      phone: [
+        { icon: 'tap', text: 'Tap a name to throw it on' },
+        { icon: 'tap', text: 'Or tap CATCH to hold it while you choose' },
+      ],
+      pc: [
+        { icon: 'mouse', text: 'Click a name, or press its number, to throw' },
+        { icon: 'key', key: 'Space', text: 'Catch and hold while you choose' },
+      ],
+      penalty: 'Too slow to react and you fumble it. If it bursts in the air, the thrower takes the blame.',
+      scoring: 'Fewest bursts wins. Ties go to whoever held it least.',
+    },
+    deal: {
+      rival: 'above',
+      offers: [
+        { tier: 1, cost: 1, reward: 300, text: 'Throw the problem to {rival} three times.', short: 'AIM AT {RIVAL}', predicate: 'pass_to_rival', flavor: '{rival} is one spot above you on the scoreboard.' },
+      ],
+    },
   },
 };
 
