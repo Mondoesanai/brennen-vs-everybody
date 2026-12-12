@@ -133,6 +133,11 @@ export class CustodyClient {
     const r = this.runnerOf(ti);
     return t.filter((id) => id !== r);
   }
+  /** Role key for the 3-2-1 job card (shared/teach.js). */
+  jobRole() {
+    const r = this.myRole();
+    return r === 'keeper' ? 'keeper' : r === 'runner' || r === 'solo' ? 'runner' : 'all';
+  }
   myRole() {
     const ti = this.myTeamIdx();
     if (ti < 0) return 'watch';

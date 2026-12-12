@@ -3,11 +3,12 @@ import { h, btn, setText, toast } from './dom.js';
 import { icon } from './icons.js';
 import { send, serverNow } from '../net.js';
 import { setPortrait } from '../render/portraits.js';
-import { sfx, haptic } from '../audio.js';
+import { sfx, haptic, crowd } from '../audio.js';
 import { muteButton } from './screens-entry.js';
 import { gearButton } from './screens-lobby.js';
 import { demo } from './demos.js';
 import { GAMES, PRODUCER } from '../../../shared/games.js';
+import { TEACH } from '../../../shared/teach.js';
 import { fmtPoints } from '../../../shared/scoring.js';
 import { practiceFor } from '../games/index.js';
 import { alibiSummary } from '../games/stack.js';
@@ -83,33 +84,56 @@ export function matchBar(app) {
   };
 }
 
-// ───────────────────────── intro ─────────────────────────
+// ───────────────────────── intro: the next-game reveal ─────────────────────────
+// A slot machine of game titles spins and lands on the next game, then its one big
+// instruction pops in. It is the moment of anticipation between rounds.
 export function introScreen(app) {
   const s = app.s;
   const g = app.gameDef();
+  const t = TEACH[g.id];
+  const total = s.match.order.filter((id) => !GAMES[id]?.finale).length;
+  const pool = Object.values(GAMES).filter((x) => x.id !== g.id && !x.finale).map((x) => x.title.toUpperCase());
+  // a short reel: shuffled decoys, then the real title last
+  const reel = [];
+  for (let i = 0; i < 9; i++) reel.push(pool[(i * 7 + s.match.round * 3) % pool.length]);
+  reel.push(g.title.toUpperCase());
+  const strip = h('div', { class: 'slot-strip' }, ...reel.map((txt) => h('div', { class: 'slot-item display', text: txt })));
+  const verb = h('p', { class: 'slot-verb display', text: app.sub(t?.verb || '') });
   const el = h(
     'section',
-    { class: 'intro' },
+    { class: 'intro intro-slot' + (app.reduced ? ' reduced' : '') },
     h(
       'div',
-      { class: 'title-card' },
-      h('p', { class: 'tc-round', text: g.finale ? 'ONE MORE THING' : `ROUND ${s.match.round + 1} OF ${s.match.order.filter((id) => !GAMES[id]?.finale).length}` }),
-      h('h1', { class: 'tc-title extrude', text: g.title.toUpperCase() }),
-      s.phase.line ? h('p', { class: 'tc-line', text: s.phase.line }) : null,
+      { class: 'slot-card' },
+      h('p', { class: 'slot-round display', text: g.finale ? 'ONE MORE THING…' : `GAME ${s.match.round + 1} OF ${total}` }),
+      h('div', { class: 'slot-window' }, strip),
+      verb,
     ),
   );
+  el.style.setProperty('--n', String(reel.length - 1));
   app.stage.all('idle');
+  if (!app.reduced) {
+    // tick as the reel passes, then land
+    const ticks = [250, 330, 420, 520, 640, 780, 940, 1120];
+    ticks.forEach((ms) => setTimeout(() => sfx.click(), ms));
+    setTimeout(() => {
+      el.classList.add('landed');
+      sfx.boing();
+      crowd.cheer({ gain: 0.6 });
+      haptic(20);
+    }, 1380);
+  } else el.classList.add('landed');
   return { el };
 }
 
-// ───────────────────────── how to play ─────────────────────────
+// ───────────────────────── how to play: one big instruction ─────────────────────────
 export function howtoScreen(app) {
-  const s = app.s;
   const g = app.gameDef();
+  const t = TEACH[g.id] || { verb: g.title, phone: '', pc: '', win: '' };
   const bar = matchBar(app);
   const timer = timerRing();
   const isPc = () => app.device === 'pc';
-  const card = h('div', { class: 'howto-card sheet', 'data-occlude': '' });
+  const card = h('div', { class: 'howto-card ht2 sheet', 'data-occlude': '' });
   const readyBtn = btn("I'M READY", { variant: 'lime', big: true, block: true, onClick: () => { send({ t: 'ready', on: true }); sfx.pop(); haptic(10); } });
   const readyInfo = h('p', { class: 'ready-info' });
   const hostSkip = h('button', { class: 'linkbtn tiny', text: 'Start without the stragglers', onclick: () => send({ t: 'host', a: 'skip' }) });
@@ -121,17 +145,19 @@ export function howtoScreen(app) {
     builtFor = app.device;
     practice?.dispose?.();
     const hw = g.howto;
-    const controls = (isPc() ? hw.pc : hw.phone).map((c) =>
-      h('li', { class: 'ctl' }, demo(c.icon, c), h('span', { class: 'ctl-txt', text: app.sub(c.text) })),
-    );
     practice = practiceFor(g.id, app);
+    // With no hands-on practice, the animated control demos teach instead.
+    const demos = practice
+      ? null
+      : h('ul', { class: 'ctl-list' }, ...(isPc() ? hw.pc : hw.phone).slice(0, 3).map((c) => h('li', { class: 'ctl' }, demo(c.icon, c), h('span', { class: 'ctl-txt', text: app.sub(c.text) }))));
+    const rules = h('details', { class: 'ht-more' }, h('summary', { text: 'Exact rules' }), h('p', {}, app.sub(hw.goal), ' ', app.sub(hw.penalty)), h('p', {}, app.sub(hw.scoring)));
     card.replaceChildren(
-      h('div', { class: 'howto-head' }, h('div', {}, h('p', { class: 'eyebrow', text: g.finale ? 'Final twist · How it works' : `Game ${g.number} · How to play` }), h('h2', { class: 'h-l', text: g.title })), timer.el),
-      h('p', { class: 'howto-role', text: app.sub(hw.role) }),
-      h('p', { class: 'howto-goal', text: app.sub(hw.goal) }),
-      h('ul', { class: 'ctl-list' }, ...controls),
-      practice ? practice.el : null,
-      h('div', { class: 'howto-rules' }, h('p', {}, h('b', { text: 'Penalty: ' }), app.sub(hw.penalty)), h('p', {}, h('b', { text: 'Points: ' }), app.sub(hw.scoring))),
+      h('div', { class: 'ht-head' }, h('p', { class: 'ht-name', text: g.finale ? 'The final twist' : `Game ${app.s.match.round + 1} · ${g.title}` }), timer.el),
+      h('h1', { class: 'ht-verb display extrude', text: app.sub(t.verb) }),
+      h('p', { class: 'ht-sub', text: app.sub(isPc() ? t.pc : t.phone) }),
+      h('p', { class: 'ht-win' }, icon('crown', 'ht-trophy'), app.sub(t.win)),
+      practice ? h('div', { class: 'ht-try' }, practice.el) : demos,
+      rules,
       h('div', { class: 'howto-foot' }, readyBtn, readyInfo),
     );
   }
@@ -458,7 +484,7 @@ export function resultsScreen(app) {
     ...r.rows.map((row, i) =>
       h(
         'li',
-        { class: 'rank-row' + (row.ids.includes(s.you) ? ' me' : '') + (row.ids.includes(s.starId) ? ' star' : ''), style: { '--d': `${0.25 + i * 0.07}s` } },
+        { class: 'rank-row' + (row.ids.includes(s.you) ? ' me' : '') + (row.ids.includes(s.starId) ? ' star' : ''), style: { '--d': `${(app.reduced ? 0.1 : STAMP_MS / 1000) + i * 0.07}s` } },
         h('span', { class: 'rk display', text: row.rank ? String(row.rank) : '–' }),
         h('span', { class: 'rk-faces' }, ...row.ids.map((id) => face(app, id, 34))),
         h('span', { class: 'rk-names', text: row.ids.map((id) => app.name(id)).join(' & ') + (row.solo ? ' (solo)' : '') }),
@@ -471,7 +497,7 @@ export function resultsScreen(app) {
   const receipts = h(
     'div',
     { class: 'receipts' },
-    ...r.receipts.map((rc, i) => h('div', { class: `receipt ${rc.kind}`, style: { '--d': `${1.0 + i * 0.9}s` } }, h('span', { class: 'rc-mark', text: rc.kind === 'betrayal' ? 'RECEIPT' : rc.kind === 'loyal' || rc.kind === 'praise' ? 'NOTED' : 'FOR THE RECORD' }), h('p', { text: rc.text }))),
+    ...r.receipts.slice(0, 2).map((rc, i) => h('div', { class: `receipt ${rc.kind}`, style: { '--d': `${(app.reduced ? 0.4 : STAMP_MS / 1000 + 0.5) + i * 0.9}s` } }, h('span', { class: 'rc-mark', text: rc.kind === 'betrayal' ? 'RECEIPT' : rc.kind === 'loyal' || rc.kind === 'praise' ? 'NOTED' : 'FOR THE RECORD' }), h('p', { text: rc.text }))),
   );
 
   // gap to star
@@ -524,10 +550,28 @@ export function resultsScreen(app) {
     setTimeout(() => app.stage.act(r.deal.recipientId, 'guilty'), 1200);
   }
   app.stage.setGroups(null);
-  // count up my payout
+  // the drama: drumroll, then the winner stamp slams down
+  const stamp = winnerStamp(app, r);
+  if (stamp) el.appendChild(stamp.el);
+  // count up my payout once the stamp has landed
   const pts = youCard.querySelector('.you-pts');
-  countUp(pts, mine.total, app.reduced ? 0 : 900, signed);
-  if (r.deal?.status === 'paid' && r.deal.recipientId === s.you) setTimeout(() => sfx.cash(), 1100);
+  pts.textContent = signed(0);
+  const t0 = app.reduced || !stamp ? 0 : STAMP_MS;
+  setTimeout(() => countUp(pts, mine.total, app.reduced ? 0 : 900, signed), t0);
+  if (r.deal?.status === 'paid' && r.deal.recipientId === s.you) setTimeout(() => sfx.cash(), t0 + 1100);
+  // dead last gets the trombone, on their own phone and on the big screen
+  const lastIds = r.game !== 'trust' && r.rows.length > 2 ? r.rows.filter((x) => x.rank === lastRank && x.valid).flatMap((x) => x.ids) : [];
+  if (lastIds.length && lastRank > 1) {
+    setTimeout(() => {
+      if (lastIds.includes(s.you)) {
+        sfx.sad();
+        haptic([40, 60, 40]);
+      } else crowd.sad();
+      const dl = h('div', { class: 'dead-last display', role: 'status' }, h('span', { class: 'dl-eye', text: 'DEAD LAST' }), h('span', { text: lastIds.map((id) => app.name(id).toUpperCase()).join(' & ') }));
+      el.appendChild(dl);
+      setTimeout(() => dl.remove(), 3200);
+    }, t0 + 1700);
+  }
 
   return {
     el,
@@ -538,6 +582,56 @@ export function resultsScreen(app) {
       reactBar.float?.(m);
     },
   };
+}
+
+const STAMP_MS = 2300;
+
+/** Full-screen "AND THE WINNER IS…" then a stamp with the winners' faces. */
+function winnerStamp(app, r) {
+  const s = app.s;
+  let line;
+  let ids;
+  let mood = 'win';
+  if (r.game === 'trust') {
+    const t = r.highlights?.trust;
+    if (!t?.partner) return null;
+    ids = [t.partner];
+    if (t.choice === 'steal') {
+      line = `${app.name(t.partner).toUpperCase()} STOLE IT!`;
+      mood = 'steal';
+    } else line = `${app.name(t.partner).toUpperCase()} KEPT THE FAITH`;
+  } else {
+    const top = r.rows.filter((x) => x.rank === 1 && x.valid);
+    if (!top.length) return null;
+    ids = top.flatMap((x) => x.ids);
+    const names = ids.map((id) => app.name(id).toUpperCase());
+    line = `${names.length > 2 ? names.slice(0, -1).join(', ') + ' & ' + names.at(-1) : names.join(' & ')} ${names.length === 1 ? 'WINS' : 'WIN'}!`;
+  }
+  const iWon = ids.includes(s.you);
+  const big = h('div', { class: 'ws-big display' }, h('div', { class: 'ws-faces' }, ...ids.slice(0, 4).map((id) => face(app, id, 64, mood === 'steal' ? 'smug' : 'joy'))), h('div', { class: 'ws-line', text: line }));
+  const el = h('div', { class: `win-stamp ${mood}` + (iWon ? ' mine' : ''), 'aria-live': 'polite' }, h('p', { class: 'ws-tease display', text: r.game === 'trust' ? 'THE ENVELOPE SAYS…' : 'AND THE WINNER IS…' }), big);
+  if (app.reduced) {
+    el.classList.add('landed');
+    setTimeout(() => el.classList.add('gone'), 1800);
+  } else {
+    crowd.drumroll();
+    setTimeout(() => {
+      el.classList.add('landed');
+      haptic(iWon ? [30, 40, 30, 40, 60] : 20);
+      if (mood === 'steal') {
+        crowd.ooh();
+        crowd.scratch({ gain: 0.8 });
+      } else {
+        crowd.airhorn();
+        crowd.applause(true, { at: 0.1 });
+      }
+      if (iWon) sfx.fanfare();
+      else sfx.thud();
+    }, 1500);
+    setTimeout(() => el.classList.add('gone'), STAMP_MS + 900);
+  }
+  setTimeout(() => el.remove(), STAMP_MS + 1600);
+  return { el };
 }
 
 /** The Trust Account has no ranking: show both choices and who called it. */

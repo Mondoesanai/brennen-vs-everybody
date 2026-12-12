@@ -101,7 +101,7 @@ const server = http.createServer(async (req, res) => {
     res.end();
     return;
   }
-  sendFile(res, file, p.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');
+  sendFile(res, file, p.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : p.startsWith('/audio/') && p.endsWith('.mp3') ? 'public, max-age=86400' : 'no-cache');
 });
 
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });

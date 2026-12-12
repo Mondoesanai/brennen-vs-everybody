@@ -739,6 +739,10 @@ export class PackClient {
     return this.app.s?.phase?.name === 'play';
   }
 
+  /** Role key for the 3-2-1 job card (shared/teach.js). */
+  jobRole() {
+    return this.amCaptain() ? 'captain' : 'all';
+  }
   amCaptain() {
     return this.snap?.team?.cap === this.me;
   }

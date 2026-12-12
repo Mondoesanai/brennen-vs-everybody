@@ -309,6 +309,13 @@ export class SignalClient {
     w.classList.add('shake');
   }
 
+  /** Role key for the 3-2-1 job card (shared/teach.js). */
+  jobRole() {
+    const t = this.snap?.team;
+    if (!t) return 'all';
+    return t.inst === this.me ? 'instructor' : t.ex?.includes(this.me) ? 'executor' : 'all';
+  }
+
   /** Which view this player sees right now. */
   modeNow(gt) {
     const s = this.app.s;

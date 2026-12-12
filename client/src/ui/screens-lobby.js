@@ -4,7 +4,7 @@ import { h, btn, setText, toast } from './dom.js';
 import { icon } from './icons.js';
 import { send } from '../net.js';
 import { setPortrait } from '../render/portraits.js';
-import { sfx, isMuted, setMuted } from '../audio.js';
+import { sfx, isMuted, setMuted, isSpeaker, setSpeaker } from '../audio.js';
 import { muteButton } from './screens-entry.js';
 import { GAMES, FIRST_MATCH_ORDER } from '../../../shared/games.js';
 
@@ -96,7 +96,8 @@ export function settingsSheet(app) {
   };
   const s = app.s;
   const rows = [
-    row('Sound', 'Short effects on this device.', !isMuted(), (v) => setMuted(!v)),
+    row('Sound', 'Taps and buzzers on this device.', !isMuted(), (v) => setMuted(!v)),
+    row('Music + crowd here', 'Turn on for the device everyone can hear. Host screen by default.', isSpeaker(), (v) => setSpeaker(v)),
     row('Reduced motion', 'Calmer feedback, no camera shake.', app.reduced, (v) => app.setReduced(v)),
   ];
   if (app.isHost && s) {

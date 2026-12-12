@@ -176,6 +176,10 @@ async function playRound(r, { shots = true } = {}) {
   await waitFor(host, ['intro', 'howto']);
   const game = await host.page.evaluate(() => window.__app.gameDef().id);
   log(`round ${r + 1}: ${game}`);
+  if (shots && r > 0 && (await phaseOf(host)) === 'intro') {
+    await wait(2100);
+    await shot(bren, `${game}-intro`);
+  }
   await waitFor(host, 'howto', 15000);
   await wait(900);
   if (shots) {
@@ -231,6 +235,11 @@ async function playRound(r, { shots = true } = {}) {
     if (process.env.STOP === 'reveal') {
       throw 'done';
     }
+  }
+  if (shots && (await phaseOf(host)) === 'countdown') {
+    await wait(800);
+    await shot(clients[2] || bren, `${game}-countdown`);
+    await shot(host, `${game}-countdown`);
   }
   await waitFor(host, 'play', 15000);
   for (const [i, c] of clients.entries()) {
@@ -509,8 +518,9 @@ try {
 
   await click(host, 'START THE SHOW');
   await waitFor(host, 'intro');
-  await wait(1200);
+  await wait(2200);
   await shot(host, 'intro');
+  await shot(bren, 'intro');
 
   const total = await host.page.evaluate(() => window.__app.s.match.order.length);
   for (let r = 0; r < total; r++) {

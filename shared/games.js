@@ -9,16 +9,17 @@ export const FINALE = 'trust';
 export const REGULAR_GAMES = ['race', 'signal', 'maze', 'pack', 'pass', 'custody', 'elevator', 'stack'];
 export const FIRST_MATCH_ORDER = ['race', 'signal', 'maze', 'pack', 'arena'];
 
+// Kept tight on purpose: playtesters felt the gaps between games ("okay, what's next?").
 export const PHASE_TIMES = {
-  intro: 3.2,
-  howto: 22, // max; ends early when everyone is ready
-  pairing: 14,
-  booth: 9,
-  producer: 9,
+  intro: 3.4, // the next-game reveal
+  howto: 16, // max; ends early when everyone is ready
+  pairing: 10,
+  booth: 8,
+  producer: 8,
   offer: 7,
   reveal: 2.6,
   countdown: 3.2,
-  results: 16,
+  results: 12,
   gift: 60, // max; star (or host) continues
   equip: 32,
   final: 0, // stays until host acts
@@ -310,7 +311,11 @@ export function sub(text, vars) {
   if (!text) return '';
   return text.replace(/\{(\w+)\}/g, (m, k) => {
     if (k === 'STAR') return (vars.star || 'Brennan').toUpperCase();
-    return vars[k] ?? m;
+    if (vars[k] != null) return vars[k];
+    // {PARTNER} -> the uppercased value of {partner}
+    const low = vars[k.toLowerCase()];
+    if (k === k.toUpperCase() && low != null) return String(low).toUpperCase();
+    return m;
   });
 }
 

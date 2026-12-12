@@ -3,11 +3,12 @@
 import { connect, on, send, net, serverNow } from '../net.js';
 import { setScene } from '../render/engine.js';
 import { StageScene } from '../render/stage.js';
-import { h, toast } from './dom.js';
-import { unlockAudio, sfx, speak, haptic } from '../audio.js';
+import { h, toast, setText } from './dom.js';
+import { unlockAudio, sfx, speak, haptic, music, crowd, setHostHint } from '../audio.js';
 import { SCREENS } from './screens.js';
 import { createGameClient } from '../games/index.js';
 import { GAMES, sub } from '../../../shared/games.js';
+import { TEACH, jobFor } from '../../../shared/teach.js';
 import { transitionIn } from './transition.js';
 
 export class App {
@@ -31,6 +32,7 @@ export class App {
     document.body.classList.toggle('phone', this.device === 'phone');
     this.lastPhaseKey = null;
     this.giftDone = false;
+    this.hype = { key: null, sec: null, banner: false };
   }
 
   start() {
@@ -39,6 +41,9 @@ export class App {
     new ResizeObserver(() => this.measureInsets()).observe(this.ui);
     window.addEventListener('pointerdown', unlockAudio, { capture: true });
     window.addEventListener('keydown', unlockAudio, { capture: true });
+    // the music starts with the first tap (browsers block audio before one)
+    window.addEventListener('pointerdown', () => this.s && music.set(this.musicFor(this.s)), { capture: true });
+    setInterval(() => this.hypeTick(), 200);
     // Hybrid devices: switch control hints to whatever input is actually used.
     window.addEventListener('touchstart', () => this.setDevice('phone'), { passive: true, capture: true });
     window.addEventListener('keydown', (e) => {
@@ -177,6 +182,8 @@ export class App {
       this.lastPhaseKey = phaseKey;
       this.onPhaseChange(prev, s);
     }
+    setHostHint(this.isHost);
+    music.set(this.musicFor(s));
     this.stage.setStarName(s.starName);
     this.stage.setPlayers(s.players.filter((p) => !p.waiting || s.phase.name === 'lobby'), s.you);
     this.render();
@@ -188,16 +195,25 @@ export class App {
     if (name === 'intro') {
       transitionIn(this, s);
       sfx.whoosh();
-      if (s.settings.narration && this.isHost && s.phase.line) setTimeout(() => speak(s.phase.line), 900);
+      crowd.drumroll();
+      if (s.settings.narration && this.isHost && s.phase.line) setTimeout(() => speak(s.phase.line), 1800);
     }
-    if (name === 'countdown') sfx.count();
+    if (name === 'reveal') crowd.sting();
+    if (name === 'play') {
+      crowd.airhorn();
+      setTimeout(() => crowd.cheer({ gain: 0.55 }), 250);
+    }
+    // The job card: your role in huge type for the 3-2-1, gone shortly after GO.
+    if (name === 'countdown') this.showJob();
+    else if (name === 'play') this.hideJob(this.jobEl?.classList.contains('on') ? 2600 : 0);
+    else this.hideJob(0);
     if (name === 'offer' && s.offer) {
       sfx.glitch();
       haptic([20, 40, 20]);
     }
     if (name === 'results') {
-      sfx.fanfare();
-      if (s.settings.narration && this.isHost && s.result?.receipts?.[0]) setTimeout(() => speak(s.result.receipts[0].text), 1600);
+      // the results screen runs its own drumroll and stamp
+      if (s.settings.narration && this.isHost && s.result?.receipts?.[0]) setTimeout(() => speak(s.result.receipts[0].text), 3600);
     }
     if (name === 'gift') sfx.ding();
     // stage choreography per phase
@@ -207,6 +223,95 @@ export class App {
       st.setGroups(null);
       st.all('idle');
     }
+  }
+
+  // ───── music + hype ─────
+  musicFor(s) {
+    const p = s.phase.name;
+    const g = s.match?.game;
+    if (p === 'lobby') return 'lobby';
+    if (p === 'howto' || p === 'pairing') return 'howto';
+    if (p === 'producer' || p === 'offer' || p === 'booth') return 'tense';
+    if (p === 'play') {
+      if (g === 'trust') return 'tense';
+      return ['play_a', 'play_b', 'play_c'][(s.match?.round || 0) % 3];
+    }
+    if (p === 'results') return 'results';
+    if (p === 'final') return 'final';
+    return null; // intro, reveal, countdown, gift: silence makes the moment
+  }
+
+  /** The last ten seconds of a game: faster music, a clock, a banner. */
+  hypeTick() {
+    const s = this.s;
+    const left = s?.phase?.name === 'play' && s.match?.game !== 'trust' ? this.remaining() : null;
+    const key = `${s?.match?.n}:${s?.match?.round}`;
+    if (this.hype.key !== key) this.hype = { key, sec: null, banner: false };
+    if (left == null || left <= 0 || left > 10.05) {
+      music.hurry(false);
+      return;
+    }
+    music.hurry(true);
+    const sec = Math.ceil(left);
+    if (sec !== this.hype.sec) {
+      this.hype.sec = sec;
+      crowd.tick();
+      if (sec <= 3) haptic(15);
+    }
+    if (!this.hype.banner) {
+      this.hype.banner = true;
+      const b = h('div', { class: 'hurry', role: 'status' }, h('span', { class: 'display', text: 'LAST 10 SECONDS!' }));
+      document.body.appendChild(b);
+      setTimeout(() => b.remove(), 2400);
+      crowd.ooh({ gain: 0.7 });
+    }
+  }
+
+  // ───── the 3-2-1 job card ─────
+  jobCard() {
+    if (!this.jobEl) {
+      this.jobEl = h('div', { class: 'jobcard', role: 'status' }, h('p', { class: 'jc-eye', text: 'YOUR JOB' }), h('p', { class: 'jc-big display' }), h('p', { class: 'jc-small' }));
+      document.body.appendChild(this.jobEl);
+    }
+    return this.jobEl;
+  }
+
+  paintJob() {
+    const s = this.s;
+    const gid = s?.match?.game;
+    const t = TEACH[gid];
+    if (!t) return false;
+    let role = this.game?.jobRole?.() || 'all';
+    if (role === 'all' && this.isStar && t.jobs?.star) role = 'star';
+    const j = jobFor(gid, role, this.device === 'pc');
+    const partner = (s.match.myGroup || []).filter((id) => id !== s.you).map((id) => this.name(id)).join(' & ') || 'your partner';
+    const el = this.jobCard();
+    setText(el.querySelector('.jc-big'), this.sub(j.big, { partner }));
+    setText(el.querySelector('.jc-small'), this.sub(j.small || '', { partner }));
+    el.dataset.role = role;
+    return true;
+  }
+
+  showJob() {
+    if (!this.paintJob()) return;
+    const el = this.jobCard();
+    clearTimeout(this.jobHideT);
+    el.classList.remove('out');
+    el.classList.add('on');
+    clearInterval(this.jobT);
+    // roles can arrive a beat after the countdown starts; keep the card in step
+    this.jobT = setInterval(() => this.paintJob(), 300);
+  }
+
+  hideJob(delay = 0) {
+    clearTimeout(this.jobHideT);
+    this.jobHideT = setTimeout(() => {
+      clearInterval(this.jobT);
+      if (this.jobEl?.classList.contains('on')) {
+        this.jobEl.classList.add('out');
+        this.jobEl.classList.remove('on');
+      }
+    }, delay);
   }
 
   onGameInit(m) {
@@ -262,6 +367,8 @@ export class App {
         break;
       case 'react':
         this.screen?.onReact?.(m);
+        // reactions are the audience: the speaker device plays the room
+        ({ laugh: () => crowd.laugh(), shock: () => crowd.ooh(), eyeroll: () => crowd.boo({ gain: 0.8 }), clap: () => crowd.applause(false), sus: () => crowd.sting({ gain: 0.8 }) })[m.r]?.();
         this.stage.express(m.id, { laugh: 'joy', shock: 'surprised', eyeroll: 'smug', clap: 'happy', sus: 'guilty' }[m.r] || 'happy', 1.6);
         break;
       case 'host':

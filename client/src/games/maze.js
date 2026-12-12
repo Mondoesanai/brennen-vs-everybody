@@ -668,6 +668,12 @@ export class MazeClient {
     return { h: ctrlH.includes(this.me), v: ctrlV.includes(this.me), g: this.roles?.g === this.me };
   }
 
+  /** Role key for the 3-2-1 job card (shared/teach.js). */
+  jobRole() {
+    if (!this.roles) return 'all';
+    const k = this.ctlKey();
+    return k === 'x' ? 'x' : k === 'y' ? 'y' : k === 'g' ? 'brake' : 'all';
+  }
   ctlKey() {
     const a = this.myAxes();
     return a.h && a.v ? 'xy' : a.h ? 'x' : a.v ? 'y' : a.g ? 'g' : 'none';
