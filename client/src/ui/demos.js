@@ -27,6 +27,8 @@ export function demo(kind, opts = {}) {
       return h('div', { class: 'demo demo-drag y', html: `<span class="track"></span>${FINGER}` });
     case 'hold':
       return h('div', { class: 'demo demo-hold', html: `<span class="box"></span>${FINGER}` });
+    case 'press':
+      return h('div', { class: 'demo demo-press', html: `<span class="ring"></span><span class="btn"></span>${FINGER}` });
     case 'flick':
       return h('div', { class: 'demo demo-flick', html: `<span class="box"></span><span class="trail"></span>` });
     case 'tilt':

@@ -304,7 +304,20 @@ export class App {
       }
       this.ui.appendChild(el);
       this.screen.mounted?.();
+      // Panels slide and fade in; measure again once they have settled so the
+      // stage is never framed around a half-arrived panel.
+      const settle = () => {
+        if (this.screen?.el !== el || this.settleQueued) return;
+        this.settleQueued = true;
+        requestAnimationFrame(() => {
+          this.settleQueued = false;
+          if (this.screen?.el === el) this.measureInsets();
+        });
+      };
+      el.addEventListener('animationend', settle);
+      el.addEventListener('transitionend', settle);
       setTimeout(() => this.measureInsets(), 560);
+      setTimeout(settle, 1400);
     }
     this.screen.update?.();
     this.renderConn();

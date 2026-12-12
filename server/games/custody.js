@@ -37,6 +37,7 @@ export class CustodyGame {
       closeBy: null,
       closeCause: null,
       flatUntil: 0,
+      swapAskedAt: 0,
       squashes: [], // {t, runner, keeper, cause, gate}
       slips: Object.fromEntries(ids.map((id) => [id, 0])),
       bonks: 0,
@@ -106,14 +107,23 @@ export class CustodyGame {
     const solo = t.ids.length === 1;
     const runner = this.runner(t);
     const keepers = this.keepers(t);
-    // ── role rotation: at each boundary, wait until the runner is clear of gates
+    // ── role rotation: swap at each share of the course OR of the clock,
+    // whichever comes first, so a quick team still plays both jobs and a
+    // stuck team still lets the keeper run. Wait until the runner is clear.
     const nextAt = ((t.rot + 1) / t.rots) * this.duration * 1000;
-    if (t.rot + 1 < t.rots && T >= nextAt && !t.swapPending) t.swapPending = true;
+    const nextX = ((t.rot + 1) / t.rots) * this.course.length;
+    if (t.rot + 1 < t.rots && (T >= nextAt || t.x >= nextX) && !t.swapPending) {
+      t.swapPending = true;
+      t.swapAskedAt = T;
+    }
     if (t.swapPending) {
       const clear = !this.gateAt(t.x - CUSTODY.rw, t.x + CUSTODY.rw);
-      if ((clear && T >= t.flatUntil) || T >= nextAt + CUSTODY.swapGraceMs) {
+      if ((clear && T >= t.flatUntil) || T >= t.swapAskedAt + CUSTODY.swapGraceMs) {
         t.swapPending = false;
         t.rot += 1;
+        // a forced swap never leaves anyone standing under a crusher
+        const under = this.gateAt(t.x - CUSTODY.rw, t.x + CUSTODY.rw);
+        if (under) t.x = Math.min(this.course.length, under.x + under.w + CUSTODY.rw + 0.05);
         t.swapUntil = T + CUSTODY.swapPauseMs;
         t.v = 0;
         t.runIn = {};
@@ -148,15 +158,17 @@ export class CustodyGame {
       }
       holding[k] = want && !t.slip[k];
     }
-    // ── gates: one shared height per lane
-    const open = solo ? true : keepers.length > 0 && keepers.every((k) => holding[k]);
-    if (t.open && !open) {
-      // record why the gates are coming down, for the ledger and receipts
-      t.closeCause = slipped ? 'slip' : 'release';
-      t.closeBy = slipped || keepers.find((k) => !holding[k]) || null;
+    // ── gates: one shared height per lane (frozen while the roles swap)
+    if (!pausing) {
+      const open = solo ? true : keepers.length > 0 && keepers.every((k) => holding[k]);
+      if (t.open && !open) {
+        // record why the gates are coming down, for the ledger and receipts
+        t.closeCause = slipped ? 'slip' : 'release';
+        t.closeBy = slipped || keepers.find((k) => !holding[k]) || null;
+      }
+      t.open = open;
+      t.gateH = Math.max(0, Math.min(1, t.gateH + (open ? dt / CUSTODY.riseS : -dt / CUSTODY.fallS)));
     }
-    t.open = open;
-    t.gateH = Math.max(0, Math.min(1, t.gateH + (open ? dt / CUSTODY.riseS : -dt / CUSTODY.fallS)));
     // ── runner
     const flat = T < t.flatUntil;
     const wantRun = !pausing && !flat && Boolean(t.runIn[runner]) && this.connected(runner);

@@ -105,7 +105,7 @@ test('only the runner can run and only keepers can hold', () => {
 test('roles swap at half time, but never while the runner is under a gate', () => {
   const { g, t, room } = setup();
   const half = (g.duration * 1000) / 2;
-  const gate = g.course.gates.find((x) => x.w >= 1);
+  const gate = g.course.gates.find((x) => x.w >= 1 && x.x + x.w < g.course.length / 2);
   t.x = gate.x + 0.5; // runner standing under an open gate
   room.players.get('b').connected = false; // producers hold the button: no grip limit
   t.gateH = 1;
@@ -119,6 +119,33 @@ test('roles swap at half time, but never while the runner is under a gate', () =
   assert.equal(g.runner(t), 'b');
   assert.deepEqual(g.keepers(t), ['a']);
   assert.ok(room.events.some((e) => e.e === 'cu_swap' && e.runner === 'b'));
+});
+
+test('a quick team swaps at the halfway point of the course, long before half time', () => {
+  const { g, t, room } = setup();
+  const L = g.course.length;
+  // a clear spot just past halfway
+  let x = L / 2 + 0.3;
+  while (g.gateAt(x - CUSTODY.rw, x + CUSTODY.rw)) x += 0.5;
+  t.x = x;
+  run(g, 0, 300);
+  assert.equal(t.rot, 1, 'swapped on distance');
+  assert.equal(g.runner(t), 'b');
+  void room;
+});
+
+test('a forced swap under a gate moves the runner clear and flattens nobody', () => {
+  const { g, t, room } = setup();
+  const half = (g.duration * 1000) / 2;
+  const gate = g.course.gates.find((x) => x.w >= 1 && x.x + x.w < g.course.length / 2);
+  t.x = gate.x + 0.5;
+  room.players.get('b').connected = false; // the producers hold the gate up
+  t.gateH = 1;
+  t.open = true;
+  run(g, 0, half + CUSTODY.swapGraceMs + CUSTODY.swapPauseMs + 1500);
+  assert.equal(t.rot, 1);
+  assert.equal(t.squashes.length, 0, 'nobody flattened by the swap');
+  assert.ok(t.x - CUSTODY.rw > gate.x + gate.w, 'runner placed past the gate');
 });
 
 test('trios: the gates only lift while BOTH keepers hold', () => {

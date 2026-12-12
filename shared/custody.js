@@ -2,13 +2,14 @@
 // heavy crusher gates. All of a lane's gates hang on ONE button: while the
 // Keeper holds it the gates stay up, but their grip drains. The Runner holds
 // RUN to move. A gate that comes down on the Runner flattens them; a gate
-// that is already down just blocks the way. Roles swap at half time.
+// that is already down just blocks the way. Roles swap partway (by distance
+// or by the clock, whichever comes first).
 // Trios: one Runner, two Keepers who must BOTH hold (grip drains slower).
 import { makeRng } from './rng.js';
 
 export const CUSTODY = {
   duration: 50,
-  length: 66,
+  length: 92, // ~21 s of pure running; with the gates a good team needs ~35-45 s
   runMax: 4.4,
   accel: 18,
   decel: 26,
@@ -26,7 +27,8 @@ export const CUSTODY = {
   swapGraceMs: 1800, // wait this long at most for the runner to be clear of gates
 };
 
-/** Gates as [{x, w}], wider (longer to cross) later on; a few close doubles. */
+/** Gates as [{x, w}], wider (longer to cross) later on; a few close doubles,
+ *  and in the last stretch long "tunnels" that test the keeper's grip. */
 export function makeCourse(seed) {
   const rng = makeRng((seed ^ 0xc057) >>> 0);
   const gates = [];
@@ -34,10 +36,11 @@ export function makeCourse(seed) {
   let i = 0;
   while (x < CUSTODY.length - 5) {
     const k = x / CUSTODY.length;
-    const w = Math.round((0.9 + k * 1.5 + rng.range(-0.2, 0.3)) * 10) / 10;
+    const tunnel = k > 0.55 && i % 2 === 0;
+    const w = Math.round((tunnel ? rng.range(3.4, 4.4) : 0.9 + k * 1.5 + rng.range(-0.2, 0.3)) * 10) / 10;
     gates.push({ x: Math.round(x * 10) / 10, w });
     // a "double" every so often after the first third: a short gap, same hold
-    if (k > 0.33 && i % 3 === 1 && x + w + 1.6 + 1.2 < CUSTODY.length - 5) {
+    if (!tunnel && k > 0.33 && i % 3 === 1 && x + w + 1.6 + 1.2 < CUSTODY.length - 5) {
       const x2 = x + w + 1.6;
       const w2 = Math.round((0.8 + rng.range(0, 0.4)) * 10) / 10;
       gates.push({ x: Math.round(x2 * 10) / 10, w: w2 });

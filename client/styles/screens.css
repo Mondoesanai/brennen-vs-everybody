@@ -2203,3 +2203,89 @@ img.face {
     display: none;
   }
 }
+/* press-and-hold: a button that stays down while the ring fills */
+.demo-press .btn {
+  position: absolute;
+  width: 34px;
+  height: 22px;
+  margin-top: 14px;
+  border-radius: 50% / 40%;
+  background: var(--coral);
+  box-shadow: 0 6px 0 var(--coral-d);
+  animation: d-press-btn 2s var(--out) infinite;
+}
+.demo-press .ring {
+  position: absolute;
+  width: 54px;
+  height: 54px;
+  margin-top: 14px;
+  border-radius: 50%;
+  border: 3px solid var(--lime);
+  opacity: 0;
+  animation: d-press-ring 2s linear infinite;
+}
+.demo-press .finger {
+  margin-top: -14px;
+  margin-left: 8px;
+  animation: d-press-finger 2s var(--out) infinite;
+}
+@keyframes d-press-finger {
+  0%,
+  8% {
+    transform: translateY(-10px);
+  }
+  18%,
+  78% {
+    transform: translateY(2px);
+  }
+  90%,
+  100% {
+    transform: translateY(-10px);
+  }
+}
+@keyframes d-press-btn {
+  0%,
+  14% {
+    transform: translateY(0) scale(1, 1);
+    box-shadow: 0 6px 0 var(--coral-d);
+  }
+  20%,
+  78% {
+    transform: translateY(4px) scale(1.06, 0.8);
+    box-shadow: 0 2px 0 var(--coral-d);
+  }
+  86%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+    box-shadow: 0 6px 0 var(--coral-d);
+  }
+}
+@keyframes d-press-ring {
+  0%,
+  18% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  30% {
+    opacity: 1;
+  }
+  78% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  90%,
+  100% {
+    opacity: 0;
+    transform: scale(1.1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .demo-press .btn,
+  .demo-press .ring,
+  .demo-press .finger {
+    animation: none;
+  }
+  .demo-press .ring {
+    opacity: 1;
+  }
+}

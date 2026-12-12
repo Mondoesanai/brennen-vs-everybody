@@ -17,6 +17,9 @@ import { clock } from '../ui/util.js';
 const OPEN_Y = 2.05; // crusher bottom when fully lifted
 const BLOCK_H = 1.25;
 const LANE_W = 2.0;
+// the keeper's booth hovers above the crushers, a step behind the runner
+const BOOTH_Y = 4.25;
+const BOOTH_Z = -1.5;
 
 class CustodyScene extends BaseScene {
   constructor() {
@@ -154,7 +157,31 @@ export class CustodyClient {
   buildLane() {
     const sc = this.scene;
     const L = this.course.length;
-    sc.add(mesh(G.plane(400, 80), M('#160C48', { rough: 0.95 }), { x: L / 2, y: -0.02, rx: -Math.PI / 2, recv: true }));
+    sc.add(mesh(G.plane(400, 80), M('#160C48', { rough: 0.95 }), { x: L / 2, y: -0.62, rx: -Math.PI / 2, recv: true }));
+    // back wall: tall show panels with a pink rule and a string of marquee bulbs
+    const wallTex = canvasTexture(512, 256, (g, w, hh) => {
+      for (let i = 0; i < 4; i++) {
+        g.fillStyle = i % 2 ? '#2A1888' : '#221470';
+        g.fillRect((i * w) / 4, 0, w / 4, hh);
+        g.fillStyle = 'rgba(255,244,224,0.07)';
+        g.fillRect((i * w) / 4 + 6, 0, 4, hh);
+      }
+      g.fillStyle = 'rgba(255,143,184,0.35)';
+      g.fillRect(0, hh * 0.7, w, 8);
+      g.fillStyle = 'rgba(71,181,255,0.18)';
+      g.fillRect(0, hh * 0.7 + 14, w, 3);
+    });
+    wallTex.wrapS = THREE.RepeatWrapping;
+    wallTex.repeat.set((L + 80) / 10, 1);
+    sc.add(mesh(G.plane(L + 80, 9), new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.85 }), { x: L / 2, y: 3.9, z: -6.5 }));
+    const nb = Math.ceil((L + 80) / 1.3);
+    const bulbs = new THREE.InstancedMesh(G.sphere(12), basic('#FFE9B0'), nb);
+    const mtx = new THREE.Matrix4();
+    for (let i = 0; i < nb; i++) {
+      mtx.makeScale(0.09, 0.09, 0.09).setPosition(-40 + i * 1.3, 6.05, -6.4);
+      bulbs.setMatrixAt(i, mtx);
+    }
+    sc.add(bulbs);
     const laneTex = canvasTexture(512, 64, (g, w, hh) => {
       for (let i = 0; i < 8; i++) {
         g.fillStyle = i % 2 ? '#3446E8' : '#2B38C9';
@@ -165,7 +192,26 @@ export class CustodyClient {
     });
     laneTex.wrapS = THREE.RepeatWrapping;
     laneTex.repeat.set((L + 12) / 4, 1);
-    sc.add(mesh(G.box(L + 12, 0.24, LANE_W), new THREE.MeshStandardMaterial({ map: laneTex, roughness: 0.5 }), { x: L / 2, y: -0.12, recv: true }));
+    sc.add(mesh(G.box(L + 12, 0.62, LANE_W), new THREE.MeshStandardMaterial({ map: laneTex, roughness: 0.5 }), { x: L / 2, y: -0.31, recv: true }));
+    // raised-stage front skirt: coral with a row of warm bulbs
+    const skirtTex = canvasTexture(256, 64, (g, w, hh) => {
+      g.fillStyle = '#E5503C';
+      g.fillRect(0, 0, w, hh);
+      g.fillStyle = '#FF6B57';
+      g.fillRect(0, 0, w, hh * 0.18);
+      for (let i = 0; i < 4; i++) {
+        const cx = (i + 0.5) * (w / 4);
+        const gr = g.createRadialGradient(cx, hh * 0.58, 2, cx, hh * 0.58, 16);
+        gr.addColorStop(0, '#FFF4E0');
+        gr.addColorStop(0.45, '#FFD27A');
+        gr.addColorStop(1, 'rgba(255,194,61,0)');
+        g.fillStyle = gr;
+        g.fillRect(cx - 18, hh * 0.58 - 18, 36, 36);
+      }
+    });
+    skirtTex.wrapS = THREE.RepeatWrapping;
+    skirtTex.repeat.set((L + 12) / 2.4, 1);
+    sc.add(mesh(G.plane(L + 12, 0.6), new THREE.MeshBasicMaterial({ map: skirtTex, toneMapped: false }), { x: L / 2, y: -0.32, z: LANE_W / 2 + 0.005 }));
     for (const z of [-LANE_W / 2 - 0.06, LANE_W / 2 + 0.06]) sc.add(mesh(G.box(L + 12, 0.14, 0.12), M('#FFF4E0', { rough: 0.35 }), { x: L / 2, y: 0.02, z }));
     // start + finish
     sc.add(mesh(G.box(0.18, 0.02, LANE_W), basic('#C5F23A'), { x: 0, y: 0.012 }));
@@ -183,7 +229,8 @@ export class CustodyClient {
     sc.add(arch);
     // gates: posts + beam + a chained crusher block
     const postMat = M('#FFF4E0', { rough: 0.35 });
-    const chainMat = M('#BFE6FF', { rough: 0.25, metal: 0.6 });
+    const chainMat = new THREE.MeshStandardMaterial({ color: '#BFE6FF', roughness: 0.25, metalness: 0.6, emissive: new THREE.Color('#C5F23A'), emissiveIntensity: 0 });
+    this.chainMat = chainMat;
     this.gates = this.course.gates.map((gt, i) => {
       const g = new THREE.Group();
       g.position.x = gt.x + gt.w / 2;
@@ -229,13 +276,13 @@ export class CustodyClient {
     this.buttons = [];
     for (let k = 0; k < Math.min(2, keepersN); k++) {
       const bx = keepersN >= 2 ? (k ? 0.55 : -0.55) : 0.35;
-      const base = mesh(G.cyl(0.26, 0.3, 0.14, 24), M('#FFF4E0', { rough: 0.3 }), { x: bx, y: 0.2, z: 0.2, cast: true });
-      const cap = mesh(G.hemi(), M('#FF4B3A', { rough: 0.25 }), { x: bx, y: 0.26, z: 0.2, sx: 0.22, sy: 0.16, sz: 0.22, cast: true });
-      const ring = mesh(G.torus(0.33, 0.035, Math.PI * 2, 40), basic('#C5F23A'), { x: bx, y: 0.2, z: 0.2, rx: Math.PI / 2 });
+      const base = mesh(G.cyl(0.36, 0.42, 0.18, 28), M('#FFF4E0', { rough: 0.3 }), { x: bx, y: 0.22, z: 0.3, cast: true });
+      const cap = mesh(G.hemi(), M('#FF4B3A', { rough: 0.25, emissive: '#FF4B3A', ei: 0.25 }), { x: bx, y: 0.3, z: 0.3, sx: 0.3, sy: 0.2, sz: 0.3, cast: true });
+      const ring = mesh(G.torus(0.46, 0.045, Math.PI * 2, 44), basic('#C5F23A'), { x: bx, y: 0.24, z: 0.3, rx: Math.PI / 2 });
       booth.add(base, cap, ring);
       this.buttons.push({ cap, ring, bx, press: 0 });
     }
-    booth.position.set(-1.6, 2.6, -1.9);
+    booth.position.set(-0.8, BOOTH_Y, BOOTH_Z);
     this.scene.add(booth);
     this.booth = booth;
   }
@@ -267,10 +314,12 @@ export class CustodyClient {
     const fr = this.freeRect();
     const box = { l: fr.l + 6, t: fr.t + 6, r: fr.r - 6, b: fr.b - 6 };
     if (box.r - box.l < 80 || box.b - box.t < 80) return;
-    const portrait = (box.r - box.l) / (box.b - box.t) < 0.9;
-    const half = portrait ? 3.4 : 6.2;
-    const elev = THREE.MathUtils.degToRad(portrait ? 16 : 12);
+    // phones see a short stretch of lane (the next gate); PCs see two or three
+    const phone = W / H < 0.9 || W < 700;
+    const half = phone ? 2.7 : 6.2;
+    const elev = THREE.MathUtils.degToRad(phone ? 15 : 12);
     this.camCfg = { half, elev, box, W, H };
+    if (this.hud?.dock) this.hud.hud.style.setProperty('--dock-h', `${this.hud.dock.offsetHeight}px`);
     this.placeCamera(this.camX, true);
     this.sc.labels.setClip({ top: fr.t + 2, right: W - fr.r, bottom: H - fr.b });
   }
@@ -282,7 +331,7 @@ export class CustodyClient {
     const dir = new THREE.Vector3(0, Math.sin(c.elev), Math.cos(c.elev));
     const target = new THREE.Vector3(cx, 1.45, -0.3);
     if (solve || !this.camD) {
-      const pts = [new THREE.Vector3(-c.half, 0, 1.2), new THREE.Vector3(c.half, 0, 1.2), new THREE.Vector3(-c.half, 3.6, -1.2), new THREE.Vector3(c.half, 3.6, -1.2), new THREE.Vector3(-c.half, 3.9, -2.4)];
+      const pts = [new THREE.Vector3(-c.half, -0.45, 1.2), new THREE.Vector3(c.half, -0.45, 1.2), new THREE.Vector3(-c.half, 3.6, -1.2), new THREE.Vector3(c.half, 3.6, -1.2), new THREE.Vector3(-c.half * 0.6, BOOTH_Y + 1.75, BOOTH_Z)];
       let off = { x: (c.box.l + c.box.r) / 2 - c.W / 2, y: (c.box.t + c.box.b) / 2 - c.H / 2 };
       const v = new THREE.Vector3();
       const t0 = new THREE.Vector3(0, 1.45, -0.3);
@@ -320,6 +369,9 @@ export class CustodyClient {
       }
       this.camD = D;
       this.camOff = off;
+      // fog starts behind the action, whatever distance the fit chose
+      this.sc.scene.fog.near = D + 4;
+      this.sc.scene.fog.far = D + 30;
     }
     cam.position.copy(target).addScaledVector(dir, this.camD);
     cam.lookAt(target);
@@ -446,7 +498,7 @@ export class CustodyClient {
     const time = h('span', { class: 'chip cu-time display' });
     const role = h('span', { class: 'chip cu-role' });
     const top = h('div', { class: 'cu-top', 'data-topbar': '' }, time, h('span', { class: 'cu-title display', text: 'BUTTON CUSTODY' }), role);
-    const track = h('div', { class: 'cu-track' }, h('div', { class: 'cu-rail' }), h('div', { class: 'cu-gates' }), h('div', { class: 'cu-dots' }));
+    const track = h('div', { class: 'cu-track', 'data-topbar': '' }, h('div', { class: 'cu-rail' }), h('div', { class: 'cu-gates' }), h('div', { class: 'cu-dots' }));
     const status = h('div', { class: 'cu-status display' });
     const toast = h('div', { class: 'cu-toast' }, h('p', { class: 'cut-big display' }), h('p', { class: 'cut-sub' }));
     const fx = h('div', { class: 'ar-fx' });
@@ -686,12 +738,15 @@ export class CustodyClient {
         G0.block.position.x = Math.sin(t * 60) * 0.03 * G0.shake;
       }
     }
+    // the chains light up while somebody is holding the button
+    const lit = (v.hold || []).some(Boolean) ? 1 : 0;
+    this.chainMat.emissiveIntensity += (lit * 0.9 - this.chainMat.emissiveIntensity) * (1 - Math.exp(-14 * dt));
     if (this.gates.length && v.rh < 0.08 && v.prevH >= 0.08) sfx.thud();
     v.prevH = v.rh;
     // runner + keepers
     const runner = this.runnerOf(ti);
     const keepers = this.keepersOf(ti);
-    const boothTarget = new THREE.Vector3(v.rx - 1.9, 2.55 + Math.sin(t * 1.8) * 0.06, -2.0);
+    const boothTarget = new THREE.Vector3(v.rx - 0.8, BOOTH_Y + Math.sin(t * 1.8) * 0.06, BOOTH_Z);
     this.booth.position.lerp(boothTarget, 1 - Math.exp(-6 * dt));
     for (const en of this.ents.values()) {
       const isRunner = en.id === runner;
@@ -718,7 +773,7 @@ export class CustodyClient {
         else en.ch.setState(Math.abs((this.nextGate(v.rx)?.x ?? 99) - v.rx) < 1.8 ? 'surprised' : 'idle');
         if (b) {
           b.press += ((pressing ? 1 : 0) - b.press) * (1 - Math.exp(-30 * dt));
-          b.cap.scale.y = 0.16 * (1 - b.press * 0.55);
+          b.cap.scale.y = 0.2 * (1 - b.press * 0.55);
           const g = v.grip?.[k] ?? 1;
           b.ring.scale.setScalar(0.55 + g * 0.45);
           b.ring.material = g < 0.3 ? basic('#FF6B57') : basic('#C5F23A');

@@ -82,7 +82,7 @@ async function installBot(c, skill = 0.8) {
       const g = app.game;
       if (!g) return;
       const now = performance.now();
-      if (g.constructor.name === 'RaceClient' || g.course) {
+      if (g.constructor.name === 'RaceClient' || g.course?.obstacles) {
         if (!g.pred) return;
         const ob = g.course.obstacles.find((o) => o.d > g.pred.d);
         if (ob && now - lastAct > 700) {
@@ -312,19 +312,18 @@ async function playRound(r, { shots = true } = {}) {
     await shot(host, 'custody-play-a');
     if (runnerPhone) await shot(runnerPhone, 'custody-runner');
     if (keeperPhone) await shot(keeperPhone, 'custody-keeper');
-    const squash = await host.page.waitForFunction(() => document.querySelector('.cu-toast.on.bad'), null, { timeout: 15000, polling: 60 }).then(() => true).catch(() => false);
+    const squash = await host.page.waitForFunction(() => document.querySelector('.cu-toast.on.bad'), null, { timeout: 6000, polling: 60 }).then(() => true).catch(() => false);
     if (squash) {
       await wait(120);
       await shot(host, 'custody-squash');
     }
-    const swapped = await bren.page.waitForFunction(() => (window.__app?.game?.view?.[window.__app.game.myTeamIdx()]?.rot || 0) >= 1, null, { timeout: 30000, polling: 100 }).then(() => true).catch(() => false);
+    const swapped = await bren.page.waitForFunction(() => (window.__app?.game?.view?.[window.__app.game.myTeamIdx()]?.rot || 0) >= 1, null, { timeout: 14000, polling: 100 }).then(() => true).catch(() => false);
     if (swapped) {
       await wait(1800);
       await shot(bren, 'custody-swapped');
       await shot(host, 'custody-swapped');
     }
-    await wait(6000);
-    await shot(clients[2], 'custody-play-b');
+    if ((await phaseOf(host)) === 'play') await shot(clients[2], 'custody-play-b');
   } else if (shots && game === 'pass') {
     await wait(1500);
     await shot(host, 'pass-play-a');

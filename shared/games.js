@@ -175,11 +175,11 @@ export const GAMES = {
     pairPrompt: 'Pick someone to hold your life in their hands. Literally, a button.',
     duration: 50,
     howto: {
-      role: 'One of you runs. The other holds the button that keeps the gates up. You swap at half time.',
+      role: 'One of you runs. The other holds the button that keeps the gates up. Then you swap.',
       goal: 'Get the runner to the end of the lane. Talk to each other.',
       phone: [
-        { icon: 'hold', text: 'Runner: hold RUN to move' },
-        { icon: 'hold', text: 'Keeper: hold the button to lift the gates' },
+        { icon: 'press', text: 'Runner: hold RUN to move' },
+        { icon: 'press', text: 'Keeper: hold HOLD to lift the gates' },
       ],
       pc: [
         { icon: 'key', key: '→ / D', text: 'Runner: hold to run' },
