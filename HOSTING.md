@@ -26,3 +26,7 @@ Things to know about the free plan:
 ## Sound credits
 
 The music is by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0. The full list of music and sounds, with licences, is in the game under **Settings → Music & sound credits**, and in `client/audio/manifest.json`.
+
+## The gift message
+
+The "One more thing, Brennan" message shows once, the first time Brennan plays. If you run a test game where someone joins as Brennan, the message gets used up. **Double-click `RESET GIFT MESSAGE.bat`** afterwards and it will show again.

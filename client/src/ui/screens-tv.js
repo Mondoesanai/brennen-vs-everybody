@@ -72,7 +72,7 @@ export function tvHomeScreen(app) {
       h('p', { class: 'eyebrow', text: 'This screen is the stage' }),
       h('h1', { class: 'display tvm-home-title', text: 'EVERYONE PLAYS ON THEIR PHONE.' }),
       h('p', { class: 'tvm-home-sub', text: 'Put this on the TV. Phones scan the code to join. Music and the crowd play from here.' }),
-      btn(`${(app.giftStarName || 'Brennan').toUpperCase()} VS. EVERYBODY`, { variant: 'coral', big: true, block: true, icon: icon('crown'), onClick: () => create('gift') }),
+      btn(`START THE SHOW: ${(app.giftStarName || 'Brennan').toUpperCase()} IS THE STAR`, { variant: 'coral', big: true, block: true, icon: icon('crown'), onClick: () => create('gift') }),
       btn('NEW GROUP (ANYONE CAN BE THE STAR)', { variant: 'ink', block: true, onClick: () => create('group') }),
     ),
   );
