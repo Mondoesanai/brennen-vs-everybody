@@ -6,6 +6,7 @@ import { ArenaGame } from './arena.js';
 import { PassGame } from './pass.js';
 import { TrustGame } from './trust.js';
 import { CustodyGame } from './custody.js';
+import { StackGame } from './stack.js';
 
 const REGISTRY = {
   race: RaceGame,
@@ -16,6 +17,7 @@ const REGISTRY = {
   pass: PassGame,
   trust: TrustGame,
   custody: CustodyGame,
+  stack: StackGame,
 };
 
 // Games that are fully implemented. Matches only schedule these, so the

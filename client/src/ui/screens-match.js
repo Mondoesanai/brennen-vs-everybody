@@ -10,6 +10,7 @@ import { demo } from './demos.js';
 import { GAMES, PRODUCER } from '../../../shared/games.js';
 import { fmtPoints } from '../../../shared/scoring.js';
 import { practiceFor } from '../games/index.js';
+import { alibiSummary } from '../games/stack.js';
 
 const fmt = fmtPoints;
 const signed = (n) => (n < 0 ? `−${fmt(-n)}` : `+${fmt(n)}`);
@@ -447,7 +448,7 @@ export function resultsScreen(app) {
     { class: 'you-card paper' },
     h('p', { class: 'eyebrow ink', text: `${g.title} · results` }),
     h('div', { class: 'you-pts display' + (mine.total < 0 ? ' neg' : ''), text: signed(mine.total) }),
-    h('p', { class: 'you-detail' }, myRow?.rank ? `${ordinal(myRow.rank)} place` : myRow && !myRow.valid ? 'No result recorded' : '', mine.deal ? h('span', { class: 'deal-tag', text: ` +${fmt(mine.deal)} secret deal` }) : null, mine.bonus ? h('span', { class: 'bonus-tag' + (mine.bonus < 0 ? ' neg' : ''), text: ` ${signed(mine.bonus)} ${r.game === 'trust' ? 'Trust Account' : 'bonus'}` }) : null),
+    h('p', { class: 'you-detail' }, myRow?.rank ? `${ordinal(myRow.rank)} place` : myRow && !myRow.valid ? 'No result recorded' : '', mine.deal ? h('span', { class: 'deal-tag', text: ` +${fmt(mine.deal)} secret deal` }) : null, mine.bonus ? h('span', { class: 'bonus-tag' + (mine.bonus < 0 ? ' neg' : ''), text: ` ${signed(mine.bonus)} ${r.game === 'trust' ? 'Trust Account' : r.game === 'stack' ? 'secret alibi' : 'bonus'}` }) : null),
   );
 
   // ranking rows
@@ -507,7 +508,7 @@ export function resultsScreen(app) {
   const reactBar = reactions(app);
   const hostNext = app.isHost ? h('button', { class: 'linkbtn tiny host-next', text: 'Next →', onclick: () => send({ t: 'host', a: 'skip' }) }) : null;
 
-  const roundPanel = r.game === 'trust' ? trustSummary(app, r) : rows;
+  const roundPanel = r.game === 'trust' ? trustSummary(app, r) : r.game === 'stack' ? h('div', {}, rows, alibiSummary(app, r)) : rows;
   body.append(youCard, gap, receipts, h('div', { class: 'results-cols' }, h('div', { class: 'panel results-panel' }, h('p', { class: 'eyebrow', text: 'This round' }), roundPanel), h('div', { class: 'panel results-panel' }, h('p', { class: 'eyebrow', text: 'Overall' }), board)), reactBar, hostNext);
 
   // stage acting from real results

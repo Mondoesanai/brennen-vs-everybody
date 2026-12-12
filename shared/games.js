@@ -2,11 +2,11 @@
 // Copy uses {star} for the featured contestant's name so the New Group flow
 // can substitute any name.
 
-export const GAME_IDS = ['race', 'signal', 'maze', 'pack', 'pass', 'custody', 'arena', 'trust'];
+export const GAME_IDS = ['race', 'signal', 'maze', 'pack', 'pass', 'custody', 'stack', 'arena', 'trust'];
 /** The closing twist after the arena (host can switch it off). */
 export const FINALE = 'trust';
 // Later matches draw four of these, then the arena.
-export const REGULAR_GAMES = ['race', 'signal', 'maze', 'pack', 'pass', 'custody'];
+export const REGULAR_GAMES = ['race', 'signal', 'maze', 'pack', 'pass', 'custody', 'stack'];
 export const FIRST_MATCH_ORDER = ['race', 'signal', 'maze', 'pack', 'arena'];
 
 export const PHASE_TIMES = {
@@ -191,6 +191,36 @@ export const GAMES = {
     deal: {
       offers: [
         { tier: 1, cost: 1, reward: 300, text: 'Let go of the button while your partner is under a gate.', short: 'DROP THE GATE', predicate: 'custody_drop', flavor: 'Your partner has been told you have an excellent grip.' },
+      ],
+    },
+  },
+  stack: {
+    id: 'stack',
+    title: 'Stack Your Alibi',
+    short: 'Alibi',
+    number: 9,
+    pairing: true,
+    pairPrompt: 'Pick someone to build an alibi with. You will each have your own reasons.',
+    duration: 52,
+    howto: {
+      role: 'You share ONE pile of awkward props. You each have a SECRET alibi.',
+      goal: 'Stack the tallest tower on the plinth. Your secret alibi pays you extra.',
+      phone: [
+        { icon: 'hold', text: 'Hold to grab, drag to carry' },
+        { icon: 'tap', text: '↺ ↻ turns it' },
+        { icon: 'flick', text: 'Flick to shove' },
+      ],
+      pc: [
+        { icon: 'mouse', text: 'Click and drag to carry' },
+        { icon: 'key', key: 'Q / E', text: 'Turn what you are holding' },
+        { icon: 'flick', text: 'Fling to shove' },
+      ],
+      penalty: 'At the buzzer every hand lets go. Only what still stands two seconds later counts.',
+      scoring: 'Teams ranked on tower height. A secret alibi that holds: +200 for you.',
+    },
+    deal: {
+      offers: [
+        { tier: 1, cost: 1, reward: 300, text: 'Break the expensive vase. Fling it hard. It has to be your hands.', short: 'BREAK THE VASE', predicate: 'stack_vase', flavor: 'The vase is insured. Your partner is not.' },
       ],
     },
   },

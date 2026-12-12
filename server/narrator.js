@@ -4,6 +4,7 @@
 // subject of more than one, so attention is spread around.
 import { GAMES } from '../shared/games.js';
 import { fmtPoints } from '../shared/scoring.js';
+import { fmtMetres } from '../shared/stack.js';
 
 const pick = (arr, seed) => arr[Math.abs(seed) % arr.length];
 
@@ -18,6 +19,7 @@ export function introLine(room, gid) {
     arena: [`Everybody versus ${star}. Bring something.`, `${star} has been powered up. This was not a fair decision.`],
     trust: [`One more thing. ${star} has to trust somebody.`, `The Trust Account is open. Friendship is about to have a price.`],
     pass: [`Something is ticking. It is not yours for long, if you're quick.`, `Every problem is somebody else's problem. Briefly.`],
+    stack: [`Build a tower together. Each of you has an alibi. They are not the same alibi.`, `Stack it tall. Keep your story straight. Mind the vase.`],
     custody: [`One of you runs. One of you holds a button. The button holds the gate. Choose carefully.`, `Your life is in your partner's hands. Specifically, their thumb.`],
   };
   const arr = lines[gid] || ['Next challenge.'];
@@ -48,6 +50,7 @@ export function buildReceipts(room, { gid, res, ranked, dealOutcome, dealEvidenc
         pack: () => `${star}'s portrait made the trip. ${name(rec)} has been paid for their packing services.`,
         race: () => `${name(rec)} finished behind ${name(d?.rivalId)}. ${star} has financed a competitor.`,
         pass: () => `${name(rec)} threw the problem at ${name(d?.rivalId)} ${numberWord(dealEvidence?.passes) || 'several'} times. ${star} paid for every throw.`,
+        stack: () => `The vase was worth $40,000. The last hands on it belonged to ${name(dealEvidence?.by || rec)}. ${star} is covering the damage.`,
         custody: () => `The gate was in ${name(rec)}'s custody. ${name(dealEvidence?.victim || partner)} was under it. ${name(rec)}'s grip was fine.`,
       };
       add(100, [rec, ...partners], (lines[gid] || (() => `${name(rec)} took ${fmtPoints(dealOutcome.reward)} points from ${star}.`))(), 'betrayal');
@@ -161,6 +164,33 @@ export function buildReceipts(room, { gid, res, ranked, dealOutcome, dealEvidenc
     if (slipTop && slipTop[1] >= 2) add(30, [slipTop[0]], `${name(slipTop[0])}'s grip gave out ${numberWord(slipTop[1]) || slipTop[1]} times. Hold less, more often.`);
     if (hl.fastest) add(46, hl.fastest, `${hl.fastest.map(name).join(' and ')} made it to the end first. Excellent custody.`, 'praise');
     for (const ids of (hl.clean || []).slice(0, 1)) if (!hl.fastest || ids.join() !== hl.fastest.join()) add(40, ids, `${ids.map(name).join(' and ')} got through without a single flattening. An honest team. Somebody check the settings.`, 'praise');
+  }
+
+  if (gid === 'stack') {
+    const paidRec = dealOutcome?.status === 'paid' ? dealOutcome.recipientId : null;
+    const names = (ids) => ids.map(name).join(' and ');
+    const alibis = hl.alibis || [];
+    for (const t of hl.teams || []) {
+      // a vase break nobody was paid for is an accident until proven otherwise
+      if (t.vase && !(paidRec && t.ids.includes(paidRec))) {
+        if (t.vase.by) add(52, [t.vase.by], pick([`${name(t.vase.by)} was the last to touch the vase. It was an accident. Probably.`, `The vase did not survive ${name(t.vase.by)}. Nobody paid for that one.`], seed), 'roast');
+        else add(30, t.ids, `The vase fell on its own. Nobody is under suspicion. Officially.`, 'info');
+      }
+      if (t.buzzer != null && t.buzzer - t.height >= 60) add(60, t.ids, `${names(t.ids)} had ${fmtMetres(t.buzzer)} at the buzzer. Two seconds later: ${fmtMetres(t.height)}.`);
+      else if (t.collapses >= 2) add(30, t.ids, `${names(t.ids)}'s tower fell ${numberWord(t.collapses) || t.collapses} times. Every alibi has a few holes.`);
+      if (t.count < 2) add(28, t.ids, `${names(t.ids)} brought nothing to Exhibit A. No tower, no alibi.`);
+      const mine = alibis.filter((a) => t.ids.includes(a.id));
+      const held = mine.filter((a) => a.ok);
+      const failed = mine.filter((a) => !a.ok);
+      if (held.length && failed.length) {
+        const [a, b] = [held[0], failed[0]];
+        add(56, [a.id, b.id], `${name(a.id)}'s story: ${a.short}. ${name(b.id)}'s story: ${b.short}. Same tower. Only one story held up.`);
+      } else if (mine.length >= 2 && held.length === mine.length) add(44, t.ids, `${names(t.ids)} kept every story straight. Same tower, different alibis.`, 'praise');
+    }
+    if (hl.tallest) {
+      const t = (hl.teams || []).find((x) => x.ids.join() === hl.tallest.join());
+      if (t) add(20, t.ids, `${names(t.ids)} built ${fmtMetres(t.height)} on Exhibit A. The tallest alibi in the room.`, 'praise');
+    }
   }
 
   if (gid === 'trust' && hl.trust?.partner) {
