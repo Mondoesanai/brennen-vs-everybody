@@ -14,7 +14,7 @@ import { practiceFor } from '../games/index.js';
 import { alibiSummary } from '../games/stack.js';
 
 const fmt = fmtPoints;
-const signed = (n) => (n < 0 ? `−${fmt(-n)}` : `+${fmt(n)}`);
+const signed = (n) => (n < 0 ? `−${fmt(-n)}` : n > 0 ? `+${fmt(n)}` : '0');
 /** "3/5" for the games; the finale twist is labelled on its own. */
 function roundLabel(m) {
   const g = GAMES[m.game];
@@ -698,11 +698,14 @@ function winnerStamp(app, r, delay = 0) {
     el.style.visibility = 'hidden';
     setTimeout(() => (el.style.visibility = ''), delay);
   }
+  // The finale already did two drumrolls on stage: its stamp is a quick recap.
+  const quick = r.game === 'trust';
+  const goneAt = quick ? 2600 : STAMP_MS + 1400;
   if (app.reduced) {
     el.classList.add('landed');
     later(() => el.classList.add('gone'), 1800);
   } else {
-    later(() => crowd.drumroll(), 0);
+    if (!quick) later(() => crowd.drumroll(), 0);
     later(() => {
       el.classList.add('landed');
       haptic(iWon ? [30, 40, 30, 40, 60] : 20);
@@ -716,10 +719,10 @@ function winnerStamp(app, r, delay = 0) {
       }
       if (iWon) sfx.fanfare();
       else sfx.thud();
-    }, 1500);
-    later(() => el.classList.add('gone'), STAMP_MS + 1400);
+    }, quick ? 80 : 1500);
+    later(() => el.classList.add('gone'), goneAt);
   }
-  later(() => el.remove(), STAMP_MS + 2100);
+  later(() => el.remove(), goneAt + 700);
   return { el };
 }
 

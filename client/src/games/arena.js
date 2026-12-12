@@ -1846,7 +1846,11 @@ export class ArenaClient {
     for (const f of this.floaters) {
       const a = (performance.now() - f.born) / 900;
       v.set(wx(f.x), f.h + a * 0.8, wz(f.y)).project(cam);
-      f.el.style.transform = `translate3d(${((v.x * 0.5 + 0.5) * W).toFixed(1)}px, ${((-v.y * 0.5 + 0.5) * H).toFixed(1)}px, 0) translate(-50%, -50%)`;
+      // keep the whole word on screen (half its width from either edge)
+      const half = (f.w ??= f.el.offsetWidth / 2 || 60);
+      const px = Math.min(W - half - 6, Math.max(half + 6, (v.x * 0.5 + 0.5) * W));
+      const py = Math.min(H - 40, Math.max(40, (-v.y * 0.5 + 0.5) * H));
+      f.el.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) translate(-50%, -50%)`;
     }
     // off-screen pointer to the star (challengers) or nearest challenger (star)
     let target = null;

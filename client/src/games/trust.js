@@ -1,7 +1,10 @@
 // The Trust Account — client. A toy vault on stage, the star and his chosen
 // partner on pedestals with face-down cards over their heads, and everyone
 // else on the bleachers. Choices only exist on the server until the reveal;
-// this file draws locks, flips cards and throws coins.
+// this file draws locks, flips cards, throws coins and runs the show.
+//
+// Every device always shows ONE plain instruction for its role, and each
+// button carries a tiny "who gets what" picture instead of a paragraph.
 import * as THREE from 'three';
 import { BaseScene, setScene } from '../render/engine.js';
 import { G, M, basic, mesh, canvasTexture } from '../render/kit.js';
@@ -13,19 +16,38 @@ import { TRUST, trustPayoff } from '../../../shared/trust.js';
 import { fmtPoints } from '../../../shared/scoring.js';
 import { send, serverNow } from '../net.js';
 import { h, btn, setText } from '../ui/dom.js';
-import { sfx, haptic } from '../audio.js';
+import { sfx, crowd, music, haptic } from '../audio.js';
 import { clock } from '../ui/util.js';
 
 const fmt = fmtPoints;
-const signed = (n) => (n > 0 ? `+${fmt(n)}` : n < 0 ? `−${fmt(-n)}` : '±0');
+const signed = (n) => (n > 0 ? `+${fmt(n)}` : n < 0 ? `−${fmt(-n)}` : '0');
+const tone = (n) => (n > 0 ? 'pos' : n < 0 ? 'neg' : 'zero');
 const STAR_POS = new THREE.Vector3(-1.75, 0, 0.95);
 const PART_POS = new THREE.Vector3(1.75, 0, 0.95);
 const CHOICE = {
-  trust: { label: 'TRUST', bg: '#FFC23D', ink: '#1B1147', icon: 'heart' },
-  protect: { label: 'PROTECT', bg: '#47B5FF', ink: '#1B1147', icon: 'shield' },
-  help: { label: 'HELP', bg: '#C5F23A', ink: '#1B1147', icon: 'hands' },
-  steal: { label: 'STEAL', bg: '#FF6B57', ink: '#FFF4E0', icon: 'bag' },
+  trust: { label: 'TRUST', verb: 'TRUSTS', bg: '#FFC23D', ink: '#1B1147', icon: 'heart' },
+  protect: { label: 'PROTECT', verb: 'PROTECTS', bg: '#47B5FF', ink: '#1B1147', icon: 'shield' },
+  help: { label: 'HELP', verb: 'HELPS', bg: '#C5F23A', ink: '#1B1147', icon: 'hands' },
+  steal: { label: 'STEAL', verb: 'STEALS', bg: '#FF6B57', ink: '#FFF4E0', icon: 'bag' },
 };
+// one word for each of the four endings
+const PUNCH = { split: 'SPLIT IT', stolen: 'ROBBED!', safe: 'SAFE', caught: 'CAUGHT!' };
+
+// The reveal, in ms from the moment both choices are in. The server's reveal
+// step is REVEAL_MS (11 s) in server/games/trust.js; fast mode scales it down.
+const REVEAL_BASE = 11000;
+const BEAT = { roll: 0, starTease: 1700, starFlip: 2500, partTease: 3900, partFlip: 5500, payout: 6900, called: 8400 };
+
+// Small inline icons (static, trusted markup).
+const SVG = {
+  heart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 21.2s-8.6-5.1-9.9-10.6C1.2 6.8 3.7 4 6.9 4c2.2 0 3.9 1.3 5.1 3.1C13.2 5.3 14.9 4 17.1 4c3.2 0 5.7 2.8 4.8 6.6-1.3 5.5-9.9 10.6-9.9 10.6z"/></svg>',
+  shield: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.2l8.4 3.1v6.1c0 5.3-3.6 9.3-8.4 10.9-4.8-1.6-8.4-5.6-8.4-10.9V5.3z"/></svg>',
+  hands: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle fill="currentColor" cx="8.6" cy="13.6" r="6"/><circle fill="currentColor" opacity=".7" cx="15.6" cy="10" r="6"/></svg>',
+  bag: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8.4 2.6h7.2l-2 4h-3.2z"/><path fill="currentColor" d="M12 7.4c-5.2 0-8.4 4.9-8.4 8.8 0 3.6 3.2 5.4 8.4 5.4s8.4-1.8 8.4-5.4c0-3.9-3.2-8.8-8.4-8.8z"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect fill="currentColor" x="4.5" y="10" width="15" height="11.5" rx="2.6"/><path d="M8 10.5V7.6a4 4 0 0 1 8 0v2.9" fill="none" stroke="currentColor" stroke-width="2.8"/></svg>',
+  eye: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle fill="currentColor" cx="12" cy="12" r="2.8"/><path stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M4 20L20 4"/></svg>',
+};
+const icon = (name, cls = '') => h('span', { class: `tr-ico ${cls}`, html: SVG[name] || '' });
 
 class TrustScene extends BaseScene {
   constructor() {
@@ -33,7 +55,8 @@ class TrustScene extends BaseScene {
     const sc = this.scene;
     sc.background = new THREE.Color('#170D4F');
     sc.fog = new THREE.Fog('#170D4F', 18, 42);
-    sc.add(new THREE.HemisphereLight('#E2D6FF', '#2A1670', 0.9));
+    this.hemi = new THREE.HemisphereLight('#E2D6FF', '#2A1670', 0.9);
+    sc.add(this.hemi);
     const sun = new THREE.DirectionalLight('#FFE9D2', 2.2);
     sun.position.set(-4, 10, 9);
     sun.castShadow = true;
@@ -46,6 +69,10 @@ class TrustScene extends BaseScene {
     rim.position.set(6, 5, -8);
     sc.add(rim);
     this.sun = sun;
+    this.rim = rim;
+    // 0 = full stage lights, 1 = the drumroll dim
+    this.dim = 0;
+    this.dimT = 0;
     this.camera.fov = 32;
     this.labels = new Labels('trust');
     this.labels.offsetY = 0.5;
@@ -59,6 +86,12 @@ class TrustScene extends BaseScene {
   }
   onQuality(q) {
     if (q === 'low') this.sun.castShadow = false;
+  }
+  lights(dt) {
+    this.dim += (this.dimT - this.dim) * Math.min(1, dt * 4);
+    this.hemi.intensity = 0.9 * (1 - 0.62 * this.dim);
+    this.sun.intensity = 2.2 * (1 - 0.7 * this.dim);
+    this.rim.intensity = 0.8 * (1 - 0.5 * this.dim);
   }
 }
 
@@ -174,6 +207,12 @@ class FlipCard {
     this.flipV = 0;
     this.target = 0;
     this.pop = 0;
+    // the pre-flip jitter: 0 still, 1 rattling
+    this.shake = 0;
+    this.shakeHold = 0;
+    // resting size: the empty pedestal's "?" is a small hint, a principal's card is full size
+    this.base = 1;
+    this.baseT = 1;
     this.group.visible = false;
   }
   setFront(kind) {
@@ -187,6 +226,8 @@ class FlipCard {
     drawCard(this.back.image.getContext('2d'), 400, 520, kind);
     this.back.needsUpdate = true;
     this.target = 1;
+    this.shakeHold = 0;
+    this.pop = 1;
     if (instant) this.flip = 1;
   }
   update(dt, t) {
@@ -196,9 +237,11 @@ class FlipCard {
     this.flipV += ((this.target - this.flip) * k - this.flipV * d) * dt;
     this.flip += this.flipV * dt;
     this.pop = Math.max(0, this.pop - dt * 3);
+    this.shake += (this.shakeHold - this.shake) * Math.min(1, dt * 7);
     this.group.rotation.y = this.flip * Math.PI;
-    this.group.rotation.z = Math.sin(t * 1.6) * 0.03;
-    const s = 1 + this.pop * 0.18 + Math.max(0, Math.sin(this.flip * Math.PI)) * 0.12;
+    this.group.rotation.z = Math.sin(t * 1.6) * 0.03 + Math.sin(t * 43) * 0.11 * this.shake;
+    this.base += (this.baseT - this.base) * Math.min(1, dt * 9);
+    const s = this.base * (1 + this.pop * 0.22 + Math.max(0, Math.sin(this.flip * Math.PI)) * 0.14 + this.shake * 0.08);
     this.group.scale.setScalar(s);
   }
 }
@@ -218,6 +261,8 @@ export class TrustClient {
     this.reveal = null;
     this.coins = [];
     this.floaters = [];
+    this.tickSec = null;
+    this.ducked = false;
     this.sparks = new Sparks(this.scene, 300);
     this.onKey = this.onKey.bind(this);
     window.addEventListener('keydown', this.onKey);
@@ -245,6 +290,12 @@ export class TrustClient {
   }
   step() {
     return this.snap?.step || 'pick';
+  }
+  /** Display names: the star, and the partner ("YOU" on the partner's own device). */
+  names() {
+    const S = this.app.starName;
+    const P = this.partner ? (this.partner === this.me ? 'you' : this.app.name(this.partner)) : 'them';
+    return { S, P, SU: S.toUpperCase(), PU: P.toUpperCase() };
   }
 
   // ───── setup ─────
@@ -291,12 +342,18 @@ export class TrustClient {
       sc.add(c);
       return c;
     });
+    this.coneFlash = [0, 0];
     this.buildVault();
-    // the cards
+    // the cards: the partner's "?" hangs over the empty pedestal while the star picks
     this.starCard = new FlipCard();
     this.partCard = new FlipCard();
     sc.add(this.starCard.group, this.partCard.group);
     this.starCard.group.visible = true;
+    this.partCard.group.visible = true;
+    // name-tag anchors for the two principals: pinned during the reveal so a victory jump
+    // doesn't throw their name tags up into their own cards
+    this.tagA = [new THREE.Object3D(), new THREE.Object3D()];
+    sc.add(...this.tagA);
     // back wall bulbs
     const bulbs = new THREE.InstancedMesh(G.sphere(10), M('#FFF4E0', { emissive: '#FFD98A', ei: 1.6 }), 48);
     const m4 = new THREE.Matrix4();
@@ -362,7 +419,8 @@ export class TrustClient {
     pile.castShadow = true;
     v.add(pile);
     this.scene.add(v);
-    this.vault = { v, pivot, dial, bars, open: 0, openT: 0, barsT: -1, shake: 0 };
+    // openT/barsT stay below zero until the reveal asks for them
+    this.vault = { v, pivot, dial, bars, openT: -1, barsT: -1, shake: 0 };
   }
 
   drawPlaque() {
@@ -470,6 +528,9 @@ export class TrustClient {
       else if (b.left + b.width / 2 > W / 2) rect.r = Math.min(rect.r, b.left);
       else rect.l = Math.max(rect.l, b.right);
     }
+    // the big screen keeps a strip under the top bar for the announcer, so the
+    // cards never sit behind "WHO WILL BRENNAN TRUST?"
+    if (this.app.device === 'pc') rect.t += Math.min(110, H * 0.12);
     return rect;
   }
 
@@ -478,6 +539,7 @@ export class TrustClient {
     const W = window.innerWidth;
     const H = window.innerHeight;
     const fr = this.freeRect();
+    this.fr = fr;
     const box = { l: fr.l + 8, t: fr.t + 8, r: fr.r - 8, b: fr.b - 4 };
     if (box.r - box.l < 80 || box.b - box.t < 80) return;
     const elev = THREE.MathUtils.degToRad(W / H < 0.9 ? 22 : 17);
@@ -487,7 +549,7 @@ export class TrustClient {
     const wide = n > 5 ? 2.6 : 2.4;
     const pts = [
       new THREE.Vector3(-wide, 0, 1.6), new THREE.Vector3(wide, 0, 1.6),
-      new THREE.Vector3(-2.3, 3.55, 0.95), new THREE.Vector3(2.3, 3.55, 0.95),
+      new THREE.Vector3(-2.3, 4.0, 0.95), new THREE.Vector3(2.3, 4.0, 0.95),
       new THREE.Vector3(-wide, 2.1, back), new THREE.Vector3(wide, 2.1, back),
     ];
     const target = new THREE.Vector3(0, 1.3, -0.2);
@@ -526,7 +588,16 @@ export class TrustClient {
       off = { x: off.x + ((box.l + box.r) / 2 - (q.l + q.r) / 2), y: off.y + ((box.t + box.b) / 2 - (q.t + q.b) / 2) };
     }
     project(D);
+    // a small stage strip puts the camera far back: move the fog with it so the
+    // cast never washes out
+    this.scene.fog.near = Math.max(18, D + 6);
+    this.scene.fog.far = Math.max(42, D + 30);
     this.sc.labels.setClip({ top: fr.t + 2, right: W - fr.r, bottom: H - fr.b });
+    // the personal stamp sits in the middle of the free stage
+    if (this.hud?.pop) {
+      this.hud.pop.style.setProperty('--px', `${Math.round((fr.l + fr.r) / 2)}px`);
+      this.hud.pop.style.setProperty('--py', `${Math.round(fr.t + (fr.b - fr.t) * 0.46)}px`);
+    }
   }
 
   // ───── network ─────
@@ -536,27 +607,41 @@ export class TrustClient {
     this.snap = s;
     if (s.partner && s.partner !== this.partner) this.setPartner(s.partner, null);
     for (const who of [s.locked.star ? this.starId : null, s.locked.partner ? this.partner : null, ...s.locked.jury]) if (who) this.lockedWho.add(who);
-    if (s.out && !this.reveal) this.startReveal(s.out);
-    if (prevStep !== s.step) this.renderSheet(true);
-    else this.renderSheet();
+    if (s.out && !this.reveal) this.startReveal(s.out, s.ends);
+    if (prevStep !== s.step) {
+      this.renderSheet(true);
+      if (!this.bannerHeld) this.restBanner();
+    } else this.renderSheet();
+    this.paintLocks();
   }
 
   onEvent(m) {
     switch (m.e) {
       case 'tr_pick':
-        this.setPartner(m.partner, m.fact, m.by);
+        if (this.partner === m.partner) {
+          // a snapshot beat the event here: keep its evidence line
+          this.fact = m.fact || this.fact;
+          this.renderSheet(true);
+        } else this.setPartner(m.partner, m.fact, m.by);
         break;
-      case 'tr_lock':
+      case 'tr_lock': {
+        const fresh = !this.lockedWho.has(m.who);
         this.lockedWho.add(m.who);
         if (m.who === this.starId || m.who === this.partner) {
           sfx.latch();
           const e = this.ents.get(m.who);
           e?.ch.squash(0.25);
+          if (fresh && e) {
+            this.floater(e, 'LOCKED IN!', 'lock');
+            crowd.ooh({ gain: 0.7 });
+          }
         } else sfx.click();
         this.renderSheet();
+        this.paintLocks();
         break;
+      }
       case 'tr_reveal':
-        this.startReveal(m);
+        this.startReveal(m, m.ends);
         break;
       default:
         break;
@@ -571,90 +656,231 @@ export class TrustClient {
     this.partCard.group.visible = true;
     this.partCard.pop = 1;
     const e = this.ents.get(id);
-    e?.ch.express('surprised', 1.4);
-    this.ents.get(this.starId)?.ch.express('smug', 1.2);
+    e?.ch.express('surprised', 1.6);
+    if (e) {
+      e.ch.setState('surprised');
+      e.until = performance.now() + 700;
+    }
+    this.ents.get(this.starId)?.ch.express('smug', 1.4);
     sfx.ding();
-    if (id === this.me) haptic([20, 40, 20]);
+    crowd.ooh();
+    if (id === this.me) haptic([20, 40, 20, 40, 60]);
     const name = id === this.me ? 'YOU' : this.app.name(id).toUpperCase();
-    this.banner(by === 'clock' ? `THE CLOCK PICKED ${name}` : `${this.app.starName.toUpperCase()} PICKED ${name}`, fact || '', id === this.me ? 'hot' : '', this.app.device === 'pc' ? 0 : 2600);
+    // The evidence line goes up on the big screen; phones already show it in
+    // the sheet, so their stage stays clear. The partner gets the job instead.
+    const sub = id === this.me ? 'Help or steal? Decide below.' : this.app.device === 'pc' ? fact || '' : '';
+    this.banner(by === 'clock' ? `THE CLOCK PICKED ${name}!` : `${this.app.starName.toUpperCase()} PICKED ${name}!`, sub, id === this.me ? 'hot' : 'gold', 2800);
     this.fact = fact || this.fact;
     this.renderSheet(true);
   }
 
   // ───── reveal choreography ─────
-  startReveal(o) {
+  startReveal(o, ends) {
     if (this.reveal) return;
-    this.reveal = { o, t0: performance.now(), stage: 0 };
+    const total = this.ms?.reveal || REVEAL_BASE;
+    const k = Math.min(1.2, total / REVEAL_BASE);
+    // joining late (or a reload) picks the show up where the room is
+    let elapsed = ends ? total - (ends - serverNow()) : 0;
+    if (!(elapsed > 500)) elapsed = 0;
+    this.reveal = { o, t0: performance.now() - elapsed, k, stage: 0 };
     if (o.partner && o.partner !== this.partner) this.setPartner(o.partner, o.fact);
+    clearTimeout(this.bannerT);
+    this.bannerHeld = false;
     this.renderSheet(true);
-    sfx.whoosh();
+    this.paintLocks();
   }
 
   runReveal() {
     const R = this.reveal;
     if (!R) return;
     const o = R.o;
-    const t = performance.now() - R.t0;
+    const t = (performance.now() - R.t0) / R.k;
     const quick = this.app.reduced;
     const star = this.ents.get(this.starId);
     const part = this.ents.get(o.partner);
-    const S = this.app.starName.toUpperCase();
-    const P = o.partner === this.me ? 'YOU' : this.app.name(o.partner).toUpperCase();
+    const { SU, PU } = this.names();
+    const S = this.app.starName;
+    const P = o.partner === this.me ? 'You' : this.app.name(o.partner);
+    const jurors = [...(o.jury?.help || []), ...(o.jury?.steal || [])];
+    const act = (e, state, ms, face) => {
+      if (!e) return;
+      if (face) e.ch.express(face, ms / 1000 + 0.4);
+      if (state) {
+        e.ch.setState(state);
+        e.until = performance.now() + ms;
+      }
+    };
     const at = (ms, stage, fn) => {
       if (R.stage < stage && t >= ms) {
         R.stage = stage;
-        fn();
+        // a stage that is long past (a late join) runs silently
+        fn(t - ms < 1200);
       }
     };
-    at(0, 1, () => this.banner(`${S} CHOSE…`, '', ''));
-    at(1400, 2, () => {
+    if (!o.partner) {
+      at(0, 7, () => {
+        this.banner('THE ACCOUNT STAYED SHUT', 'Nobody to trust tonight.', 'sky');
+        this.renderSheet(true);
+      });
+      return;
+    }
+    // 1. drumroll: lights down, both cards rattle
+    at(BEAT.roll, 1, (live) => {
+      this.banner('BOTH CHOICES ARE IN…', 'Nobody breathe.', '');
+      this.sc.dimT = 1;
+      this.starCard.shakeHold = 0.35;
+      this.partCard.shakeHold = 0.35;
+      for (const e of this.ents.values()) if (e !== star && e !== part) act(e, 'think', 1700 * R.k);
+      if (live) {
+        crowd.drumroll();
+        sfx.whoosh();
+        music.duck(true);
+        this.ducked = true;
+      }
+      this.renderSheet(true);
+    });
+    // 2. the beat of silence, all eyes on the star's card
+    at(BEAT.starTease, 2, () => {
+      this.banner(`${SU}…`, '', 'gold');
+      this.starCard.shakeHold = 1;
+      this.partCard.shakeHold = 0;
+      this.coneFlash[0] = 1;
+    });
+    // 3. the star's card flips
+    at(BEAT.starFlip, 3, (live) => {
       this.starCard.reveal(o.star, quick);
-      this.banner(`${S} CHOSE ${CHOICE[o.star].label}`, o.defaulted?.star ? 'No answer in time: PROTECT.' : '', o.star === 'trust' ? 'gold' : 'sky');
-      sfx.latch();
-      if (o.star === 'protect') this.vault.barsT = 0;
-      else this.vault.shake = 0.6;
-      star?.ch.express(o.star === 'trust' ? 'happy' : 'smug', 2);
+      const trusted = o.star === 'trust';
+      this.banner(trusted ? `${SU} TRUSTED ${PU}!` : `${SU} PROTECTED!`, o.defaulted?.star ? 'Too slow: counted as PROTECT.' : trusted ? 'The vault is wide open…' : 'Bars down. Vault locked.', trusted ? 'gold' : 'sky');
+      if (trusted) this.vault.shake = 0.7;
+      else this.vault.barsT = 0;
+      act(star, trusted ? 'wave' : 'smug', 1300 * R.k, trusted ? 'happy' : 'smug');
+      this.sparks.burst(STAR_POS.x, 3.1, STAR_POS.z, trusted ? ['#FFC23D', '#FFF4E0'] : ['#47B5FF', '#FFFFFF'], 16, 3, 2);
+      if (live) {
+        sfx.latch();
+        crowd.ooh();
+        if (this.me === this.starId) haptic(25);
+      }
+      this.renderSheet(true);
     });
-    at(2900, 3, () => this.banner(`${P} CHOSE…`, '', ''));
-    at(4400, 4, () => {
+    // 4. second drumroll on the partner
+    at(BEAT.partTease, 4, (live) => {
+      this.banner(`AND ${PU}…`, '', '');
+      this.partCard.shakeHold = 1;
+      this.coneFlash[1] = 1;
+      act(star, 'think', 1500 * R.k, 'focused');
+      if (live) crowd.drumroll();
+    });
+    // 5. the partner's card flips: the room screams
+    at(BEAT.partFlip, 5, (live) => {
       this.partCard.reveal(o.choice, quick);
+      this.sc.dimT = 0;
       const steal = o.choice === 'steal';
-      this.banner(`${P} CHOSE ${CHOICE[o.choice].label}`, o.defaulted?.partner ? 'No answer in time: counted as HELP.' : '', steal ? 'bad' : 'lime');
-      if (steal) sfx.glitch();
-      else sfx.good();
-      part?.ch.express(steal ? 'smug' : 'joy', 2.2);
-      if (steal && o.star === 'trust') star?.ch.express('surprised', 2);
-      for (const e of this.ents.values()) if (e !== star && e !== part) e.ch.express(steal ? 'surprised' : 'happy', 1.6);
+      this.banner(`${PU} ${steal ? 'STOLE' : 'HELPED'}!`, o.defaulted?.partner ? 'Too slow: counted as HELP.' : '', steal ? 'bad' : 'lime');
+      this.sparks.burst(PART_POS.x, 3.1, PART_POS.z, steal ? ['#FF6B57', '#FFF4E0'] : ['#C5F23A', '#FFF4E0'], 22, 3.4, 2.2);
+      if (o.key === 'stolen') {
+        act(part, 'smug', 2000, 'smug');
+        act(star, 'surprised', 1400, 'surprised');
+        if (live) {
+          sfx.glitch();
+          crowd.boo();
+        }
+      } else if (o.key === 'caught') {
+        act(part, 'guilty', 2400, 'guilty');
+        act(star, 'smug', 1600, 'smug');
+        if (live) {
+          sfx.bonk();
+          crowd.laugh();
+        }
+      } else if (o.key === 'split') {
+        act(part, 'cheer', 1400, 'joy');
+        act(star, 'cheer', 1400, 'joy');
+        if (live) crowd.cheer();
+      } else {
+        act(part, 'idle', 1400, 'sad');
+        act(star, 'guilty', 1600, 'guilty');
+        if (live) crowd.aww();
+      }
+      for (const e of this.ents.values()) if (e !== star && e !== part) act(e, steal ? 'surprised' : 'idle', 900, steal ? 'surprised' : 'happy');
+      if (live && (this.me === o.partner || this.me === this.starId)) haptic([30, 30, 30]);
+      this.renderSheet(true);
     });
-    at(5600, 5, () => {
+    // 6. who gets what
+    at(BEAT.payout, 6, (live) => {
       const lines = {
-        split: ['THE ACCOUNT DOUBLED', 'They split the bonus.'],
-        stolen: [`${P} TOOK ${fmt(o.pay.partner)}`, `Straight out of ${this.app.starName}'s score.`],
-        safe: ['SAFE. BORING. EFFECTIVE.', 'A small bonus each.'],
-        caught: ['THE VAULT WAS LOCKED', `${this.app.starName} saw it coming.`],
+        split: ['THEY SPLIT IT!', `${S} ${signed(o.pay.star)} · ${P} ${signed(o.pay.partner)}`, 'gold'],
+        stolen: [`${PU} TOOK ${fmt(o.pay.partner)}!`, `Straight out of ${S}'s pocket.`, 'bad'],
+        safe: ['SAFE… AND BORING', `${P} was loyal all along.`, 'sky'],
+        caught: ['CAUGHT RED-HANDED!', `${S} saw it coming.`, 'lime'],
       };
-      const [big, sub] = lines[o.key] || ['', ''];
-      this.banner(big, sub, o.key === 'stolen' ? 'bad' : o.key === 'caught' ? 'sky' : 'gold');
+      const [big, sub, kind] = lines[o.key] || ['', '', ''];
+      this.banner(big, sub, kind);
       if (o.key === 'split' || o.key === 'stolen') this.vault.openT = 0;
       if (o.pay.star) this.payout(star, o.pay.star);
       if (o.pay.partner) this.payout(part, o.pay.partner);
-      if (o.key === 'stolen' || o.key === 'caught') sfx.crowd(false);
-      else sfx.crowd(true);
-      if (o.pay.star > 0 || o.pay.partner > 0) sfx.cash();
-      const mine = o.partner === this.me ? o.pay.partner : this.me === this.starId ? o.pay.star : 0;
-      if (mine) haptic(mine > 0 ? [20, 30, 20] : [60, 40, 60]);
+      if (o.key === 'caught') {
+        this.floater(part, 'BUSTED!', 'bad');
+        act(part, 'defeat', 2200, 'guilty');
+      }
+      if (this.ducked) {
+        music.duck(false);
+        this.ducked = false;
+      }
+      if (live) {
+        if (o.key === 'split') {
+          crowd.airhorn();
+          crowd.applause(true, { at: 0.15 });
+        } else if (o.key === 'stolen') crowd.ooh({ at: 0.1 });
+        else if (o.key === 'caught') crowd.applause(false);
+        else crowd.rimshot();
+        // personal: what this means for YOU
+        const mineAmt = this.me === this.starId ? o.pay.star : this.me === o.partner ? o.pay.partner : null;
+        if (mineAmt != null) {
+          if (mineAmt > 0) {
+            this.pop(this.me === o.partner && o.choice === 'steal' ? 'YOU GOT AWAY WITH IT!' : 'YOU WIN!', signed(mineAmt), 'good');
+            sfx.cash();
+            if (this.me === o.partner && o.choice === 'steal') sfx.fanfare();
+            haptic([20, 30, 20, 30, 40]);
+          } else if (mineAmt < 0) {
+            this.pop('ROBBED!', signed(mineAmt), 'bad');
+            sfx.sad();
+            haptic([60, 40, 60]);
+          } else {
+            this.pop('BUSTED!', 'You get nothing', 'bad');
+            sfx.sad();
+            haptic([60, 40, 60]);
+          }
+        }
+      }
+      this.renderSheet(true);
     });
-    at(6900, 6, () => {
-      const n = (o.jury?.help?.length || 0) + (o.jury?.steal?.length || 0);
+    // 7. the jury: CALLED IT
+    at(BEAT.called, 7, (live) => {
+      const n = jurors.length;
       if (n) {
-        const right = o.right?.length || 0;
-        this.banner(right === n ? 'EVERYBODY CALLED IT' : right ? `${right} OF ${n} CALLED IT` : 'NOBODY SAW THAT COMING', right ? `+${TRUST.predictBonus} each` : '', '');
-        for (const id of o.right || []) {
+        const right = o.right || [];
+        const who = right.slice(0, 3).map((id) => (id === this.me ? 'you' : this.app.name(id))).join(', ') + (right.length > 3 ? ` +${right.length - 3}` : '');
+        this.banner(right.length === n ? 'EVERYBODY CALLED IT!' : right.length ? `${right.length} OF ${n} CALLED IT` : 'NOBODY SAW THAT COMING', right.length ? `+${TRUST.predictBonus}: ${who}` : '', right.length ? 'lime' : 'bad');
+        for (const id of jurors) {
           const e = this.ents.get(id);
-          if (e) {
-            e.ch.setState('cheer');
-            e.until = performance.now() + 1400;
+          if (!e) continue;
+          if (right.includes(id)) {
+            act(e, 'cheer', 1800, 'joy');
             this.floater(e, `+${TRUST.predictBonus}`, 'good');
+          } else act(e, 'defeat', 1600, 'sad');
+        }
+        if (live) {
+          if (right.length) crowd.applause(false);
+          else crowd.laugh();
+          if (jurors.includes(this.me)) {
+            if (right.includes(this.me)) {
+              this.pop('CALLED IT!', `+${TRUST.predictBonus}`, 'good');
+              sfx.ding();
+              haptic([20, 30, 20]);
+            } else {
+              this.pop('NOPE!', 'Wrong guess', 'bad');
+              sfx.buzz();
+              haptic(50);
+            }
           }
         }
       }
@@ -667,6 +893,7 @@ export class TrustClient {
     this.floater(e, signed(amount), amount > 0 ? 'good' : 'bad');
     if (amount < 0) {
       e.ch.setState('defeat');
+      e.ch.express('sad', 2.6);
       e.until = performance.now() + 2400;
       return;
     }
@@ -685,15 +912,29 @@ export class TrustClient {
 
   floater(e, text, kind) {
     const fx = this.hud?.fx;
-    if (!fx) return;
-    const el = h('span', { class: `ar-float ${kind === 'good' ? 'num' : kind === 'bad' ? 'ko' : ''}`, text });
+    if (!fx || !e) return;
+    const el = h('span', { class: `ar-float tr-float ${kind || ''}`, text });
     fx.appendChild(el);
-    const f = { el, p: e.pos.clone().setY(2.2 * e.scale + 0.4), born: performance.now() };
+    // born at the chest and rising toward the face: clear of the cards hanging above
+    const f = { el, p: e.pos.clone().setY(1.15 * e.scale), born: performance.now() };
     this.floaters.push(f);
     setTimeout(() => {
       el.remove();
       this.floaters = this.floaters.filter((q) => q !== f);
     }, 1400);
+  }
+
+  /** The personal stamp over the stage: CALLED IT! / ROBBED! / YOU WIN! */
+  pop(big, sub, kind) {
+    const el = this.hud?.pop;
+    if (!el) return;
+    clearTimeout(this.popT);
+    setText(el.querySelector('.tp-big'), big);
+    setText(el.querySelector('.tp-sub'), sub || '');
+    el.className = 'tr-pop';
+    void el.offsetWidth;
+    el.className = `tr-pop on ${kind || ''}`;
+    this.popT = setTimeout(() => el.classList.replace('on', 'off'), 2300);
   }
 
   // ───── input ─────
@@ -718,6 +959,7 @@ export class TrustClient {
     if (this.step() !== 'decide' || this.snap?.mine || this.role() === 'watch') return;
     this.sel = c;
     sfx.click();
+    haptic(8);
     this.renderSheet(true);
   }
 
@@ -730,6 +972,7 @@ export class TrustClient {
       if (Number.isInteger(n) && n >= 1 && n <= this.contestants.length) {
         e.preventDefault();
         this.pickSel = n - 1;
+        sfx.click();
         this.renderSheet(true);
       } else if (e.key === 'Enter' && this.pickSel != null) {
         e.preventDefault();
@@ -752,13 +995,18 @@ export class TrustClient {
     const time = h('span', { class: 'chip tr-time display' });
     const stake = h('span', { class: 'chip tr-stake' });
     const top = h('div', { class: 'tr-top', 'data-topbar': '' }, time, h('span', { class: 'tr-title display', text: 'THE TRUST ACCOUNT' }), stake);
-    const banner = h('div', { class: 'tr-banner' }, h('p', { class: 'tb-big display' }), h('p', { class: 'tb-sub' }));
+    const banner = h('div', { class: 'tr-banner', 'aria-live': 'polite' }, h('p', { class: 'tb-big display' }), h('p', { class: 'tb-sub' }));
     const fx = h('div', { class: 'ar-fx' });
-    const sheet = h('div', { class: 'tr-sheet', 'data-occlude': '' });
-    const hud = h('div', { class: 'tr-hud' + (pc ? ' pc' : '') }, top, fx, banner, sheet);
+    const pop = h('div', { class: 'tr-pop', role: 'status' }, h('p', { class: 'tp-big display' }), h('p', { class: 'tp-sub' }));
+    const main = h('div', { class: 'tr-main' });
+    const lk = h('div', { class: 'tr-lkrow' });
+    const sheet = h('div', { class: 'tr-sheet', 'data-occlude': '' }, main, lk);
+    const hud = h('div', { class: 'tr-hud' + (pc ? ' pc' : '') }, top, fx, banner, pop, sheet);
     root.appendChild(hud);
-    this.hud = { hud, time, stake, banner, fx, sheet };
+    this.hud = { hud, time, stake, banner, fx, pop, sheet, main, lk };
     this.renderSheet(true);
+    this.paintLocks();
+    this.restBanner();
     requestAnimationFrame(() => this.fitCamera());
     setTimeout(() => this.fitCamera(), 400);
   }
@@ -768,7 +1016,9 @@ export class TrustClient {
   }
 
   onDevice() {
+    if (this.hud) this.hud.hud.classList.toggle('pc', this.app.device === 'pc');
     this.renderSheet(true);
+    this.restBanner();
     this.fitCamera();
   }
 
@@ -776,13 +1026,44 @@ export class TrustClient {
     const b = this.hud?.banner;
     if (!b) return;
     clearTimeout(this.bannerT);
-    if (holdMs) this.bannerT = setTimeout(() => this.hud?.banner === b && b.classList.remove('on'), holdMs);
+    this.bannerHeld = Boolean(holdMs);
+    if (holdMs)
+      this.bannerT = setTimeout(() => {
+        this.bannerHeld = false;
+        if (this.hud?.banner === b) this.restBanner();
+      }, holdMs);
     setText(b.querySelector('.tb-big'), big);
     setText(b.querySelector('.tb-sub'), sub || '');
     b.className = `tr-banner on ${kind || ''}`;
     b.querySelector('.tb-big').classList.remove('pop');
     void b.offsetWidth;
     b.querySelector('.tb-big').classList.add('pop');
+  }
+
+  /**
+   * The resting banner between announcements. On the PC (usually the big
+   * screen everybody watches) it says what the room should be doing; on
+   * phones the sheet already says it, so the stage stays clear.
+   */
+  restBanner() {
+    const b = this.hud?.banner;
+    if (!b || this.reveal) return;
+    const line = this.app.device === 'pc' ? this.restLine() : null;
+    if (line) this.banner(...line);
+    else b.classList.remove('on');
+  }
+
+  restLine() {
+    const step = this.step();
+    const role = this.role();
+    const { SU, PU, S } = this.names();
+    if (step === 'pick') return role === 'star' ? ['PICK WHO YOU TRUST', 'They might help you… or rob you.', 'gold'] : [`WHO WILL ${SU} TRUST?`, 'Everybody yell “PICK ME!”', 'gold'];
+    if (step === 'decide') {
+      if (role === 'star') return [`DO YOU TRUST ${PU}?`, 'Listen to the room… or don’t.', 'gold'];
+      if (role === 'partner') return ['HELP OR STEAL?', 'Keep a straight face.', 'bad'];
+      return [`WILL ${PU} STEAL?`, `Tell ${S} what to do!`, 'bad'];
+    }
+    return null;
   }
 
   portrait(id, size = 40) {
@@ -810,12 +1091,58 @@ export class TrustClient {
     return `${r} · ${gap}`;
   }
 
-  option(c, title, kind, lines) {
+  /** One plain instruction: eyebrow, the big line, one short sub line. */
+  instr(eyebrow, big, sub, kind = '') {
+    return [eyebrow ? h('p', { class: `tr-eye ${kind}`, text: eyebrow }) : null, h('h2', { class: 'tr-big display', text: big }), sub ? h('p', { class: 'tr-sub', text: sub }) : null];
+  }
+
+  /** "If Luke STEALS → you −1,000": a tiny who-gets-what picture. */
+  ifRow(id, verb, amount, text) {
+    return h('span', { class: 'to-row' }, this.portrait(id, 22), h('span', { class: `to-if ${verb}`, text: CHOICE[verb].verb }), h('span', { class: `to-amt ${tone(amount)}` }, h('small', { text: 'you ' }), text ?? signed(amount)));
+  }
+
+  option(c, kind, rows, foot) {
     const mine = this.snap?.mine;
-    const chosen = mine ? CHOICE[mine]?.label === title : this.sel === c;
-    const b = h('button', { class: `tr-opt ${kind}` + (chosen ? ' sel' : '') + (mine && !chosen ? ' dim' : ''), type: 'button', disabled: mine ? '' : null }, h('span', { class: 'to-k', text: String(c + 1) }), h('span', { class: 'to-title display', text: title }), h('span', { class: 'to-lines' }, ...lines.map((l) => h('span', { class: 'to-line' }, l))));
+    const chosen = mine ? mine === kind : this.sel === c;
+    const anyChosen = Boolean(mine) || this.sel != null;
+    const b = h(
+      'button',
+      { class: `tr-opt ${kind}` + (chosen ? ' sel' : '') + (anyChosen && !chosen ? ' dim' : ''), type: 'button', 'aria-pressed': chosen ? 'true' : 'false', disabled: mine ? '' : null },
+      h('span', { class: 'to-k', text: String(c + 1) }),
+      h('span', { class: 'to-head' }, icon(CHOICE[kind].icon, 'to-ico'), h('span', { class: 'to-title display', text: CHOICE[kind].label })),
+      rows?.length ? h('span', { class: 'to-rows' }, ...rows) : null,
+      foot ? h('span', { class: 'to-foot', text: foot }) : null,
+    );
     b.addEventListener('click', () => this.choose(c));
     return b;
+  }
+
+  lockButton(kinds) {
+    const k = this.sel == null ? null : kinds[this.sel];
+    const variant = !k ? 'ink' : k === 'steal' ? 'coral' : k === 'help' ? 'lime' : 'gold';
+    return btn(k ? h('span', { class: 'tr-lockbtn' }, icon('lock'), `LOCK IN ${CHOICE[k].label}`) : 'TAP ONE FIRST', { variant, big: true, block: true, cls: `tr-lock ${k || ''}`, disabled: k ? null : '', onClick: () => this.lock() });
+  }
+
+  /** After locking: the choice hides itself. Hold to peek. */
+  lockedCard(role, mine) {
+    const { S, P } = this.names();
+    const msg = role === 'star' ? `Now stare ${P} down.` : role === 'partner' ? 'Now look innocent.' : `Now yell at ${S}!`;
+    const show = h('span', { class: 'pk-show' }, role === 'jury' ? 'Your guess: ' : 'You chose: ', h('span', { class: `tr-chip ${mine}`, text: CHOICE[mine].label }));
+    const peek = h('button', { class: 'tr-peek', type: 'button' }, h('span', { class: 'pk-hide' }, icon('eye'), 'HOLD TO PEEK'), show);
+    const card = h('div', { class: 'tr-lockcard' }, icon('lock', 'lc-ico'), h('div', { class: 'lc-txt' }, h('p', { class: 'lc-big display', text: 'LOCKED IN' }), h('p', { class: 'lc-sub', text: msg })), peek);
+    const on = (e) => {
+      e.preventDefault();
+      card.classList.add('peek');
+    };
+    const off = () => card.classList.remove('peek');
+    peek.addEventListener('pointerdown', on);
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel', 'blur']) peek.addEventListener(ev, off);
+    peek.addEventListener('keydown', (e) => {
+      if (e.key === ' ' || e.key === 'Enter') on(e);
+    });
+    peek.addEventListener('keyup', off);
+    peek.addEventListener('contextmenu', (e) => e.preventDefault());
+    return card;
   }
 
   renderSheet(force = false) {
@@ -824,100 +1151,169 @@ export class TrustClient {
     const step = this.step();
     const role = this.role();
     const mine = this.snap?.mine || null;
-    const S = this.app.starName;
-    const P = this.partner ? (this.partner === this.me ? 'you' : this.app.name(this.partner)) : '';
+    const { S, P, SU, PU } = this.names();
     const stake = this.stake || 0;
     const lk = this.snap?.locked;
-    const key = [step, role, mine, this.sel, this.pickSel, this.partner, lk?.star, lk?.partner, lk?.jury?.length, this.reveal?.stage >= 6].join('|');
+    const lastCall = Boolean(lk?.star && lk?.partner);
+    const rs = this.reveal?.stage || 0;
+    const key = [step, role, mine, this.sel, this.pickSel, this.partner, this.reveal ? rs : -1, role === 'jury' && lastCall, this.app.device].join('|');
     if (!force && key === this.sheetKey) return;
     this.sheetKey = key;
     const kids = [];
     const pay = (s, p) => trustPayoff(s, p, stake);
-    if (step === 'pick') {
+    e.sheet.dataset.step = this.reveal ? 'reveal' : step;
+    if (this.reveal) {
+      kids.push(...this.revealSheet(role));
+    } else if (step === 'pick') {
       if (role === 'star') {
-        kids.push(h('p', { class: 'eyebrow', text: `Who do you trust with ${fmt(stake)} points?` }));
+        kids.push(...this.instr(`${fmt(stake)} points on the line`, 'PICK WHO YOU TRUST', null, 'gold'));
         const list = h('div', { class: 'tr-cands' });
         this.contestants.forEach((id, i) => {
-          const b = h('button', { class: 'tr-cand' + (this.pickSel === i ? ' sel' : ''), type: 'button' }, this.app.device === 'pc' && i < 9 ? h('span', { class: 'to-k', text: String(i + 1) }) : null, this.portrait(id, 38), h('span', { class: 'tc-txt' }, h('span', { class: 'tc-name', text: this.app.name(id) }), h('span', { class: 'tc-meta', text: this.rankLine(id) })), h('span', { class: 'tc-fact' + (this.facts?.[id]?.paid ? ' bad' : this.facts?.[id]?.rejected ? ' good' : ''), text: this.factShort(id) }));
+          const fct = this.facts?.[id];
+          const b = h(
+            'button',
+            { class: 'tr-cand' + (this.pickSel === i ? ' sel' : ''), type: 'button', 'aria-pressed': this.pickSel === i ? 'true' : 'false' },
+            this.app.device === 'pc' && i < 9 ? h('span', { class: 'to-k', text: String(i + 1) }) : null,
+            this.portrait(id, 40),
+            h('span', { class: 'tc-txt' }, h('span', { class: 'tc-name', text: this.app.name(id) }), h('span', { class: 'tc-meta', text: this.rankLine(id) })),
+            h('span', { class: 'tc-fact' + (fct?.paid ? ' bad' : fct?.rejected ? ' good' : ''), text: this.factShort(id) }),
+          );
           b.addEventListener('click', () => {
             this.pickSel = i;
             sfx.click();
+            haptic(8);
             this.renderSheet(true);
           });
           list.appendChild(b);
         });
         kids.push(list);
         const who = this.pickSel != null ? this.app.name(this.contestants[this.pickSel]) : null;
-        kids.push(h('p', { class: 'tr-note', text: 'Out of time? The clock picks whoever is closest to you on the scoreboard.' }));
-        kids.push(btn(who ? `TRUST ${who.toUpperCase()}` : 'PICK SOMEONE', { variant: 'lime', big: true, block: true, cls: 'tr-sticky', disabled: who ? null : '', onClick: () => this.pick(this.pickSel) }));
+        kids.push(h('div', { class: 'tr-sticky' }, btn(who ? `PICK ${who.toUpperCase()}` : 'TAP A NAME', { variant: who ? 'lime' : 'ink', big: true, block: true, disabled: who ? null : '', onClick: () => this.pick(this.pickSel) })));
       } else {
-        kids.push(h('p', { class: 'eyebrow', text: 'The Trust Account' }));
-        kids.push(h('p', { class: 'tr-lead', text: `${S} is choosing who to trust with ${fmt(stake)} points.` }));
-        kids.push(this.matrix(stake));
+        kids.push(...this.instr('The Trust Account', `WAIT FOR ${SU}…`, role === 'watch' ? `${S} is picking who to trust.` : `${S} is picking one of you. Yell “PICK ME!”`));
+        kids.push(h('p', { class: 'tr-gridcap', text: `Who gets what · ${fmt(stake)} at stake` }));
+        kids.push(payGrid(this.app, stake, { compact: true }).el);
       }
-    } else if (step === 'decide' && !this.reveal) {
+    } else if (step === 'decide') {
       if (role === 'star') {
-        kids.push(h('p', { class: 'eyebrow', text: `You picked ${P}` }));
-        kids.push(h('p', { class: 'tr-lead', text: `Do you trust ${P}?` }));
-        kids.push(h('div', { class: 'tr-opts' }, this.option(0, 'TRUST', 'trust', [`${P} helps: you ${signed(pay('trust', 'help').star)}`, `${P} steals: you ${signed(pay('trust', 'steal').star)}`]), this.option(1, 'PROTECT', 'protect', [`${P} helps: you ${signed(pay('protect', 'help').star)}`, `${P} steals: you ${signed(pay('protect', 'steal').star)}`])));
+        kids.push(...this.instr('Secret! Cover your screen', `DO YOU TRUST ${PU}?`, null, 'secret'));
+        if (this.fact) kids.push(h('p', { class: 'tr-fact', text: this.fact }));
+        if (mine) kids.push(this.lockedCard(role, mine));
+        else {
+          kids.push(h('div', { class: 'tr-opts' }, this.option(0, 'trust', [this.ifRow(this.partner, 'help', pay('trust', 'help').star), this.ifRow(this.partner, 'steal', pay('trust', 'steal').star)]), this.option(1, 'protect', [this.ifRow(this.partner, 'help', pay('protect', 'help').star), this.ifRow(this.partner, 'steal', pay('protect', 'steal').star)])));
+          kids.push(this.lockButton(['trust', 'protect']));
+        }
       } else if (role === 'partner') {
-        kids.push(h('p', { class: 'eyebrow', text: `${S} picked you` }));
-        kids.push(h('p', { class: 'tr-lead', text: 'Help or steal?' }));
-        kids.push(h('div', { class: 'tr-opts' }, this.option(0, 'HELP', 'help', [`${S} trusts: you ${signed(pay('trust', 'help').partner)}`, `${S} protects: you ${signed(pay('protect', 'help').partner)}`]), this.option(1, 'STEAL', 'steal', [`${S} trusts: you ${signed(pay('trust', 'steal').partner)}, ${S} ${signed(pay('trust', 'steal').star)}`, `${S} protects: you get nothing`])));
+        kids.push(...this.instr('Secret! Cover your screen', 'HELP OR STEAL?', `${S} picked YOU. Nobody look!`, 'secret'));
+        if (mine) kids.push(this.lockedCard(role, mine));
+        else {
+          kids.push(h('div', { class: 'tr-opts' }, this.option(0, 'help', [this.ifRow(this.starId, 'trust', pay('trust', 'help').partner), this.ifRow(this.starId, 'protect', pay('protect', 'help').partner)]), this.option(1, 'steal', [this.ifRow(this.starId, 'trust', pay('trust', 'steal').partner), this.ifRow(this.starId, 'protect', pay('protect', 'steal').partner, '0')])));
+          kids.push(this.lockButton(['help', 'steal']));
+        }
       } else if (role === 'jury') {
-        kids.push(h('p', { class: 'eyebrow', text: 'Call it' }));
-        kids.push(h('p', { class: 'tr-lead', text: `What will ${P} do?` }));
-        kids.push(h('div', { class: 'tr-opts' }, this.option(0, 'HELP', 'help', [`+${TRUST.predictBonus} if you're right`]), this.option(1, 'STEAL', 'steal', [`+${TRUST.predictBonus} if you're right`])));
+        const eyebrow = lastCall && !mine ? 'Last call! Guess now!' : `Guess right: +${TRUST.predictBonus}`;
+        kids.push(...this.instr(eyebrow, `WILL ${PU} STEAL?`, this.fact ? null : `Yell at ${S}!`, lastCall && !mine ? 'hot' : 'gold'));
+        if (this.fact) kids.push(h('p', { class: 'tr-fact', text: this.fact }));
+        if (mine) kids.push(this.lockedCard(role, mine));
+        else {
+          kids.push(h('div', { class: 'tr-opts duo' }, this.option(0, 'help', null, `${P} is loyal`), this.option(1, 'steal', null, `${P} is a snake`)));
+          kids.push(this.lockButton(['help', 'steal']));
+        }
       } else {
-        kids.push(h('p', { class: 'tr-lead', text: `${S} and ${P} are deciding.` }));
-      }
-      if (role !== 'watch') {
-        if (mine) kids.push(h('p', { class: 'tr-locked display', text: `LOCKED IN: ${CHOICE[mine].label}` }));
-        else kids.push(btn(this.sel == null ? 'CHOOSE ONE' : 'LOCK IT IN', { variant: this.sel == null ? 'ink' : 'coral', big: true, block: true, disabled: this.sel == null ? '' : null, onClick: () => this.lock() }));
-      }
-      if (this.fact && this.app.device !== 'pc') kids.push(h('p', { class: 'tr-fact', text: this.fact }));
-      kids.push(this.lockRow());
-    } else {
-      // reveal / done
-      const o = this.reveal?.o;
-      if (o && this.reveal.stage >= 6) {
-        const mineAmt = this.me === this.starId ? o.pay.star : this.me === o.partner ? o.pay.partner : o.right?.includes(this.me) ? TRUST.predictBonus : 0;
-        kids.push(h('p', { class: 'eyebrow', text: 'The Trust Account' }));
-        kids.push(h('p', { class: 'tr-lead', text: mineAmt ? `You: ${signed(mineAmt)}` : 'No change for you.' }));
-        kids.push(h('p', { class: 'tr-note', text: `${S}: ${signed(o.pay.star)} · ${this.app.name(o.partner)}: ${signed(o.pay.partner)}` }));
-      } else {
-        kids.push(h('p', { class: 'eyebrow', text: 'Opening the account' }));
-        kids.push(h('p', { class: 'tr-lead', text: 'Both choices are in.' }));
+        kids.push(...this.instr('The Trust Account', `${SU} AND ${PU} ARE DECIDING`, 'Watch their faces.'));
       }
     }
-    e.sheet.replaceChildren(...kids);
+    e.main.replaceChildren(...kids.filter(Boolean));
     requestAnimationFrame(() => this.fitCamera());
   }
 
-  lockRow() {
-    const lk = this.snap?.locked || { star: false, partner: false, jury: [] };
-    const S = this.app.starName;
-    const jurors = this.contestants.filter((id) => id !== this.partner);
-    const dot = (on, label) => h('span', { class: 'tr-lk' + (on ? ' on' : '') }, h('i', {}), label);
-    return h('div', { class: 'tr-lkrow' }, dot(lk.star, S), dot(lk.partner, this.partner ? this.app.name(this.partner) : '—'), jurors.length ? h('span', { class: 'tr-lk jury' + (lk.jury.length === jurors.length ? ' on' : '') }, h('i', {}), `${lk.jury.length}/${jurors.length} guesses`) : null);
+  /** The sheet during the reveal: small while the cards flip, then who got what. */
+  revealSheet(role) {
+    const R = this.reveal;
+    const o = R.o;
+    const rs = R.stage;
+    const out = [];
+    const mineChoice = this.snap?.mine || (role === 'star' ? o.star : role === 'partner' ? o.choice : null);
+    const myGuess = o.jury?.help?.includes(this.me) ? 'help' : o.jury?.steal?.includes(this.me) ? 'steal' : null;
+    if (!o.partner) return [h('p', { class: 'tr-big display', text: 'THE ACCOUNT STAYED SHUT' })];
+    const chip = (kind, shown) => h('span', { class: `tr-chip ${shown ? kind : 'q'}`, text: shown ? CHOICE[kind].label : '?' });
+    const duel = (showStar, showPart) =>
+      h(
+        'div',
+        { class: 'tr-duel' },
+        h('span', { class: 'td-side' }, this.portrait(this.starId, 30), h('span', { class: 'td-name', text: this.me === this.starId ? 'You' : this.app.starName }), chip(o.star, showStar)),
+        h('span', { class: 'td-vs display', text: 'VS' }),
+        h('span', { class: 'td-side' }, this.portrait(o.partner, 30), h('span', { class: 'td-name', text: o.partner === this.me ? 'You' : this.app.name(o.partner) }), chip(o.choice, showPart)),
+      );
+    if (rs < 6) {
+      out.push(h('p', { class: 'tr-eye', text: 'The moment of truth' }));
+      out.push(duel(rs >= 3, rs >= 5));
+      // a reminder of your own secret, until your card turns over
+      if (role === 'jury' && myGuess) out.push(h('p', { class: 'tr-sub' }, 'Your guess: ', chip(myGuess, true)));
+      else if (mineChoice && ((role === 'star' && rs < 3) || (role === 'partner' && rs < 5))) out.push(h('p', { class: 'tr-sub' }, 'You chose: ', chip(mineChoice, true)));
+      return out;
+    }
+    // who gets what
+    const right = o.right?.includes(this.me);
+    let mineAmt = this.me === this.starId ? o.pay.star : this.me === o.partner ? o.pay.partner : 0;
+    if (rs >= 7 && right) mineAmt += TRUST.predictBonus;
+    let headline;
+    if (this.me === this.starId || this.me === o.partner) headline = `YOU: ${signed(mineAmt)}`;
+    else if (myGuess && rs >= 7) headline = right ? `CALLED IT! +${TRUST.predictBonus}` : 'WRONG GUESS. +0';
+    else if (myGuess) headline = 'DID YOU CALL IT…?';
+    else headline = 'NO CHANGE FOR YOU';
+    out.push(h('p', { class: 'tr-eye', text: 'Who gets what' }));
+    out.push(h('p', { class: `tr-big display ${mineAmt > 0 || (rs >= 7 && right) ? 'pos' : mineAmt < 0 || (rs >= 7 && myGuess && !right) ? 'neg' : ''}`, text: headline }));
+    const row = (id, choice, amount) => h('div', { class: 'tr-res' }, this.portrait(id, 30), h('span', { class: 'tr-res-name', text: id === this.me ? 'You' : this.app.name(id) }), h('span', { class: `tr-chip ${choice}`, text: CHOICE[choice].label }), h('span', { class: `tr-res-amt ${tone(amount)}`, text: signed(amount) }));
+    out.push(h('div', { class: 'tr-results' }, row(this.starId, o.star, o.pay.star), row(o.partner, o.choice, o.pay.partner)));
+    if (rs >= 7) {
+      const n = (o.jury?.help?.length || 0) + (o.jury?.steal?.length || 0);
+      if (n) out.push(h('p', { class: 'tr-note', text: o.right?.length ? `Called it (+${TRUST.predictBonus}): ${o.right.map((id) => (id === this.me ? 'you' : this.app.name(id))).join(', ')}` : 'Nobody called it.' }));
+    }
+    return out;
   }
 
-  matrix(S) {
-    const cell = (s, p) => {
-      const r = trustPayoff(s, p, S);
-      return h('div', { class: `tm-cell ${r.key}` }, h('span', { class: 'tm-k', text: `${CHOICE[s].label} + ${CHOICE[p].label}` }), h('span', { class: 'tm-v', text: `${this.app.starName} ${signed(r.star)} · partner ${signed(r.partner)}` }));
-    };
-    return h('div', { class: 'tr-matrix' }, cell('trust', 'help'), cell('trust', 'steal'), cell('protect', 'help'), cell('protect', 'steal'));
+  /** Who has locked (never what). Updated in place so buttons never jump. */
+  paintLocks() {
+    const el = this.hud?.lk;
+    if (!el) return;
+    const show = this.step() === 'decide' && !this.reveal && this.partner;
+    el.hidden = !show;
+    if (!show) return;
+    const lk = this.snap?.locked || { star: false, partner: false, jury: [] };
+    const jurors = this.contestants.filter((id) => id !== this.partner);
+    const dot = (on, label) => h('span', { class: 'tr-lk' + (on ? ' on' : '') }, h('i', {}), label);
+    const sig = [lk.star, lk.partner, lk.jury.length].join();
+    if (sig === this.lkSig && el.childElementCount) return;
+    this.lkSig = sig;
+    el.replaceChildren(
+      dot(lk.star, this.me === this.starId ? 'You' : this.app.starName),
+      dot(lk.partner, this.partner === this.me ? 'You' : this.app.name(this.partner)),
+      jurors.length ? h('span', { class: 'tr-lk jury' + (lk.jury.length === jurors.length ? ' on' : '') }, h('i', {}), `${lk.jury.length}/${jurors.length} guessed`) : null,
+    );
   }
 
   frameHud() {
     const e = this.hud;
     if (!e) return;
     const s = this.snap;
+    const step = s?.step;
     const left = s && s.ends ? Math.max(0, (s.ends - serverNow()) / 1000) : 0;
-    setText(e.time, s?.step === 'reveal' || s?.step === 'done' ? '★' : clock(left));
-    e.time.classList.toggle('urgent', s?.step !== 'reveal' && left > 0 && left <= 5);
-    setText(e.stake, `STAKE ${fmt(this.stake || 0)}`);
+    const live = step === 'pick' || step === 'decide';
+    setText(e.time, live ? clock(left) : '★');
+    e.time.classList.toggle('urgent', live && left > 0 && left <= 5);
+    setText(e.stake, `${fmt(this.stake || 0)} AT STAKE`);
+    // the last five seconds tick on the big screen, and buzz whoever still has to act
+    const sec = Math.ceil(left);
+    if (live && left > 0 && sec <= 5 && this.phase() === 'play') {
+      if (sec !== this.tickSec) {
+        this.tickSec = sec;
+        crowd.tick();
+        const role = this.role();
+        const owes = step === 'pick' ? role === 'star' : role !== 'watch' && !s.mine;
+        if (owes) haptic(12);
+      }
+    } else this.tickSec = null;
     const cam = this.sc.camera;
     const v = this.tmpP || (this.tmpP = new THREE.Vector3());
     const W = window.innerWidth;
@@ -954,7 +1350,7 @@ export class TrustClient {
       const isStar = en.id === this.starId;
       const isPart = en.id === this.partner;
       if (now < (en.until || 0)) {
-        // a payout or cheer reaction is playing
+        // a reveal reaction is playing
       } else if (en.moving) en.ch.setState('run', { speed: 0.6 });
       else if (step === 'pick') en.ch.setState(isStar ? 'think' : 'idle');
       else if (step === 'decide') en.ch.setState((isStar || isPart) && !this.lockedWho.has(en.id) ? 'think' : isStar || isPart ? 'smug' : 'idle');
@@ -962,27 +1358,63 @@ export class TrustClient {
       en.ch.update(dt);
       // Names matter while Brennan is choosing. After that the jury is scenery: their tags
       // would only pile up on the two big cards, so only the principals (and you) keep one.
+      let tagObj = en.ch.head;
+      if (isStar || isPart) {
+        const a = this.tagA[isStar ? 0 : 1];
+        if (!this.reveal || !a.userData.pinned) {
+          en.ch.head.getWorldPosition(a.position);
+          en.ch.head.getWorldScale(a.scale);
+          a.userData.pinned = Boolean(this.reveal);
+        }
+        if (this.reveal) tagObj = a;
+      }
       if (step !== 'pick' && !isStar && !isPart && en.id !== this.me) this.sc.labels.remove(en.id);
-      else this.sc.labels.set(en.id, en.ch.head, en.id === this.me ? 'You' : this.app.name(en.id), { star: isStar, you: en.id === this.me, small: !isStar && !isPart && this.contestants.length > 6 });
+      else this.sc.labels.set(en.id, tagObj,en.id === this.me ? 'You' : this.app.name(en.id), { star: isStar, you: en.id === this.me, small: !isStar && !isPart && this.contestants.length > 6 });
     }
-    // cards ride above the two principals
+    // cards ride above the two principals, clear of their name tags
     const tmp = this.tmpA || (this.tmpA = new THREE.Vector3());
     const star = this.ents.get(this.starId);
+    // During the reveal the cards stay put: a victory jump must not fling them off screen.
+    // While Brennan picks, his own card would only be a "?" sitting on the jury's name tags,
+    // so it appears (with a pop) once there is someone to trust.
+    const CARD_UP = 1.5;
     if (star) {
-      star.ch.head.getWorldPosition(tmp);
-      this.starCard.group.position.set(STAR_POS.x, tmp.y + 1.15, STAR_POS.z);
+      const show = step !== 'pick' || Boolean(this.partner);
+      if (show && !this.starCard.group.visible) this.starCard.pop = 1;
+      this.starCard.group.visible = show;
+      if (!this.reveal || this.starY == null) {
+        star.ch.head.getWorldPosition(tmp);
+        this.starY = tmp.y + CARD_UP;
+      }
+      this.starCard.group.position.set(STAR_POS.x, this.starY, STAR_POS.z);
       if (!this.reveal) this.starCard.setFront(this.lockedWho.has(this.starId) ? 'lock' : 'q');
     }
-    if (this.partner) {
-      this.partCard.group.position.set(PART_POS.x, 2.75, PART_POS.z);
-      if (!this.reveal) this.partCard.setFront(this.lockedWho.has(this.partner) ? 'lock' : 'q');
+    const part = this.partner ? this.ents.get(this.partner) : null;
+    this.partCard.baseT = this.partner ? 1 : 0.62;
+    if (!this.reveal || this.partY == null) {
+      // empty pedestal: a small "?" standing on it (in front of the jury, not on them)
+      let partY = 1.05 + (this.partner ? 0 : Math.sin(t * 2.4) * 0.06);
+      if (part && !part.moving) {
+        part.ch.head.getWorldPosition(tmp);
+        partY = tmp.y + CARD_UP;
+      }
+      this.partY = this.partY == null ? partY : this.partY + (partY - this.partY) * Math.min(1, dt * 10);
     }
+    this.partCard.group.position.set(PART_POS.x, this.partY, PART_POS.z);
+    if (this.partner && !this.reveal) this.partCard.setFront(this.lockedWho.has(this.partner) ? 'lock' : 'q');
     this.starCard.update(dt, t);
     this.partCard.update(dt, t + 1.3);
-    this.cones[1].material.opacity = this.partner ? 0.08 : 0.03 + Math.max(0, Math.sin(t * 3)) * 0.04;
+    // lights: dim for the drumroll, a spotlight flash on whoever is being revealed
+    this.sc.lights(dt);
+    const dim = this.sc.dim;
+    for (let i = 0; i < 2; i++) {
+      this.coneFlash[i] = Math.max(0, this.coneFlash[i] - dt * 0.9);
+      const base = i === 1 && !this.partner ? 0.03 + Math.max(0, Math.sin(t * 3)) * 0.04 : 0.07;
+      this.cones[i].material.opacity = base + dim * 0.12 + this.coneFlash[i] * 0.14;
+    }
     // vault: dial spins while deciding, door swings on payout, bars drop on PROTECT
     const V = this.vault;
-    V.dial.rotation.z += dt * (step === 'decide' ? 2.4 : 0.4);
+    V.dial.rotation.z += dt * (step === 'decide' ? 2.4 : this.reveal && this.reveal.stage < 5 ? 6 : 0.4);
     if (V.openT >= 0) {
       V.openT += dt;
       const k = Math.min(1, V.openT / 0.6);
@@ -1029,8 +1461,13 @@ export class TrustClient {
   bot(now) {
     if (this.phase() !== 'play') return;
     const step = this.step();
+    // a timer armed during one step must not fire in the next
+    if (this.botStep !== step) {
+      this.botStep = step;
+      this.botAt = 0;
+    }
     if (step === 'pick' && this.role() === 'star') {
-      if (!this.botAt) this.botAt = now + 1200 + Math.random() * 1500;
+      if (!this.botAt) this.botAt = now + 2800 + Math.random() * 1500;
       if (now >= this.botAt) {
         this.botAt = 0;
         this.pick(Math.floor(Math.random() * this.contestants.length));
@@ -1038,7 +1475,8 @@ export class TrustClient {
       return;
     }
     if (step === 'decide' && this.role() !== 'watch' && !this.snap?.mine) {
-      if (!this.botAt) this.botAt = now + 700 + Math.random() * 2600;
+      // people read, stare each other down, then commit
+      if (!this.botAt) this.botAt = now + 3800 + Math.random() * 3000;
       if (now >= this.botAt) {
         this.botAt = 0;
         if (this.sel == null) this.choose(Math.random() < 0.5 ? 0 : 1);
@@ -1049,6 +1487,8 @@ export class TrustClient {
 
   dispose() {
     clearTimeout(this.bannerT);
+    clearTimeout(this.popT);
+    if (this.ducked) music.duck(false);
     window.removeEventListener('keydown', this.onKey);
     window.removeEventListener('resize', this.onResize);
     this.sc.labels.clear();
@@ -1056,47 +1496,68 @@ export class TrustClient {
   }
 }
 
-// ───── how-to practice: explore the four outcomes ─────
+/** The 2x2: rows are the star's choice, columns the friend's. Every ending at a glance. */
+function payGrid(app, S, { tap = null, compact = false } = {}) {
+  const name = app.starName;
+  const cells = {};
+  const line = (who, n) => h('span', { class: 'tg-line' }, h('span', { class: 'tg-who', text: who }), h('span', { class: `tg-amt ${tone(n)}`, text: signed(n) }));
+  const cell = (s, p) => {
+    const r = trustPayoff(s, p, S);
+    const el = h(tap ? 'button' : 'div', { class: `tg-cell ${r.key}`, type: tap ? 'button' : null }, h('span', { class: 'tg-punch display', text: PUNCH[r.key] }), line(name, r.star), line('Friend', r.partner));
+    if (tap) el.addEventListener('click', () => tap(r.key, el));
+    cells[r.key] = el;
+    return el;
+  };
+  const el = h(
+    'div',
+    { class: 'tr-grid' + (compact ? ' compact' : '') },
+    h('span', { class: 'tg-corner' }),
+    h('span', { class: 'tg-col help' }, 'Friend ', h('b', { text: 'HELPS' })),
+    h('span', { class: 'tg-col steal' }, 'Friend ', h('b', { text: 'STEALS' })),
+    h('span', { class: 'tg-row trust' }, `${name} `, h('b', { text: 'TRUSTS' })),
+    cell('trust', 'help'),
+    cell('trust', 'steal'),
+    h('span', { class: 'tg-row protect' }, `${name} `, h('b', { text: 'PROTECTS' })),
+    cell('protect', 'help'),
+    cell('protect', 'steal'),
+  );
+  return { el, cells };
+}
+
+// ───── how-to practice: the four endings, all on one screen ─────
 export function trustPractice(app) {
   const S = 1000;
-  let star = null;
-  let part = null;
-  const seen = new Set();
   const name = app.starName;
-  const out = h('div', { class: 'trp-out' });
+  const seen = new Set();
+  const story = {
+    split: 'Both played nice. Both win.',
+    stolen: `${name} trusted. Friend ran off with it.`,
+    safe: `Friend was loyal. ${name} didn’t trust them.`,
+    caught: `Friend tried to steal. ${name} saw it coming.`,
+  };
+  const sound = { split: () => sfx.cash(), stolen: () => sfx.glitch(), safe: () => sfx.ding(), caught: () => sfx.bonk() };
+  const tell = h('p', { class: 'trp-story' });
   const chips = h('div', { class: 'p-chips' });
-  const seg = (label, opts, get, set) => {
-    const row = h('div', { class: 'trp-seg' }, h('span', { class: 'trp-who', text: label }));
-    const btns = opts.map((o) => {
-      const b = h('button', { class: `trp-b ${o}`, type: 'button', text: CHOICE[o].label });
-      b.addEventListener('click', () => {
-        set(o);
-        sfx.click();
-        paint();
-      });
-      return b;
-    });
-    row.append(...btns);
-    row.paint = () => btns.forEach((b, i) => b.classList.toggle('on', get() === opts[i]));
-    return row;
+  const paint = (key) => {
+    if (key) {
+      tell.className = `trp-story ${key}`;
+      tell.replaceChildren(h('b', { class: 'display', text: PUNCH[key] }), ' ', story[key]);
+    } else tell.replaceChildren(h('span', { class: 'trp-hint', text: 'Tap a box to see what happens.' }));
+    chips.replaceChildren(h('span', { class: 'p-chip' + (seen.size >= 4 ? ' ok' : ''), text: seen.size >= 4 ? '✓ You get it' : `${seen.size}/4 endings` }));
   };
-  const a = seg(name, ['trust', 'protect'], () => star, (v) => (star = v));
-  const b = seg('Partner', ['help', 'steal'], () => part, (v) => (part = v));
-  const paint = () => {
-    a.paint();
-    b.paint();
-    if (star && part) {
-      const r = trustPayoff(star, part, S);
-      seen.add(r.key);
-      out.className = `trp-out ${r.key}`;
-      out.replaceChildren(h('span', { class: 'trp-line', text: `${name} ${signed(r.star)}` }), h('span', { class: 'trp-line', text: `Partner ${signed(r.partner)}` }));
-    } else {
-      out.className = 'trp-out';
-      out.replaceChildren(h('span', { class: 'trp-hint', text: 'Pick one on each side' }));
-    }
-    chips.replaceChildren(h('span', { class: 'p-chip' + (seen.size >= 4 ? ' ok' : ''), text: seen.size >= 4 ? '✓ All four outcomes' : `${seen.size}/4 outcomes` }));
-  };
-  const el = h('div', { class: 'practice tr-practice' }, h('p', { class: 'eyebrow', text: 'Try it: a 1,000-point stake' }), a, b, out, chips);
-  paint();
+  const grid = payGrid(app, S, {
+    tap: (key, el) => {
+      seen.add(key);
+      for (const c of Object.values(grid.cells)) c.classList.toggle('on', c === el);
+      el.classList.remove('hit');
+      void el.offsetWidth;
+      el.classList.add('hit');
+      sound[key]?.();
+      haptic(10);
+      paint(key);
+    },
+  });
+  paint(null);
+  const el = h('div', { class: 'practice tr-practice' }, h('p', { class: 'eyebrow', text: 'Try it: tap all 4 endings' }), grid.el, tell, chips);
   return { el, dispose() {} };
 }

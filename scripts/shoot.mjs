@@ -458,12 +458,22 @@ async function playRound(r, { shots = true } = {}) {
       await wait(200);
     }
   }
-  await waitFor(host, ['results'], 120000);
-  if (shots) {
+  // long rounds (arena's K.O. hold) can run results out before we look
+  const rph = await waitFor(host, ['results', 'gift', 'booth', 'intro', 'final'], 120000);
+  if (shots && rph === 'results') {
     await wait(1800);
     log('stamp', JSON.stringify(await Promise.all([bren, host].map((c) => c.page.evaluate(() => document.querySelector('.win-stamp')?.className || 'none').catch((e) => e.message)))));
     await shot(bren, `${game}-stamp`);
     await shot(host, `${game}-stamp`);
+    // the star's excuse, when he lost the round
+    const exc = bren.page.locator('.excuse button').first();
+    if (await exc.count().catch(() => 0)) {
+      await shot(bren, `${game}-excuse-pick`);
+      await exc.click({ timeout: 2000 }).catch((e) => log('excuse click', e.message));
+      await wait(700);
+      log('excuse', await host.page.evaluate(() => document.querySelector('.excuse-bubble')?.textContent || 'none'));
+      await shot(host, `${game}-excuse`);
+    }
   }
   await driver;
   await wait(3200);

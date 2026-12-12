@@ -10,6 +10,11 @@ import { makeRng } from '../../shared/rng.js';
 
 const STAR_OPTS = ['trust', 'protect'];
 const PARTNER_OPTS = ['help', 'steal'];
+// The reveal is the show of the night: drumroll, a beat of silence, Brennan's
+// card flips, a second drumroll, the partner's card flips, the money moves,
+// then the jurors who called it. The client choreographs against this length
+// (REVEAL_BASE in client/src/games/trust.js); it replaces TRUST.revealMs.
+const REVEAL_MS = 11000;
 
 export class TrustGame {
   constructor(room, { roster, seed, starId, fast }) {
@@ -22,7 +27,7 @@ export class TrustGame {
     this.totals = m ? m.ledger.totals(m.roster) : {};
     this.stake = stakeFor(this.totals[starId] ?? 0);
     const k = fast ? 0.2 : 1;
-    this.ms = { pick: TRUST.pickMs * k, decide: TRUST.decideMs * k, lastCall: TRUST.lastCallMs * k, reveal: TRUST.revealMs * k };
+    this.ms = { pick: TRUST.pickMs * k, decide: TRUST.decideMs * k, lastCall: TRUST.lastCallMs * k, reveal: REVEAL_MS * k };
     this.duration = Math.ceil((this.ms.pick + this.ms.decide + this.ms.reveal) / 1000) + 2;
     this.snapHz = 8;
     this.step = 'pick';

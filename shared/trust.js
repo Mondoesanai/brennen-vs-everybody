@@ -19,7 +19,7 @@ export const TRUST = {
   decideMs: 14000,
   // after both principals have locked, give the jury a short last call
   lastCallMs: 2500,
-  revealMs: 8200,
+  revealMs: 11000, // two drumrolls; the server uses its own REVEAL_MS to match
   predictBonus: 100,
   defaults: { partner: 'help', star: 'protect' },
 };
