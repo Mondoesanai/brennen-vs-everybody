@@ -89,7 +89,10 @@ export class RaceGame {
     const order = [...this.runners].sort((a, b) => (a[1].finishedAt ?? Infinity) - (b[1].finishedAt ?? Infinity) || b[1].d - a[1].d);
     const rows = order.map(([id, r]) => ({ ids: [id], text: r.finishedAt != null ? `${r.finishedAt.toFixed(1)}s` : `${Math.round(r.d)} m`, pct: Math.min(1, r.d / L), tag: r.finishedAt != null ? 'DONE' : '' }));
     const lead = order[0];
-    const callout = lead && lead[1].d > 5 ? { ids: [lead[0]], text: lead[1].finishedAt != null ? 'WINS THE RACE!' : 'IS IN FRONT!' } : null;
+    const second = order[1];
+    // only call a leader the room can see: finished first, or ahead by at least 2 shown metres
+    const clear = lead && (lead[1].finishedAt != null || (lead[1].d > 5 && (!second || Math.round(lead[1].d) - Math.round(second[1].d) >= 2)));
+    const callout = clear ? { ids: [lead[0]], text: lead[1].finishedAt != null ? 'WINS THE RACE!' : 'IS IN FRONT!' } : null;
     return { title: 'FIRST TO THE FINISH', callout, rows };
   }
 

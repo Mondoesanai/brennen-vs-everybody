@@ -328,11 +328,15 @@ export function tvPlayScreen(app) {
           el2.fill = bar2;
           rowEls.set(key, el2);
         }
-        el2.querySelector('.tvl-rank').textContent = level ? '–' : String(i + 1);
+        // equal numbers share a rank: four people on 39 m are all 1st
+        const shared = i > 0 && r.text === rows[i - 1].text;
+        const rank = shared ? rowEls.get(rows[i - 1].ids.join('+')).rank : i + 1;
+        el2.rank = rank;
+        el2.querySelector('.tvl-rank').textContent = level ? '–' : String(rank);
         el2.querySelector('.tvl-val').textContent = r.text || '';
         el2.querySelector('.tvl-tag').textContent = r.tag || '';
         el2.fill.style.transform = `scaleX(${Math.max(0.02, Math.min(1, r.pct ?? 0)).toFixed(3)})`;
-        el2.classList.toggle('lead', i === 0 && !level);
+        el2.classList.toggle('lead', i === 0 && !level && !(rows[1] && rows[1].text === r.text));
       });
       for (const [k, e2] of rowEls) if (!keep.has(k)) (e2.remove(), rowEls.delete(k));
       lvRows.replaceChildren(...rows.map((r) => rowEls.get(r.ids.join('+'))));
