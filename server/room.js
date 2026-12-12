@@ -280,6 +280,9 @@ export class Room {
     const avail = (g) => AVAILABLE.includes(g);
     let order = first ? FIRST_MATCH_ORDER.slice() : [...rng.shuffle(FIRST_MATCH_ORDER.filter((g) => g !== 'arena')), 'arena'];
     order = order.filter(avail);
+    // Development only: BVE_DEV_ORDER=maze,arena runs just those rounds.
+    const devOrder = (process.env.BVE_DEV_ORDER || '').split(',').map((s) => s.trim()).filter(avail);
+    if (devOrder.length) order = devOrder;
     this.match = {
       id: newId(),
       n: this.matchCount,
