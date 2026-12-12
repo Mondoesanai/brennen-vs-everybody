@@ -223,7 +223,7 @@ export class App {
     }
     // The job card: your role in huge type for the 3-2-1, gone shortly after GO.
     if (name === 'countdown') this.showJob();
-    else if (name === 'play') this.hideJob(this.jobEl?.classList.contains('on') ? 2600 : 0);
+    else if (name === 'play') this.hideJob(this.jobEl?.classList.contains('on') ? 1200 : 0); // it had the whole countdown; get out of the way fast
     else this.hideJob(0);
     if (name === 'offer' && s.offer) {
       sfx.glitch();

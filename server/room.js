@@ -1070,6 +1070,12 @@ export class Room {
           reserved: m.reserved,
           offers: def.offers.map((o) => ({ tier: o.tier, cost: o.cost, reward: o.reward, short: sub(o.short, { star: this.starName(), RIVAL: def.rival === 'above' ? 'THEIR RIVAL' : 'THEIR PARTNER' }), text: sub(o.text, { star: this.starName(), rival: def.rival === 'above' ? 'the person just above them' : 'their partner' }) })),
           eligible: this.eligibleTargets(),
+          // why the others are missing, so the booth can grey them out with a reason
+          offLimits: Object.fromEntries(
+            m.roster
+              .filter((id) => id !== this.starId && this.players.get(id)?.connected && !this.eligibleTargets().includes(id))
+              .map((id) => [id, m.paidSabotage.has(id) ? 'Already on your payroll' : m.lastTarget === id ? 'Bribed last round' : 'No partner to betray']),
+          ),
           decided: Boolean(m.deal),
         };
       }

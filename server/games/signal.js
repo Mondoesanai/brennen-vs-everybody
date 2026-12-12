@@ -247,7 +247,7 @@ export class SignalGame {
     const fresh = this.teams.filter((t) => t.st === 'between' && ms - t.stT < BETWEEN_MS).sort((a, b) => b.stT - a.stT)[0];
     if (fresh) callout = { ids: fresh.ids, text: `CLEARED ROUND ${fresh.stagesDone}!` };
     else if (order.length > 1 && order[0].score > 0 && order[0].score > order[1].score) callout = { ids: order[0].t.ids, text: `${are(order[0].t.ids)} IN FRONT!` };
-    return { title: 'MOST ROUNDS CLEARED', callout, rows };
+    return { title: 'MOST COLORS RIGHT', callout, rows };
   }
 
   results() {

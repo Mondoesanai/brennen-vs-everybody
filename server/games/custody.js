@@ -265,7 +265,7 @@ export class CustodyGame {
     if (squash) callout = { ids: [squash.runner], text: 'GOT FLATTENED!' };
     else if (fin) callout = { ids: fin.ids.slice(), text: 'MADE IT!' };
     else if (clearLead) callout = { ids: lead.ids.slice(), text: lead.finishedAt != null ? 'MADE IT FIRST!' : `${lead.ids.length > 1 ? 'ARE' : 'IS'} IN FRONT!` };
-    return { title: 'FIRST TEAM TO THE END', callout, rows };
+    return { title: 'FARTHEST TEAM WINS', callout, rows };
   }
 
   snapshotFor(id) {

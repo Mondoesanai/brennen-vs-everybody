@@ -688,7 +688,7 @@ export class PassClient {
     if (!e.chipEls || e.chipEls.length !== order.length) {
       e.chipEls = order.map((id, k) => {
         const P = this.app.player(id);
-        const b = h('button', { class: 'pp-chip' + (id === this.app.s.starId ? ' star' : ''), type: 'button' }, pc && k < 10 ? h('span', { class: 'pc-k', text: String((k + 1) % 10) }) : null, h('span', { class: 'pc-n', text: P?.name || '?' }));
+        const b = h('button', { class: 'pp-chip' + (id === this.app.s.starId ? ' star' : ''), type: 'button' }, pc && k < 10 ? h('span', { class: 'pc-k', text: String((k + 1) % 10) }) : null, h('span', { class: 'pc-n', text: P?.name || '?' }), h('span', { class: 'pc-why' }));
         b.style.setProperty('--c', id === this.app.s.starId ? '#FFC23D' : designById(P?.design || 'coral').outfit);
         b.addEventListener('click', () => this.throwTo(id));
         b.dataset.id = id;
@@ -700,6 +700,9 @@ export class PassClient {
       const id = b.dataset.id;
       b.disabled = !valid.has(id);
       b.classList.toggle('busy', holding && !valid.has(id));
+      // say why a name can't be picked: no throwing straight back, or their hands are full
+      const p = holding ? this.myProblem() : null;
+      b.querySelector('.pc-why').textContent = !p || valid.has(id) ? '' : id === p.from ? 'just threw it' : this.busy(id) ? 'hands full' : '';
       b.classList.toggle('gone', !this.ents.get(id)?.on);
     }
   }

@@ -327,6 +327,7 @@ export function producerScreen(app) {
     const offer = pv.offers.find((o) => o.tier === tier) || pv.offers[0];
     tier = offer.tier;
     const affordable = pv.tokens - pv.reserved >= offer.cost;
+    const off = Object.entries(pv.offLimits || {});
     const people = h(
       'div',
       { class: 'target-grid' },
@@ -339,6 +340,7 @@ export function producerScreen(app) {
         });
         return b;
       }),
+      ...off.map(([id, why]) => h('div', { class: 'target off', 'aria-disabled': 'true' }, face(app, id, 52, 'smug'), h('span', { text: app.name(id) }), h('small', { class: 'target-why', text: why }))),
     );
     body.replaceChildren(
       h(
