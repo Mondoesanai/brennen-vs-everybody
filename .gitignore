@@ -5,3 +5,4 @@ tools/
 test-results/
 shots/
 *.log
+.claude/worktrees/
