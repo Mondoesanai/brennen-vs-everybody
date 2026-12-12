@@ -1,7 +1,7 @@
 // The show's home set: a round toy stage with a marquee, bulb rings and
 // spotlights. Lobby, pairing, results, gift and finale all happen here.
 import * as THREE from 'three';
-import { BaseScene } from './engine.js';
+import { BaseScene, engine } from './engine.js';
 import { G, M, basic, mesh, canvasTexture, PALETTE } from './kit.js';
 import { Character } from './character.js';
 import { Labels } from './labels.js';
@@ -304,7 +304,8 @@ export class StageScene extends BaseScene {
       c.p = p;
       this.labels.set(p.id, ch(c).head, p.name, { star: p.isStar, you: p.id === youId, off: !p.connected });
     }
-    this.layout();
+    // Keep the current grouping: a roster refresh must not reset everyone's mark.
+    this.layout(this.groups);
   }
 
   layout(groups = null) {
@@ -347,7 +348,16 @@ export class StageScene extends BaseScene {
       const c = this.cast.get(s.id);
       if (c) c.target.set(s.x, 0, s.z);
     }
-    this.fitCamera(slots);
+    const focused = this.focus ? slots.filter((s) => this.focus.includes(s.id)) : [];
+    this.fitCamera(focused.length ? focused : slots);
+  }
+
+  /** Frame only these contestants (e.g. my team), or everyone with null. */
+  setFocus(ids) {
+    const key = ids ? ids.join(',') : '';
+    if (key === (this.focus ? this.focus.join(',') : '')) return;
+    this.focus = ids && ids.length ? ids.slice() : null;
+    this.layout(this.groups);
   }
 
   /**
@@ -395,13 +405,15 @@ export class StageScene extends BaseScene {
       this.camT.pos.set(0, 2.9 + D * 0.12, -3 + D);
       return;
     }
-    const xs = slots.map((s) => Math.abs(s.x));
+    const xsRaw = slots.map((s) => s.x);
     const zs = slots.map((s) => s.z);
-    const span = Math.max(2.2, ...xs) + 1.0;
+    // Centre on the group when focused; the whole cast stays centred on 0.
+    const xc = this.focus && xsRaw.length ? (Math.max(...xsRaw) + Math.min(...xsRaw)) / 2 : 0;
+    const span = Math.max(this.focus ? 1.3 : 2.2, ...xsRaw.map((x) => Math.abs(x - xc))) + 1.0;
     const zc = zs.length ? (Math.max(...zs) + Math.min(...zs)) / 2 : 0;
-    const D = Math.min(30, Math.max(span / kx, 1.55 / ky, 6.5));
-    this.camT.look.set(0, 1.05, zc);
-    this.camT.pos.set(0, 1.05 + D * 0.2, zc + D);
+    const D = Math.min(30, Math.max(span / kx, 1.55 / ky, this.focus ? (rw > 700 ? 8 : 4.2) : 6.5));
+    this.camT.look.set(xc, 1.05, zc);
+    this.camT.pos.set(xc, 1.05 + D * 0.2, zc + D);
   }
 
   act(id, state, params) {
@@ -451,7 +463,7 @@ export class StageScene extends BaseScene {
       const dz = c.target.z - pos.z;
       const dist = Math.hypot(dx, dz);
       if (dist > 0.05) {
-        const sp = Math.min(dist, dt * 4.2);
+        const sp = Math.min(dist, Math.max(dt, engine.rawDt) * 4.2);
         pos.x += (dx / dist) * sp;
         pos.z += (dz / dist) * sp;
         ch.root.rotation.y = lerpAngle(ch.root.rotation.y, Math.atan2(dx, dz), dt * 10);
@@ -466,8 +478,9 @@ export class StageScene extends BaseScene {
       ch.update(dt);
     }
     // camera ease
-    this.camera.position.lerp(this.camT.pos, Math.min(1, dt * 2.5));
-    this.lookNow.lerp(this.camT.look, Math.min(1, dt * 2.5));
+    const camK = Math.min(1, Math.max(dt, engine.rawDt) * 2.5);
+    this.camera.position.lerp(this.camT.pos, camK);
+    this.lookNow.lerp(this.camT.look, camK);
     this.camera.position.x += Math.sin(this.t * 0.25) * 0.004;
     this.camera.lookAt(this.lookNow);
     this.labels.update(this.camera);

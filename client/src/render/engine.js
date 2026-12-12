@@ -23,6 +23,7 @@ export const engine = {
     return current;
   },
   fps: 60,
+  rawDt: 0.016,
   frameMs: 16.7,
   quality: 'high',
   size: { w: 1, h: 1 },
@@ -76,6 +77,7 @@ const fxParam = new URLSearchParams(location.search).get('fx');
 let throttleMs = fxParam === 'low' ? 250 : 0;
 if (fxParam === 'low') dprCap = 0.5;
 let lastRender = 0;
+window.__engine = engine;
 window.__fx = (mode) => {
   if (mode === 'high') {
     throttleMs = 0;
@@ -92,7 +94,11 @@ function loop(now) {
   requestAnimationFrame(loop);
   if (throttleMs && now - lastRender < throttleMs) return;
   lastRender = now;
-  const dt = Math.min(throttleMs ? 0.3 : 0.05, (now - last) / 1000);
+  const raw = Math.max(0, (now - last) / 1000);
+  const dt = Math.min(throttleMs ? 0.3 : 0.05, raw);
+  // Wall-clock step for things that must converge in real time (walking to a
+  // mark, camera moves) even when a slow device drops frames.
+  engine.rawDt = Math.min(1, raw);
   last = now;
   frameTimes.push(dt);
   if (frameTimes.length >= 90) {

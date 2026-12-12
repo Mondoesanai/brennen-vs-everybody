@@ -100,6 +100,12 @@ export const sfx = {
     tone({ f: 1568, type: 'sine', dur: 0.4, vol: 0.1, at: 0.02 });
   },
   good: (n = 0) => tone({ f: 523 * Math.pow(1.122, n), type: 'triangle', dur: 0.16, vol: 0.2 }),
+  // One pentatonic note per signal color: the sequence can be heard as well as seen.
+  note: (i) => {
+    const f = [392, 440, 523, 587, 659, 784][i] || 440;
+    tone({ f, type: 'triangle', dur: 0.38, vol: 0.16, attack: 0.01 });
+    tone({ f: f * 2, type: 'sine', dur: 0.2, vol: 0.05 });
+  },
   whoosh: () => noise({ dur: 0.35, vol: 0.22, f: 400, f2: 3000, q: 0.7 }),
   swoosh: () => noise({ dur: 0.25, vol: 0.18, f: 3000, f2: 500, q: 0.9 }),
   count: () => tone({ f: 660, type: 'square', dur: 0.12, vol: 0.12 }),

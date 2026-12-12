@@ -40,7 +40,7 @@ export function buildReceipts(room, { gid, res, ranked, dealOutcome, before, aft
     const pledge = pledges[rec];
     if (dealOutcome.status === 'paid') {
       const lines = {
-        signal: () => `${name(partner)} remembered ${res.highlights?.maxLen || 'all the'} colors. ${name(rec)} remembered a financial opportunity.`,
+        signal: () => `${name(partner)} remembered ${numberWord(res.highlights?.maxLen) || 'all the'} colors. ${name(rec)} remembered their financial priorities.`,
         maze: () => `${name(partner)} brought directions. ${name(rec)} brought an invoice.`,
         pack: () => `${star}'s portrait made the trip. ${name(rec)} has been paid for their packing services.`,
         race: () => `${name(rec)} finished behind ${name(d?.rivalId)}. ${star} has financed a competitor.`,
@@ -90,6 +90,12 @@ export function buildReceipts(room, { gid, res, ranked, dealOutcome, before, aft
   if (gid === 'signal') {
     if (hl.perfect) add(50, hl.perfect, `${hl.perfect.map(name).join(' and ')} made zero mistakes. An honest team. Somebody check the settings.`, 'praise');
     if (hl.replays && hl.replays.count >= 3) add(30, [hl.replays.id], `${name(hl.replays.id)} asked for ${hl.replays.count} replays. Management authorized every one.`);
+    // Always have something true to say about the winners and the messiest team.
+    const top = ranked.find((r) => r.rank === 1 && r.valid);
+    const topIds = top?.meta?.members || [];
+    if (top && topIds.length) add(18, topIds, `${topIds.map(name).join(' and ')} received ${numberWord(hl.teamStats?.[top.id]?.done) || 'the most'} signals. Clear communication. Rare.`, 'praise');
+    const messy = Object.entries(hl.teamStats || {}).sort((a, b) => b[1].misses - a[1].misses)[0];
+    if (messy && messy[1].misses >= 3) add(26, messy[1].ids, `${messy[1].ids.map(name).join(' and ')} pressed ${messy[1].misses} wrong buttons. The buttons were moving. That is the official excuse.`);
   }
   if (gid === 'maze') {
     if (hl.fastest) add(45, hl.fastest, `${hl.fastest.map(name).join(' and ')} escaped first. One brain was enough.`, 'praise');
@@ -140,6 +146,11 @@ export function buildReceipts(room, { gid, res, ranked, dealOutcome, before, aft
     c.ids.forEach((id) => used.add(id));
   }
   return out;
+}
+
+const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+function numberWord(n) {
+  return Number.isInteger(n) && n > 0 ? WORDS[n] || String(n) : null;
 }
 
 export function ordinal(n) {

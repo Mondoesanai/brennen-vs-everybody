@@ -1,7 +1,9 @@
 import { RaceGame } from './race.js';
+import { SignalGame } from './signal.js';
 
 const REGISTRY = {
   race: RaceGame,
+  signal: SignalGame,
 };
 
 // Games that are fully implemented. Matches only schedule these, so the

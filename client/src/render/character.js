@@ -112,7 +112,7 @@ const STATES = {
     const b = sin(t * 1.2);
     const sigh = Math.max(0, sin(t * 0.9)) ** 6;
     return {
-      y: -0.03 - sigh * 0.03, sq: 0.95 + b * 0.01 - sigh * 0.03, lean: 0.16 + sigh * 0.06, hx: 0.22 + sigh * 0.1, hz: 0.16,
+      y: -0.03 - sigh * 0.03, sq: 0.95 + b * 0.01 - sigh * 0.03, lean: 0.07 + sigh * 0.05, hx: 0.04 + sigh * 0.08, hz: 0.18,
       aLx: 0.12, aRx: 0.12, aLz: 0.05, aRz: 0.05, eL: 0.1, eR: 0.1,
       mouth: 'frown', eye: 0.6, ly: -0.35, bL: 0.45, bR: -0.45,
     };

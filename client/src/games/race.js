@@ -10,7 +10,7 @@ import { GestureClassifier } from '../../../shared/gesture.js';
 import { send, serverNow, net } from '../net.js';
 import { h, setText } from '../ui/dom.js';
 import { sfx, haptic } from '../audio.js';
-import { ordinal } from '../ui/util.js';
+import { ordinal, clock } from '../ui/util.js';
 
 const W = 2.35; // lane width
 
@@ -654,7 +654,7 @@ export class RaceClient {
     } else e.count.style.display = 'none';
     // timer
     const left = Math.max(0, this.duration - Math.max(0, t));
-    setText(e.time, phase === 'play' ? `0:${String(Math.ceil(left)).padStart(2, '0')}` : `0:${this.duration}`);
+    setText(e.time, clock(phase === 'play' ? left : this.duration));
     // places
     const you = s.you;
     const list = [...this.runners].map(([id, r]) => ({ id, d: id === you && this.pred ? this.pred.d : r.d, fin: id === you ? this.pred?.finishedAt : r.fin }));

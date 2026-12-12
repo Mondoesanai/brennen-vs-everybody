@@ -44,7 +44,7 @@ async function shot(c, label) {
   await c.page.evaluate(() => window.__fx?.('high')).catch(() => {});
   await wait(500);
   await c.page.screenshot({ path: f }).catch((e) => log('shot failed', e.message));
-  await c.page.evaluate(() => window.__fx?.('low')).catch(() => {});
+  if (process.env.FX === 'low') await c.page.evaluate(() => window.__fx?.('low')).catch(() => {});
   log('shot', path.basename(f));
   return f;
 }
@@ -103,6 +103,53 @@ async function installBot(c, skill = 0.8) {
       }
     }, 30);
   }, skill);
+}
+
+/**
+ * Plays Signal Lost like people would: each instructor's page is read only
+ * while its colors are on screen (what a human sees), and the relay passes
+ * them to the executor's page as speech would. Executors press at human
+ * speed with occasional mistakes.
+ */
+async function driveSignal(host) {
+  const memo = new Map();
+  const lastPress = new Map();
+  while ((await phaseOf(host)) === 'play') {
+    for (const [ci, c] of clients.entries()) {
+      const st = await c.page.evaluate(() => {
+        const g = window.__app?.game;
+        const t = g?.snap?.team;
+        if (!t) return null;
+        return { key: t.key, stage: t.stage, st: t.st, pos: t.pos, len: t.len, rev: t.rev, inst: t.inst, ex: t.ex, me: window.__app.s.you, seq: g.seq, mode: g.mode, replaysLeft: t.replaysLeft };
+      }).catch(() => null);
+      if (!st) continue;
+      const k = st.key + ':' + st.stage;
+      if (st.seq) memo.set(k, st.seq);
+      if (st.mode === 'monitor' && st.seq && !driveSignal.shotMonitor) {
+        const lit = await c.page.evaluate(() => document.querySelector('.mon-screen')?.classList.contains('lit')).catch(() => false);
+        if (lit) {
+          driveSignal.shotMonitor = true;
+          await c.page.screenshot({ path: path.join(outDir, 'signal-monitor-lit.png') });
+          log('shot signal-monitor-lit.png');
+        }
+      }
+      if (st.mode === 'talk' && st.replaysLeft > 0 && !memo.has(k) && Math.random() < 0.5) await c.page.evaluate(() => window.__app.game.replay()).catch(() => {});
+      if (st.mode !== 'pad') continue;
+      const seq = memo.get(k);
+      if (!seq) continue;
+      const now = Date.now();
+      if (now - (lastPress.get(ci) || 0) < 650 + Math.random() * 500) continue;
+      lastPress.set(ci, now);
+      let want = st.rev ? seq[st.len - 1 - st.pos] : seq[st.pos];
+      if (Math.random() < 0.08) want = (want + 1 + Math.floor(Math.random() * 5)) % 6;
+      await c.page.evaluate((w) => {
+        const g = window.__app.game;
+        g.fieldView?.flash(w, 'press');
+        g.press(w);
+      }, want).catch(() => {});
+    }
+    await wait(120);
+  }
 }
 
 async function readyAll() {
@@ -181,7 +228,19 @@ async function playRound(r, { shots = true } = {}) {
   }
   await waitFor(host, 'play', 15000);
   for (const [i, c] of clients.entries()) await installBot(c, [0.95, 0.85, 0.7, 0.8, 0.6][i % 5]);
-  if (shots) {
+  const driver = game === 'signal' ? driveSignal(host) : null;
+  if (shots && game === 'signal') {
+    await wait(1500);
+    await shot(clients[0], 'signal-show');
+    await shot(clients[2], 'signal-show');
+    await wait(4500);
+    await shot(clients[0], 'signal-input');
+    await shot(clients[2], 'signal-input');
+    await wait(9000);
+    await shot(bren, 'signal-later');
+    await shot(clients[3], 'signal-later');
+    if (process.env.PROBE_PLAY) for (const c of [clients[0], clients[3]]) log('probe-play', c.name, JSON.stringify(await c.page.evaluate(process.env.PROBE_PLAY).catch((e) => e.message)));
+  } else if (shots) {
     await wait(4000);
     await shot(bren, `${game}-play-a`);
     await shot(host, `${game}-play-a`);
@@ -190,6 +249,7 @@ async function playRound(r, { shots = true } = {}) {
     await shot(bren, `${game}-play-b`);
   }
   await waitFor(host, ['results'], 120000);
+  await driver;
   await wait(3200);
   if (process.env.PROBE) log('probe', JSON.stringify(await host.page.evaluate(process.env.PROBE).catch((e) => e.message)));
   if (shots) {

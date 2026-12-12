@@ -1,11 +1,14 @@
 import { RaceClient, racePractice } from './race.js';
+import { SignalClient, signalPractice } from './signal.js';
 
 const CLIENTS = {
   race: RaceClient,
+  signal: SignalClient,
 };
 
 const PRACTICE = {
   race: racePractice,
+  signal: signalPractice,
 };
 
 export function createGameClient(id, app) {
