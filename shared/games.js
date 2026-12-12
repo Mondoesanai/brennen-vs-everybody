@@ -157,7 +157,7 @@ export const GAMES = {
         { icon: 'key', key: 'WASD', text: 'Move' },
         { icon: 'key', key: 'Space', text: 'Use your item' },
       ],
-      penalty: 'Get knocked out and you are back in 3 seconds.',
+      penalty: 'Get knocked out and you are back in a few seconds.',
       scoring: 'Damage, assists and the final hit all score.',
     },
     deal: null,

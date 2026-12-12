@@ -3,7 +3,7 @@
 import crypto from 'node:crypto';
 import { GAMES, PHASE_TIMES, EXTENDED_FACTOR, FIRST_MATCH_ORDER, PRODUCER, sub } from '../shared/games.js';
 import { DESIGNS, STAR_DESIGN, pickDesign } from '../shared/characters.js';
-import { rankAndPay } from '../shared/scoring.js';
+import { rankAndPay, rankDirect } from '../shared/scoring.js';
 import { makeRng, randomSeed } from '../shared/rng.js';
 import { Ledger } from './ledger.js';
 import { Pairing } from './pairing.js';
@@ -594,6 +594,7 @@ export class Room {
   startEquip() {
     this.createGameInstance();
     this.setPhase('equip', this.dur('equip'));
+    this.sendGameInit();
   }
 
   startCountdown(keepGame = false) {
@@ -638,7 +639,7 @@ export class Room {
     const gid = this.currentGameId();
     game.end?.(Date.now());
     const res = game.results();
-    const ranked = rankAndPay(res.entries);
+    const ranked = res.kind === 'direct' ? rankDirect(res.entries) : rankAndPay(res.entries);
     const before = m.ledger.totals(m.roster);
     for (const row of ranked) {
       for (const pid of row.meta?.members || [row.id]) {

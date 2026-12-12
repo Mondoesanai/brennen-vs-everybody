@@ -45,6 +45,27 @@ export function rankAndPay(entries) {
   return out;
 }
 
+/**
+ * Direct scoring (the arena): each entry's score already IS its payout,
+ * computed from real contribution and capped at 1,000. Ranking is for the
+ * results list only; ties share a rank.
+ */
+export function rankDirect(entries) {
+  const valid = entries.filter((e) => e.valid !== false);
+  const sorted = valid.slice().sort((a, b) => b.score - a.score || (a.tiebreak ?? 0) - (b.tiebreak ?? 0));
+  const out = [];
+  let prevScore = null;
+  let prevRank = 0;
+  sorted.forEach((e, i) => {
+    const rank = prevScore === e.score ? prevRank : i + 1;
+    out.push({ id: e.id, score: e.score, rank, payout: Math.max(0, Math.min(1000, Math.round(e.score / 10) * 10)), valid: true, meta: e.meta });
+    prevScore = e.score;
+    prevRank = rank;
+  });
+  for (const e of entries) if (e.valid === false) out.push({ id: e.id, score: e.score ?? 0, rank: null, payout: 0, valid: false, meta: e.meta });
+  return out;
+}
+
 export function fmtPoints(n) {
   return Math.round(n).toLocaleString('en-US');
 }

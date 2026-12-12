@@ -216,6 +216,11 @@ async function playRound(r, { shots = true } = {}) {
     await waitFor(host, ['equip', 'countdown', 'play'], 30000);
     if (shots) await shot(bren, 'arena-equip');
     for (const c of clients) await c.page.evaluate(() => window.__app?.game?.botEquip?.()).catch(() => {});
+    if (shots) {
+      await wait(700);
+      await shot(bren, 'arena-equip-preview');
+      await shot(host, 'arena-equip-preview');
+    }
   }
   await waitFor(host, ['reveal', 'countdown', 'play'], 30000);
   if ((await phaseOf(host)) === 'reveal') {
@@ -227,7 +232,10 @@ async function playRound(r, { shots = true } = {}) {
     }
   }
   await waitFor(host, 'play', 15000);
-  for (const [i, c] of clients.entries()) await installBot(c, [0.95, 0.85, 0.7, 0.8, 0.6][i % 5]);
+  for (const [i, c] of clients.entries()) {
+    if (game === 'arena' && process.env.BOSS_IDLE && c === bren) continue; // lets the defeat path be checked
+    await installBot(c, [0.95, 0.85, 0.7, 0.8, 0.6][i % 5]);
+  }
   const driver = game === 'signal' ? driveSignal(host) : null;
   if (shots && game === 'signal') {
     await wait(1500);
@@ -252,6 +260,19 @@ async function playRound(r, { shots = true } = {}) {
     await shot(clients[2], 'pack-flipped');
     await shot(host, 'pack-flipped');
     for (const c of clients) await c.page.evaluate(() => { const g = window.__app?.game; if (g?.amCaptain?.()) { g.setTilt(0, true); g.botOff = false; } }).catch(() => {});
+  } else if (shots && game === 'arena') {
+    await wait(2500);
+    await shot(bren, 'arena-play-a');
+    await shot(host, 'arena-play-a');
+    await wait(6000);
+    await shot(clients[2], 'arena-play-b');
+    await shot(bren, 'arena-play-b');
+    await wait(12000);
+    await shot(host, 'arena-play-c');
+    await shot(clients[3], 'arena-play-c');
+    await wait(14000);
+    await shot(bren, 'arena-play-d');
+    await shot(clients[1] || host, 'arena-play-d');
   } else if (shots) {
     await wait(4000);
     await shot(bren, `${game}-play-a`);

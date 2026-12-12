@@ -215,6 +215,7 @@ export class App {
       this.game = createGameClient(m.game, this);
     }
     this.game.onInit(m.d);
+    if (this.screenKey === 'equip' && this.game.equipScreen && !this.screen?.isEquip) this.screenKey = null;
     this.render();
   }
 

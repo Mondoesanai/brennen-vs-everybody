@@ -120,6 +120,12 @@ export function buildReceipts(room, { gid, res, ranked, dealOutcome, before, aft
       const [a, b] = hl.items;
       add(52, [a.id, b.id], `${name(a.id)} brought ${a.article}. ${name(b.id)} has arrived with ${b.article}.`);
     }
+    if (hl.topDmg && hl.topDmg.id !== hl.finalHit) add(44, [hl.topDmg.id], `${name(hl.topDmg.id)} did ${hl.topDmg.dmg} damage. Somebody had to do the work.`, 'praise');
+    if (!hl.defeated && hl.hpLeft != null && hl.hpLeft <= 15 && !hl.autopilot) add(70, [room.starId], `${star} survived with ${Math.max(1, hl.hpLeft)}% left. Nobody breathe.`, 'info');
+    if (hl.armorBreaks >= 2) add(36, [room.starId], `The plot armor broke ${hl.armorBreaks} times. The writers are concerned.`, 'info');
+    if (hl.bossKos >= 5) add(40, [room.starId], `${star} handed out ${hl.bossKos} knockouts. Powered up, as advertised.`, 'praise');
+    if (hl.autopilot) add(60, [room.starId], `The producers drove ${star} for part of the fight. The connection has been spoken to.`, 'info');
+    else if (hl.bossItem && hl.bossKos >= 2) add(28, [room.starId], `${star} defended the title with ${hl.bossItem}.`, 'info');
   }
 
   // ── forced pairing payoff ──

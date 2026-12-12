@@ -17,6 +17,7 @@ export class Labels {
     this.visible = false;
     this.root.style.display = 'none';
     this.offsetY = 0.62;
+    this.mode = 'stack';
     queueMicrotask(() => layer()?.appendChild(this.root));
   }
 
@@ -96,19 +97,26 @@ export class Labels {
       placed.push({ it, x, y, depth: _v.z });
     }
     // Nearer tags win; farther tags that would overlap step up above them.
-    placed.sort((a, b) => a.depth - b.depth);
+    const pri = (p) => (this.mode === 'fade' ? (p.it.el.classList.contains('is-you') ? 0 : p.it.el.classList.contains('is-star') ? 1 : 2) : 0);
+    placed.sort((a, b) => pri(a) - pri(b) || a.depth - b.depth);
     const boxes = [];
     for (const p of placed) {
       let { x, y } = p;
       const hw = p.it.w / 2 + 3;
-      for (let tries = 0; tries < 4; tries++) {
-        const hit = boxes.find((b) => Math.abs(b.x - x) < b.hw + hw && y > b.y - b.h - 2 && y - p.it.h < b.y + 2);
-        if (!hit) break;
-        y = hit.y - hit.h - 3;
+      let dim = false;
+      if (this.mode === 'fade') {
+        // Crowded fights: farther tags fade rather than climbing into a tower.
+        dim = boxes.some((b) => Math.abs(b.x - x) < b.hw + hw && Math.abs(b.y - y) < (b.h + p.it.h) / 2 + 1);
+      } else {
+        for (let tries = 0; tries < 4; tries++) {
+          const hit = boxes.find((b) => Math.abs(b.x - x) < b.hw + hw && y > b.y - b.h - 2 && y - p.it.h < b.y + 2);
+          if (!hit) break;
+          y = hit.y - hit.h - 3;
+        }
       }
       boxes.push({ x, y, hw, h: p.it.h });
       const blocked = y - p.it.h < clip.top || x > w - clip.right || y > h - clip.bottom;
-      p.it.el.style.opacity = blocked ? '0' : '1';
+      p.it.el.style.opacity = blocked ? '0' : dim ? '0.28' : '1';
       p.it.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`;
     }
   }

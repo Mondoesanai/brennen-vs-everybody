@@ -2,12 +2,14 @@ import { RaceClient, racePractice } from './race.js';
 import { SignalClient, signalPractice } from './signal.js';
 import { MazeClient, mazePractice } from './maze.js';
 import { PackClient, packPractice } from './pack.js';
+import { ArenaClient, arenaPractice } from './arena.js';
 
 const CLIENTS = {
   race: RaceClient,
   signal: SignalClient,
   maze: MazeClient,
   pack: PackClient,
+  arena: ArenaClient,
 };
 
 const PRACTICE = {
@@ -15,6 +17,7 @@ const PRACTICE = {
   signal: signalPractice,
   maze: mazePractice,
   pack: packPractice,
+  arena: arenaPractice,
 };
 
 export function createGameClient(id, app) {
