@@ -373,6 +373,9 @@ export const PRODUCER = {
   ],
 };
 
+/** Canned heckles the room can throw at the star while they're in the producer booth. */
+export const HECKLES = ['WE SEE YOU, {STAR}.', 'PICK ME! I’M CHEAP!', 'NO FUNNY BUSINESS!', 'HURRY UP, PRODUCER!', 'I KNOW WHAT YOU DID.', 'THE AUDIENCE IS WATCHING.'];
+
 /** The four booth lines offered this round, as indexes into PRODUCER.forceLines. */
 export function forceWindow(round) {
   const n = PRODUCER.forceLines.length;

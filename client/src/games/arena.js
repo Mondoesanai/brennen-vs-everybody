@@ -1289,12 +1289,13 @@ export class ArenaClient {
       'div',
       { class: 'ar-equip-panel sheet', 'data-occlude': '' },
       h('h2', { class: 'ar-ask display', text: 'PICK YOUR WEAPON' }),
-      h('p', { class: 'ar-asksub', text: 'Tap one. Then READY!' }),
+      h('p', { class: 'ar-asksub', text: 'Tap one, or type ANYTHING. Then READY!' }),
       tiles,
-      got,
-      lock,
+      // typing your own item is the whole joke of this game: it sits right under the tiles
       form,
       err,
+      got,
+      lock,
       roster,
     );
     const el = h('section', { class: 'ar-equip' + (app.device === 'pc' ? ' pc' : '') }, h('div', { class: 'ar-etop', 'data-topbar': '' }, h('span', { class: 'ar-ebrand display', text: 'ANYTHING GOES ARENA' }), timer), panel);
@@ -1987,7 +1988,7 @@ class Thumbstick {
     this.R = 52;
     this.knob = h('span', { class: 'ts-knob' });
     this.base = h('span', { class: 'ts-base' }, this.knob);
-    this.el = h('div', { class: 'ar-stick', 'aria-label': 'Move' }, this.base, h('span', { class: 'ts-hint', text: '◀ drag here to move ▶' }));
+    this.el = h('div', { class: 'ar-stick', 'aria-label': 'Move' }, this.base, h('span', { class: 'ts-hint', text: '◀ drag to move ▶' }));
     this.el.addEventListener('pointerdown', (e) => this.down(e));
     this.el.addEventListener('pointermove', (e) => this.move(e));
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) this.el.addEventListener(t, (e) => this.up(e));

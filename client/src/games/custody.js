@@ -138,6 +138,15 @@ export class CustodyClient {
     const r = this.myRole();
     return r === 'keeper' ? 'keeper' : r === 'runner' || r === 'solo' ? 'runner' : 'all';
   }
+  /** Job card names: a runner's partners are the keepers; a keeper's partner is the runner only. */
+  jobVars() {
+    const ti = this.myTeamIdx();
+    if (ti < 0) return {};
+    const runner = this.runnerOf(ti);
+    const keepers = this.keepersOf(ti);
+    const names = (ids) => ids.map((id) => this.app.name(id)).join(' & ');
+    return runner === this.me ? { partner: names(keepers) || 'your partner' } : { partner: runner ? this.app.name(runner) : 'your runner' };
+  }
   myRole() {
     const ti = this.myTeamIdx();
     if (ti < 0) return 'watch';
@@ -568,7 +577,7 @@ export class CustodyClient {
     const sub = e.act.querySelector('.ca-sub');
     if (role === 'runner' || role === 'solo') {
       setText(verb, 'RUN');
-      setText(sub, pc ? 'hold → or D' : 'hold');
+      setText(sub, pc ? 'hold → or D' : 'press & hold');
       setText(e.role, 'YOU RUN');
       setText(e.legend, role === 'solo' ? 'The producers are holding your gates.' : `${partnerNames(this.keepersOf(ti))} ${this.keepersOf(ti).length > 1 ? 'hold' : 'holds'} the gates. Tell them when.`);
     } else if (role === 'keeper') {

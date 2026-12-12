@@ -2,7 +2,7 @@
 // send intents (taps, grabs, choices), never scores, ids of other players'
 // actions, completion flags or damage.
 import { z } from 'zod';
-import { EXCUSES } from '../shared/games.js';
+import { EXCUSES, HECKLES } from '../shared/games.js';
 
 const id = z.string().min(1).max(24).regex(/^[A-Za-z0-9_-]+$/);
 const code = z.string().min(4).max(6).regex(/^[A-Za-z]+$/);
@@ -44,6 +44,7 @@ export const ClientMsg = z.discriminatedUnion('t', [
   }),
   z.object({ t: z.literal('offer'), accept: z.boolean() }),
   z.object({ t: z.literal('react'), r: z.enum(['laugh', 'shock', 'eyeroll', 'clap', 'sus']) }),
+  z.object({ t: z.literal('heckle'), i: z.number().int().min(0).max(HECKLES.length - 1) }),
   z.object({ t: z.literal('giftContinue') }),
   z.object({ t: z.literal('item'), text: z.string().max(40) }),
   z.object({ t: z.literal('itemPick'), key: z.string().max(24) }),

@@ -7,7 +7,7 @@ import { sfx, haptic, crowd } from '../audio.js';
 import { muteButton } from './screens-entry.js';
 import { gearButton } from './screens-lobby.js';
 import { demo } from './demos.js';
-import { GAMES, PRODUCER, excusesFor } from '../../../shared/games.js';
+import { GAMES, PRODUCER, HECKLES, excusesFor } from '../../../shared/games.js';
 import { TEACH } from '../../../shared/teach.js';
 import { fmtPoints } from '../../../shared/scoring.js';
 import { practiceFor } from '../games/index.js';
@@ -81,7 +81,7 @@ export function matchBar(app) {
       setText(score, `${fmt(mine)} pts`);
       // nobody has scored yet: a rank or a gap would be noise
       const started = m.roster.some((id) => (m.totals[id] ?? 0) !== 0);
-      gap.style.display = started ? '' : 'none';
+      gap.style.display = started && app.s.phase?.name !== 'results' ? '' : 'none';
       if (app.isStar) {
         const ahead = m.roster.filter((id) => (m.totals[id] ?? 0) > mine).length;
         setText(gap, `${ordinal(ahead + 1)} of ${m.roster.length}`);
@@ -333,9 +333,9 @@ export function producerScreen(app) {
     const off = Object.entries(pv.offLimits || {});
     const people = h(
       'div',
-      { class: 'target-grid' },
+      { class: 'target-grid small' },
       ...pv.eligible.map((id) => {
-        const b = h('button', { class: 'target' + (picked === id ? ' on' : ''), 'aria-pressed': String(picked === id) }, face(app, id, 52), h('span', { text: app.name(id) }));
+        const b = h('button', { class: 'target' + (picked === id ? ' on' : ''), 'aria-pressed': String(picked === id) }, face(app, id, 44), h('span', { text: app.name(id) }));
         b.addEventListener('click', () => {
           picked = id;
           sfx.click();
@@ -343,7 +343,7 @@ export function producerScreen(app) {
         });
         return b;
       }),
-      ...off.map(([id, why]) => h('div', { class: 'target off', 'aria-disabled': 'true' }, face(app, id, 52, 'smug'), h('span', { text: app.name(id) }), h('small', { class: 'target-why', text: why }))),
+      ...off.map(([id, why]) => h('div', { class: 'target off', 'aria-disabled': 'true' }, face(app, id, 44, 'smug'), h('span', { text: app.name(id) }), h('small', { class: 'target-why', text: why }))),
     );
     body.replaceChildren(
       h(
@@ -531,7 +531,7 @@ export function resultsScreen(app) {
     { class: 'you-card paper' },
     h('p', { class: 'eyebrow ink', text: `${g.title} · results` }),
     h('div', { class: 'you-pts display' + (mine.total < 0 ? ' neg' : ''), text: signed(mine.total) }),
-    h('p', { class: 'you-detail' }, myRow?.rank ? `${ordinal(myRow.rank)} place` : myRow && !myRow.valid ? 'No result recorded' : '', mine.deal ? h('span', { class: 'deal-tag', text: ` +${fmt(mine.deal)} secret deal` }) : null, mine.bonus ? h('span', { class: 'bonus-tag' + (mine.bonus < 0 ? ' neg' : ''), text: ` ${signed(mine.bonus)} ${r.game === 'trust' ? 'Trust Account' : r.game === 'stack' ? 'secret alibi' : 'bonus'}` }) : null),
+    h('p', { class: 'you-detail' }, myRow?.rank ? `${ordinal(myRow.rank)} place` : myRow && !myRow.valid ? 'No result recorded' : '', mine.deal ? h('span', { class: 'deal-tag', text: ` +${fmt(mine.deal)} secret deal` }) : null, mine.bonus ? h('span', { class: 'bonus-tag' + (mine.bonus < 0 ? ' neg' : ''), text: ` ${signed(mine.bonus)} ${r.game === 'trust' ? (s.you === s.starId || s.you === r.highlights?.trust?.partner ? 'Trust Account' : 'you called it') : r.game === 'stack' ? 'secret alibi' : 'bonus'}` }) : null),
   );
 
   // ranking rows
@@ -606,6 +606,22 @@ export function resultsScreen(app) {
     }),
   );
 
+  // the overall order at a glance, above the fold: phones-only groups have no TV board
+  const strip = h(
+    'div',
+    { class: 'stand-strip', style: { '--d': `${(app.reduced ? 0.2 : STAMP_MS / 1000 + 0.3)}s` } },
+    h('p', { class: 'eyebrow ss-label', text: 'Overall' }),
+    ...r.standings.map((st) =>
+      h(
+        'div',
+        { class: 'ss' + (st.id === s.you ? ' me' : '') + (st.id === s.starId ? ' star' : ''), title: app.name(st.id) },
+        h('span', { class: 'ss-rank', text: String(st.rank) }),
+        face(app, st.id, 30),
+        h('span', { class: 'ss-pts', text: fmt(st.total) }),
+      ),
+    ),
+  );
+
   const reactBar = reactions(app);
   // The star lost this round: his phone offers one excuse, broadcast to all.
   const starRow = r.rows.find((row) => row.ids.includes(s.starId));
@@ -623,10 +639,11 @@ export function resultsScreen(app) {
   if (app.tv) {
     youCard.style.display = 'none';
     gap.style.display = 'none';
+    strip.style.display = 'none';
     reactBar.classList.add('tv-floats'); // no buttons on the TV, but the room's reactions float up big
   }
   // the excuse sits right under his score, where he'll see it without scrolling
-  body.append(youCard, ...(excuse.childNodes.length ? [excuse] : []), gap, receipts, h('div', { class: 'results-cols' }, h('div', { class: 'panel results-panel' }, h('p', { class: 'eyebrow', text: 'This round' }), roundPanel), h('div', { class: 'panel results-panel' }, h('p', { class: 'eyebrow', text: 'Overall' }), board)), reactBar, ...(hostNext ? [hostNext] : []));
+  body.append(youCard, ...(excuse.childNodes.length ? [excuse] : []), gap, strip, receipts, h('div', { class: 'results-cols' }, h('div', { class: 'panel results-panel' }, h('p', { class: 'eyebrow', text: 'This round' }), roundPanel), h('div', { class: 'panel results-panel' }, h('p', { class: 'eyebrow', text: 'Overall' }), board)), reactBar, ...(hostNext ? [hostNext] : []));
 
   // stage acting from real results
   const winners = new Set(r.rows.filter((row) => row.rank === 1).flatMap((row) => row.ids));
@@ -724,19 +741,34 @@ function winnerStamp(app, r, delay = 0) {
     if (!top.length) return null;
     ids = top.flatMap((x) => x.ids);
     const names = ids.map((id) => app.name(id).toUpperCase());
-    line = `${names.length > 2 ? names.slice(0, -1).join(', ') + ' & ' + names.at(-1) : names.join(' & ')} ${names.length === 1 ? 'WINS' : 'WIN'}!`;
+    const allTied = top.length > 1 && top.length === r.rows.filter((x) => x.valid).length;
+    line = allTied ? 'IT’S A TIE. EVERYBODY WINS. (UGH.)' : `${names.length > 2 ? names.slice(0, -1).join(', ') + ' & ' + names.at(-1) : names.join(' & ')} ${names.length === 1 ? 'WINS' : 'WIN'}!`;
+    if (allTied) mood = 'tie';
   }
   const iWon = ids.includes(s.you);
   // Brennan vs. Everybody: the room boos the star's wins (lovingly)
-  const starWon = r.game !== 'trust' && ids.includes(s.starId);
+  const starWon = r.game !== 'trust' && mood !== 'tie' && ids.includes(s.starId);
+  // ...and cheers the star's losses (that's the whole show)
+  const starPlayed = r.rows.some((x) => x.valid && x.ids.includes(s.starId));
+  const starLost = r.game !== 'trust' && mood !== 'tie' && starPlayed && !ids.includes(s.starId);
+  const S = app.starName.toUpperCase();
+  const rnd = s.match?.round || 0;
+  const lossLine = app.isStar ? ['YOU LOST. ON YOUR OWN SHOW.', 'YOUR SHOW. THEIR WIN.', 'THE CROWD IS… THRILLED, ACTUALLY.'][rnd % 3] : [`${S} LOST. THE CROWD GOES WILD.`, `${S} HAS LEFT THE CHAT.`, `SOMEBODY CHECK ON ${S}.`, `${S} WILL BE TALKING TO THE PRODUCERS.`][rnd % 4];
+  const contenders = r.game === 'trust' ? [] : r.rows.filter((x) => x.valid).flatMap((x) => x.ids).slice(0, 6);
   const big = h(
     'div',
     { class: 'ws-big display' },
     h('div', { class: 'ws-faces' }, ...ids.slice(0, 4).map((id) => face(app, id, 64, mood === 'steal' ? 'smug' : 'joy'))),
     h('div', { class: 'ws-line', text: line }),
-    starWon ? h('div', { class: 'ws-boo', text: app.isStar ? 'THEY’RE BOOING. TAKE A BOW.' : ['BOOOOO! (lovingly)', 'THE JUDGES HAVE BEEN BRIBED.', 'HE’S GOING TO BE UNBEARABLE NOW.', 'NOBODY CLAP. NOBODY.'][(s.match?.round || 0) % 4] }) : null,
+    starWon ? h('div', { class: 'ws-boo', text: app.isStar ? 'THEY’RE BOOING. TAKE A BOW.' : ['BOOOOO! (lovingly)', 'THE JUDGES HAVE BEEN BRIBED.', 'THIS IS GOING TO BE UNBEARABLE.', 'NOBODY CLAP. NOBODY.'][rnd % 4] }) : starLost ? h('div', { class: 'ws-boo', text: lossLine }) : null,
   );
-  const el = h('div', { class: `win-stamp ${mood}` + (iWon ? ' mine' : ''), 'aria-live': 'polite' }, h('p', { class: 'ws-tease display', text: r.game === 'trust' ? 'THE ENVELOPE SAYS…' : 'AND THE WINNER IS…' }), big);
+  // the drumroll has something to look at: every contender's face, flickering
+  const sweep = contenders.length > 1 ? h('div', { class: 'ws-sweep' }, ...contenders.map((id, i) => {
+    const f = face(app, id, 56, 'surprised');
+    f.style.animationDelay = `${(i * 0.13).toFixed(2)}s`;
+    return f;
+  })) : null;
+  const el = h('div', { class: `win-stamp ${mood}` + (iWon ? ' mine' : ''), 'aria-live': 'polite' }, h('p', { class: 'ws-tease display', text: r.game === 'trust' ? 'THE ENVELOPE SAYS…' : 'AND THE WINNER IS…' }), sweep, big);
   const later = (fn, ms) => setTimeout(fn, ms + delay);
   if (delay) {
     el.style.visibility = 'hidden';
@@ -760,6 +792,7 @@ function winnerStamp(app, r, delay = 0) {
         crowd.airhorn();
         if (starWon) setTimeout(() => crowd.boo(), 500);
         else crowd.applause(true, { at: 0.1 });
+        if (starLost) setTimeout(() => crowd.laugh({ gain: 0.7 }), 700);
       }
       if (iWon) sfx.fanfare();
       else sfx.thud();
@@ -943,7 +976,18 @@ export function boothScreen(app) {
     if (!app.isStar) {
       if (lastSig === 'other') return;
       lastSig = 'other';
-      body.replaceChildren(h('div', { class: 'booth sheet' }, h('p', { class: 'eyebrow gold', text: 'Meanwhile' }), h('h2', { class: 'h-m', text: `${app.starName} is in the producer booth.` }), h('p', { class: 'muted', text: `Up next: ${next?.title || 'the next game'}. It’s probably about you.` }), timer.el));
+      // nothing to do while the star schemes, so the room heckles them (it pops up on the star's phone and the TV)
+      const heckles = HECKLES.map((line, i) => h('button', { class: 'heckle', type: 'button', text: app.sub(line) }));
+      heckles.forEach((b, i) =>
+        b.addEventListener('click', () => {
+          send({ t: 'heckle', i });
+          haptic(8);
+          sfx.click?.();
+          heckles.forEach((x) => (x.disabled = true));
+          setTimeout(() => heckles.forEach((x) => (x.disabled = false)), 2500);
+        }),
+      );
+      body.replaceChildren(h('div', { class: 'booth sheet' }, h('div', { class: 'pick-head' }, h('div', {}, h('p', { class: 'eyebrow gold', text: 'Meanwhile' }), h('h2', { class: 'h-m', text: `${app.starName} is in the producer booth.` })), timer.el), h('p', { class: 'muted', text: `Up next: ${next?.title || 'the next game'}. ${['It’s probably about you.', 'Somebody in this room is about to get paid.', `${app.starName} is buying favors. Look innocent.`, `Stare at ${app.starName} until it gets weird.`][(s.match?.round || 0) % 4]}` }), h('p', { class: 'eyebrow', text: `Heckle ${app.starName}` }), h('div', { class: 'heckles' }, ...heckles)));
       return;
     }
     const b = s.booth;
@@ -992,10 +1036,12 @@ export function finalScreen(app) {
   const winner = st[0];
   const starTotal = f.starTotal;
   const above = st.filter((x) => x.id !== s.starId && x.total > starTotal);
+  const margin = st[1] ? winner.total - st[1].total : 0;
   const el = h('section', { class: 'final' });
   const top = h('header', { class: 'topbar' }, h('span', { class: 'chip', text: `Match ${s.match.n} · final` }), h('div', { class: 'topbar-r' }, gearButton(app), muteButton()));
-  const hero = h('div', { class: 'final-hero', 'data-topbar': '' }, h('p', { class: 'eyebrow', text: 'Winner' }), h('h1', { class: 'h-xl extrude', text: app.name(winner.id).toUpperCase() }), h('p', { class: 'final-pts display', text: `${fmt(winner.total)} points` }));
-  const aboveTxt = above.length ? `Finished above ${app.starName}: ${above.map((x) => app.name(x.id)).join(', ')}` : `Nobody finished above ${app.starName}.`;
+  const hero = h('div', { class: 'final-hero', 'data-topbar': '' }, h('p', { class: 'eyebrow', text: 'Winner' }), h('h1', { class: 'h-xl extrude', text: app.name(winner.id).toUpperCase() }), h('p', { class: 'final-pts display', text: `${fmt(winner.total)} points` }), margin > 0 && margin <= 100 ? h('p', { class: 'final-margin display', text: `BY ${fmt(margin)} POINTS. PHOTO FINISH.` }) : null);
+  const others = st.filter((x) => x.id !== s.starId).length;
+  const aboveTxt = above.length && above.length === others ? `EVERYBODY BEAT ${app.starName.toUpperCase()}. Nobody is surprised.` : above.length ? `Beat ${app.starName}: ${above.map((x) => app.name(x.id)).join(', ')}` : `Nobody beat ${app.starName}. ${app.starName} will never let you forget this.`;
   const board = h('ol', { class: 'board final-board' }, ...st.map((x, i) => h('li', { class: 'b-row' + (x.id === s.you ? ' me' : '') + (x.id === s.starId ? ' star' : '') }, h('span', { class: 'b-rank', text: String(i + 1) }), face(app, x.id, 30), h('span', { class: 'b-name', text: app.name(x.id) }), h('span', {}), h('span', { class: 'b-delta' }), h('span', { class: 'b-total', text: fmt(x.total) }))));
   const actions = h('div', { class: 'final-actions' });
   if (app.isHost) actions.append(btn('REMATCH', { variant: 'lime', big: true, block: true, icon: icon('replay'), onClick: () => send({ t: 'host', a: 'rematch' }) }), btn('BACK TO LOBBY', { variant: 'ink', block: true, onClick: () => send({ t: 'host', a: 'lobby' }) }));

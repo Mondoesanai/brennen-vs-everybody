@@ -233,6 +233,8 @@ wss.on('connection', (sock) => {
         return room.onOffer(p, msg.accept);
       case 'react':
         return room.onReact(p, msg.r);
+      case 'heckle':
+        return room.onHeckle(p, msg.i);
       case 'giftContinue':
         return room.onGiftContinue(p);
       case 'item':

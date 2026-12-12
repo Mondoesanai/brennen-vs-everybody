@@ -39,6 +39,7 @@ export const TEACH = {
       x: { big: 'YOU STEER ← →', phone: '{partner} does ↑ ↓. Talk!', pc: 'A / D or ← →. {partner} does ↑ ↓.' },
       y: { big: 'YOU STEER ↑ ↓', phone: '{partner} does ← →. Talk!', pc: 'W / S or ↑ ↓. {partner} does ← →.' },
       brake: { big: 'YOU WORK THE BRAKE', phone: 'Hold to stop the ball', pc: 'Hold SPACE to stop the ball' },
+      gates: { big: 'YOU WORK THE GATES', phone: 'Tap OPEN GATES. Hold BRAKE to stop. {partner} steer.', pc: 'SPACE opens gates. Hold SHIFT to brake. {partner} steer.' },
       all: { big: 'STEER TOGETHER', phone: 'Talk!', pc: 'Talk!' },
     },
   },
@@ -83,7 +84,7 @@ export const TEACH = {
     pc: 'Runner holds → . Partner holds SPACE to lift the gates. Let go = SPLAT.',
     win: 'Farthest team wins. You swap halfway.',
     jobs: {
-      runner: { big: 'HOLD RUN!', phone: 'Go when the gate is UP', pc: 'Hold → when the gate is UP' },
+      runner: { big: 'THUMB ON RUN!', phone: 'Keep it pressed. Go when the gate is UP', pc: 'Hold → when the gate is UP' },
       keeper: { big: 'HOLD THE GATE UP!', phone: 'Let go on {partner} = SPLAT', pc: 'Hold SPACE. Let go on {partner} = SPLAT' },
       all: { big: 'RUN. HOLD. SWAP.', phone: 'Talk to each other', pc: 'Talk to each other' },
     },

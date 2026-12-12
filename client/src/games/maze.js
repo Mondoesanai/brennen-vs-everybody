@@ -677,7 +677,15 @@ export class MazeClient {
   jobRole() {
     if (!this.roles) return 'all';
     const k = this.ctlKey();
-    return k === 'x' ? 'x' : k === 'y' ? 'y' : k === 'g' ? 'brake' : 'all';
+    return k === 'x' ? 'x' : k === 'y' ? 'y' : k === 'g' ? 'gates' : 'all';
+  }
+  /** Who the job card's {partner} is: the other steering axis, or both steerers for the gate keeper. */
+  jobVars() {
+    const r = this.roles;
+    if (!r) return {};
+    const n = (id) => (id ? this.app.name(id) : 'your partner');
+    const k = this.ctlKey();
+    return k === 'x' ? { partner: n(r.v) } : k === 'y' ? { partner: n(r.h) } : k === 'g' ? { partner: `${n(r.h)} & ${n(r.v)}` } : {};
   }
   ctlKey() {
     const a = this.myAxes();

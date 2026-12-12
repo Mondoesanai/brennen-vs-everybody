@@ -51,13 +51,13 @@ export function introLine(room, gid) {
     ],
     stack: [
       `Build a tower. Keep your story straight. Do NOT touch the vase.`,
-      `Stack it tall. If it falls, blame ${star}. Everyone else is.`,
+      `If it falls, blame ${star}. Everyone else is.`,
       `Teamwork! Also there's a vase. It's very expensive. Don't.`,
     ],
     custody: [
       `One of you runs. One of you holds the gate. Hold it. HOLD IT.`,
       `Your life is in your partner's thumb. Hope they ate breakfast.`,
-      `Run, hold, swap. If you get squashed, that's character building.`,
+      `Hold that gate like it owes you money.`,
     ],
     elevator: [
       `Going up. Keep it level. Your friendships, too.`,
@@ -166,7 +166,7 @@ export function buildReceipts(room, { gid, res, ranked, dealOutcome, dealEvidenc
       if (t.packed?.includes('fog')) add(34, t.ids, `${listNames(t.ids.map(name))} packed a fog machine. For atmosphere.`);
     }
     const best = (hl.teams || []).slice().sort((a, b) => b.value - a.value)[0];
-    if (best && best.value > 0) add(18, best.ids, `${listNames(best.ids.map(name))} packed ${fmtPoints(best.value)} worth of useful stuff. Somebody here has camped before.`, 'praise');
+    if (best && best.value > 0) add(18, best.ids, `${listNames(best.ids.map(name))} packed ${fmtPoints(best.value)} points of real survival gear. Suspicious.`, 'praise');
   }
   if (gid === 'arena') {
     if (hl.defeated) add(90, [hl.finalHit].filter(Boolean), hl.finalHit ? `${name(hl.finalHit)} landed the final hit. ${star} has been defeated.` : `${star} has been defeated.`, 'praise');
@@ -205,7 +205,7 @@ export function buildReceipts(room, { gid, res, ranked, dealOutcome, dealEvidenc
     const [top, ...rest] = claims;
     if (top) {
       const mates = (top.team?.ids || []).filter((id) => id !== top.id);
-      add(72, [top.id, ...mates], top.team && top.team.floors >= 8 ? `The golden suitcase ended up in ${name(top.id)}'s corner, and the elevator still made ${top.team.floors} floors. Everybody won. One person won more.` : `The golden suitcase ended up in ${name(top.id)}'s corner. ${name(top.id)} is 300 points richer. The elevator is ${top.team ? top.team.floors : 'a few'} floors up.`);
+      add(72, [top.id, ...mates], top.team && top.team.floors >= 8 ? (mates.length ? `The golden suitcase landed in ${name(top.id)}'s corner. ${name(top.id)}: +300. ${listNames(mates.map(name))}: a lovely view.` : `The golden suitcase landed in ${name(top.id)}'s corner, ${top.team.floors} floors up. +300.`) : `The golden suitcase ended up in ${name(top.id)}'s corner. ${name(top.id)} is 300 points richer. The elevator is ${top.team ? top.team.floors : 'a few'} floors up.`);
     }
     if (rest.length) {
       const who = rest.map((c) => name(c.id));
@@ -298,12 +298,12 @@ export function buildReceipts(room, { gid, res, ranked, dealOutcome, dealEvidenc
   if (passed.length > 1) {
     const ids = passed.slice(0, 3).map((e) => e.id);
     const paid = ids.some((id) => m.deals.some((d) => d.recipientId === id && d.status === 'paid'));
-    add(paid ? 85 : 45, ids, paid ? `${listNames(ids.map(name))} just passed ${star}. ${star} built this monster.` : `${listNames(ids.map(name))} just passed ${star}.`, paid ? 'roast' : 'info');
+    add(paid ? 85 : 80, ids, paid ? `${listNames(ids.map(name))} just passed ${star}. ${star} built this monster.` : `${listNames(ids.map(name))} just passed ${star}. ${star} has been notified.`, 'roast');
   }
   for (const e of passed.length > 1 ? [] : passed.slice(0, 1)) {
     const paidBefore = m.deals.some((d) => d.recipientId === e.id && d.status === 'paid');
     if (paidBefore) add(85, [e.id], pick([`${name(e.id)} just passed ${star} on the scoreboard. Using ${star}'s bribes.`, `${name(e.id)} just passed ${star}. ${star} built this monster.`, `${name(e.id)} just passed ${star}. Somewhere, ${star}'s bribe budget is crying.`], seed + e.id.length), 'roast');
-    else add(45, [e.id], `${name(e.id)} just passed ${star}.`, 'info');
+    else add(80, [e.id], pick([`${name(e.id)} just passed ${star} on the scoreboard. ${star} has been notified.`, `${name(e.id)} is now ahead of ${star}. On ${star}'s own show.`, `${name(e.id)} just passed ${star}. Somebody get ${star} a chair.`], seed + e.id.length), 'roast');
   }
 
   // ── absent ──

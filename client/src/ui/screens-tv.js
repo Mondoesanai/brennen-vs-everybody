@@ -289,7 +289,10 @@ export function tvPlayScreen(app) {
       const call = d.callout?.text ? (who ? `${who} ${d.callout.text}` : d.callout.text) : '';
       // the first moments of a game: everyone level, so no ranks and no leader yet
       const rows0 = d.rows.slice(0, 8);
-      const level = rows0.length > 1 && rows0.every((r) => r.text === rows0[0].text && (r.pct ?? 0) === (rows0[0].pct ?? 0));
+      // the star's health bar in the arena is pinned, not ranked against damage
+      const isPin = (r) => r.ids.length === 1 && r.ids[0] === app.s.starId && / HP$/.test(r.text || '');
+      const ranked = rows0.filter((r) => !isPin(r));
+      const level = ranked.length > 1 && ranked.every((r) => r.text === ranked[0].text && (r.pct ?? 0) === (ranked[0].pct ?? 0));
       // no news from the game: never leave a hole where the shout goes
       this.t0 ??= performance.now();
       const secs = (performance.now() - this.t0) / 1000;
@@ -333,14 +336,17 @@ export function tvPlayScreen(app) {
           rowEls.set(key, el2);
         }
         // equal numbers share a rank: four people on 39 m are all 1st
-        const shared = i > 0 && r.text === rows[i - 1].text;
-        const rank = shared ? rowEls.get(rows[i - 1].ids.join('+')).rank : i + 1;
+        const k = ranked.indexOf(r);
+        const pin = k < 0;
+        const shared = k > 0 && r.text === ranked[k - 1].text;
+        const rank = pin ? 0 : shared ? rowEls.get(ranked[k - 1].ids.join('+')).rank : k + 1;
         el2.rank = rank;
-        el2.querySelector('.tvl-rank').textContent = level ? '–' : String(rank);
+        el2.classList.toggle('pin', pin);
+        el2.querySelector('.tvl-rank').textContent = pin ? '♥' : level ? '–' : String(rank);
         el2.querySelector('.tvl-val').textContent = r.text || '';
         el2.querySelector('.tvl-tag').textContent = r.tag || '';
         el2.fill.style.transform = `scaleX(${Math.max(0.02, Math.min(1, r.pct ?? 0)).toFixed(3)})`;
-        el2.classList.toggle('lead', i === 0 && !level && !(rows[1] && rows[1].text === r.text));
+        el2.classList.toggle('lead', k === 0 && !level && !(ranked[1] && ranked[1].text === r.text));
       });
       for (const [k, e2] of rowEls) if (!keep.has(k)) (e2.remove(), rowEls.delete(k));
       lvRows.replaceChildren(...rows.map((r) => rowEls.get(r.ids.join('+'))));

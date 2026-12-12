@@ -305,7 +305,10 @@ export class PassClient {
     const cam = this.sc.camera;
     const W = window.innerWidth;
     const H = window.innerHeight;
-    if (this.hud?.tray) this.hud.hud.style.setProperty('--tray-h', `${this.hud.tray.offsetHeight}px`);
+    if (this.hud?.tray) {
+      this.trayH = this.hud.tray.offsetHeight;
+      this.hud.hud.style.setProperty('--tray-h', `${this.trayH}px`);
+    }
     const fr = this.freeRect();
     const box = { l: fr.l + 10, t: fr.t + 34, r: fr.r - 10, b: fr.b - 8 };
     if (box.r - box.l < 80 || box.b - box.t < 80) return;
@@ -507,8 +510,9 @@ export class PassClient {
       haptic([40, 40, 60]);
       this.shake = this.app.reduced ? 0 : 0.35;
     }
-    const msg = m.final ? (name ? `${name} ${m.who === this.me ? 'WERE' : 'WAS'} HOLDING IT AT THE BUZZER` : 'THE BUZZER WENT OFF') : name ? `${name} GOT CAUGHT` : 'IT WENT OFF';
-    const sub = m.who ? (m.air ? 'Still in the air. The thrower takes the blame.' : `with ${skin.name}`) : '';
+    const msg = m.final ? (name ? `${name} ${m.who === this.me ? 'WERE' : 'WAS'} HOLDING IT AT THE BUZZER` : 'THE BUZZER WENT OFF') : name ? (m.air ? `${name} THREW IT TOO LATE` : `${name} GOT CAUGHT`) : 'IT WENT OFF';
+    const sub = m.who ? (m.air ? 'It blew up mid-air. The thrower gets the blame.' : `with ${skin.name}`) : '';
+    if (m.who && m.who !== this.me) haptic(15);
     this.toast(msg, sub, m.who === this.me ? 'bad' : '');
     sfx.crash();
     if (m.who === this.me) sfx.sad();
@@ -667,7 +671,8 @@ export class PassClient {
     if (!fx) return;
     const el = h('span', { class: `ar-float ${kind === 'good' ? 'num' : kind === 'bad' ? 'armor' : 'ko'}`, text });
     fx.appendChild(el);
-    const f = { el, x: e.x, z: e.z, y: 1.9 * e.scale, born: performance.now() };
+    // my own doll stands at the front, right on top of the tray: keep my words above it
+    const f = { el, x: e.x, z: e.z, y: 1.9 * e.scale, born: performance.now(), clamp: e === this.ents.get(this.me) };
     this.floaters.push(f);
     setTimeout(() => {
       el.remove();
@@ -769,7 +774,9 @@ export class PassClient {
     for (const f of this.floaters) {
       const a = (performance.now() - f.born) / 900;
       v.set(f.x, f.y + a * 0.6, f.z).project(cam);
-      f.el.style.transform = `translate3d(${((v.x * 0.5 + 0.5) * W).toFixed(1)}px, ${((-v.y * 0.5 + 0.5) * H).toFixed(1)}px, 0) translate(-50%, -50%)`;
+      let sy = (-v.y * 0.5 + 0.5) * H;
+      if (f.clamp) sy = Math.min(sy, H - (this.trayH || 0) - 40);
+      f.el.style.transform = `translate3d(${((v.x * 0.5 + 0.5) * W).toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%)`;
     }
   }
 

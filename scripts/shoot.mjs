@@ -20,18 +20,23 @@ const T0 = Date.now();
 const FX = process.env.FX ? `?fx=${process.env.FX}` : '';
 const log = (...a) => console.log(`[${((Date.now() - T0) / 1000).toFixed(1)}s]`, ...a);
 let shotN = 0;
+let errCount = 0; // any console error or page error fails the run (exit 2), even if every step passed
 let tvClient = null; // TV=1: a seatless shared screen, shot alongside the host
 
 async function newClient(name, kind = 'phone') {
   const ctx = await browser.newContext(kind === 'pc' ? { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 } : { ...devices['iPhone 13'], deviceScaleFactor: 2 });
   const page = await ctx.newPage();
   page.on('console', (m) => {
-    if (m.type() === 'error') log(`[${name} console]`, m.text());
+    if (m.type() === 'error') {
+      errCount++;
+      log(`[${name} console]`, m.text());
+    }
   });
   const seen = new Set();
   page.on('pageerror', (e) => {
     if (seen.has(e.message)) return;
     seen.add(e.message);
+    errCount++;
     log(`[${name} pageerror]`, e.message, '\n', (e.stack || '').split('\n').slice(0, 6).join('\n'));
   });
   const c = { name, kind, ctx, page };
@@ -204,16 +209,19 @@ async function playRound(r, { shots = true } = {}) {
   if (ph === 'producer') {
     await wait(500);
     if (shots) await shot(bren, `${game}-producer`);
-    const target = bren.page.locator('.target').filter({ hasText: 'Brisa' });
+    // Brisa when she can be bribed, else anyone who can (off-limits cards are greyed and unclickable)
+    let target = bren.page.locator('.target:not(.off)').filter({ hasText: 'Brisa' });
+    if (!(await target.count())) target = bren.page.locator('button.target:not(.off)');
     if (await target.count()) {
+      const who = ((await target.first().textContent().catch(() => '')) || '').trim();
       await target.first().click().catch(() => {});
       await click(bren, /OFFER IT TO/, { timeout: 3000 });
       ph = await waitFor(host, ['offer', 'reveal', 'countdown', 'play', 'equip'], 15000);
       if (ph === 'offer') {
-        const brisa = clients.find((c) => c.label === 'Brisa');
+        const rcpt = clients.find((c) => c.label && who.startsWith(c.label)) || clients.find((c) => c.label === 'Brisa');
         await wait(600);
-        if (shots) await shot(brisa, `${game}-offer`);
-        await click(brisa, 'TAKE THE DEAL', { timeout: 3000 });
+        if (shots) await shot(rcpt, `${game}-offer`);
+        await click(rcpt, 'TAKE THE DEAL', { timeout: 3000 });
       }
     } else {
       await click(bren, 'NO DEAL', { timeout: 3000 });
@@ -574,6 +582,18 @@ try {
     if ((await phaseOf(host)) === 'booth') {
       await wait(500);
       await shot(bren, 'booth');
+      // the first booth: the host heckles the star, the star's phone (and the TV) shows it
+      if (r === 0) {
+        const ok = await host.page.evaluate(() => {
+          const b = document.querySelector('.heckle');
+          if (b) b.click();
+          return Boolean(b);
+        });
+        log('heckle', ok);
+        await wait(500);
+        await shot(bren, 'booth-heckled');
+        await shot(host, 'booth-heckle');
+      }
     }
   }
   if (scenario !== 'race') {
@@ -601,6 +621,10 @@ try {
     await shot(bren, 'final');
   }
   log('scenario complete');
+  if (errCount) {
+    log(`ERRORS: ${errCount} console/page errors`);
+    process.exitCode = 2;
+  }
 } catch (e) {
   if (e !== 'done') {
     log('FAILED:', e?.message || e);

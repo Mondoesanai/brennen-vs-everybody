@@ -714,7 +714,7 @@ export class ElevatorClient {
           crowd.ooh();
           haptic([20, 40, 20]);
           const k = this.myIdx();
-          this.toast('GOLDEN SUITCASE!', k >= 0 ? `Parachuting in · +${ELEV.goldenBonus} if it ends in ${this.cornerWords(k)}` : `+${ELEV.goldenBonus} to whoever's corner it ends in`, 'gold');
+          this.toast('GOLDEN SUITCASE!', k >= 0 ? `Parachuting in · +${ELEV.goldenBonus} if it lands on YOUR end (${this.cornerWords(k).includes('LEFT') ? 'left' : 'right'})` : `+${ELEV.goldenBonus} to whoever's corner it ends in`, 'gold');
           this.react((id) => (id === this.me ? 'surprised' : 'smug'), 1.4);
         }
         break;
@@ -948,7 +948,7 @@ export class ElevatorClient {
         txt = prog >= 1 ? `Locked in ${this.app.name(this.team[owner])}'s corner` : `Settling in ${this.app.name(this.team[owner])}'s corner…`;
         cls = 'theirs' + set;
       }
-    } else txt = k >= 0 ? `Golden suitcase: +${ELEV.goldenBonus} if it ends in ${this.cornerWords(k)}` : 'Golden suitcase is loose';
+    } else txt = k >= 0 ? `Golden suitcase: +${ELEV.goldenBonus} if it lands on YOUR end (${this.cornerWords(k).includes('LEFT') ? 'left' : 'right'})` : 'Golden suitcase is loose';
     setText(e.gold.querySelector('.eg-txt'), txt);
     e.gold.className = `el-gold ${cls}`;
     e.gold.querySelector('.eg-bar i').style.transform = `scaleX(${prog.toFixed(3)})`;

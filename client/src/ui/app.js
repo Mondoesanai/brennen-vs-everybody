@@ -7,7 +7,7 @@ import { h, toast, setText } from './dom.js';
 import { unlockAudio, sfx, speak, haptic, music, crowd, setHostHint } from '../audio.js';
 import { SCREENS } from './screens.js';
 import { createGameClient } from '../games/index.js';
-import { GAMES, sub } from '../../../shared/games.js';
+import { GAMES, sub, HECKLES } from '../../../shared/games.js';
 import { TEACH, jobFor } from '../../../shared/teach.js';
 import { transitionIn } from './transition.js';
 
@@ -303,7 +303,9 @@ export class App {
     let role = this.game?.jobRole?.() || 'all';
     if (role === 'all' && this.isStar && t.jobs?.star) role = 'star';
     const j = jobFor(gid, role, this.device === 'pc');
-    const partner = (s.match.myGroup || []).filter((id) => id !== s.you).map((id) => this.name(id)).join(' & ') || 'your partner';
+    // a game can say who "your partner" is for this job (trios: not the whole group)
+    const vars = this.game?.jobVars?.() || {};
+    const partner = vars.partner || (s.match.myGroup || []).filter((id) => id !== s.you).map((id) => this.name(id)).join(' & ') || 'your partner';
     // whoever goes first in the group (the team's first watcher, in Signal)
     const lead = (s.match.myGroup || [])[0];
     const watcher = lead && lead !== s.you ? this.name(lead) : partner;
@@ -430,6 +432,18 @@ export class App {
         if (m.text === 'NO COMMENT') crowd.ooh();
         this.stage.express(m.id, m.text === 'NO COMMENT' ? 'smug' : 'happy', 2);
         break;
+      case 'heckle': {
+        const line = HECKLES[m.i];
+        if (!line) break;
+        toast(`${this.name(m.id)}: “${this.sub(line)}”`, { ms: 2600 });
+        sfx.pop?.();
+        if (this.isStar) haptic([12, 40, 12]);
+        this.stage.express(m.id, 'smug', 1.8);
+        this.stage.act?.(m.id, 'victory');
+        clearTimeout(this.heckleT?.[m.id]);
+        (this.heckleT ??= {})[m.id] = setTimeout(() => this.stage.act?.(m.id, 'idle'), 1600);
+        break;
+      }
       case 'react':
         this.screen?.onReact?.(m);
         // reactions are the audience: the speaker device plays the room
