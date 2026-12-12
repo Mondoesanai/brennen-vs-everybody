@@ -273,6 +273,12 @@ async function playRound(r, { shots = true } = {}) {
     await wait(14000);
     await shot(bren, 'arena-play-d');
     await shot(clients[1] || host, 'arena-play-d');
+    const down = await host.page.waitForFunction(() => window.__app?.game?.defeated, null, { timeout: 30000, polling: 100 }).then(() => true).catch(() => false);
+    if (down) {
+      await wait(300);
+      await shot(clients[2], 'arena-defeat');
+      await shot(bren, 'arena-defeat');
+    }
   } else if (shots) {
     await wait(4000);
     await shot(bren, `${game}-play-a`);
