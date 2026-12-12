@@ -106,7 +106,12 @@ export function buildReceipts(room, { gid, res, ranked, dealOutcome, before, aft
       if (t.portrait && !t.food && !t.tent) add(75, t.ids, `No food. No shelter. ${star} is attending in landscape orientation.`);
       else if (t.bowling && !t.water) add(42, t.ids, `${t.ids.map(name).join(' and ')} packed a bowling ball and no water. Priorities.`);
       else if (t.lost >= 3) add(38, t.ids, `${t.ids.map(name).join(' and ')} lost ${t.lost} items down the chutes. Packing is hard.`);
+      const paidPortrait = dealOutcome?.status === 'paid' && t.ids.includes(dealOutcome.recipientId);
+      if (t.portrait && !paidPortrait && !(t.portrait && !t.food && !t.tent)) add(58, t.ids, `${t.ids.map(name).join(' and ')} packed ${star}'s portrait for free. Loyalty, or a mistake.`);
+      if (t.packed?.includes('fog')) add(34, t.ids, `${t.ids.map(name).join(' and ')} packed a fog machine. For atmosphere.`);
     }
+    const best = (hl.teams || []).slice().sort((a, b) => b.value - a.value)[0];
+    if (best && best.value > 0) add(18, best.ids, `${best.ids.map(name).join(' and ')} packed ${fmtPoints(best.value)} worth of useful stuff. Somebody here has camped before.`, 'praise');
   }
   if (gid === 'arena') {
     if (hl.defeated) add(90, [hl.finalHit].filter(Boolean), hl.finalHit ? `${name(hl.finalHit)} landed the final hit. ${star} has been defeated.` : `${star} has been defeated.`, 'praise');

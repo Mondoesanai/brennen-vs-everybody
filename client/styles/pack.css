@@ -1,0 +1,396 @@
+/* ───────── Pack for Disaster ───────── */
+.pk-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.pk-hud > * {
+  pointer-events: auto;
+}
+.pk-top {
+  position: absolute;
+  top: calc(var(--safe-t) + 10px);
+  left: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pk-time {
+  background: rgba(18, 11, 51, 0.75) !important;
+  font-weight: 400;
+  font-size: 18px;
+  height: 36px;
+  padding: 0 14px;
+  transition: transform 0.2s var(--spring);
+}
+.pk-time.urgent {
+  background: var(--coral) !important;
+  transform: scale(1.06);
+}
+.pk-val {
+  background: rgba(18, 11, 51, 0.6);
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+.pk-val.lime {
+  background: var(--lime);
+  color: var(--ink);
+}
+.pk-place {
+  margin-left: auto;
+  background: var(--cream);
+  color: var(--ink);
+  font-weight: 900;
+}
+.pk-deal {
+  position: absolute;
+  top: calc(var(--safe-t) + 54px);
+  left: 12px;
+  max-width: calc(100% - 24px);
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: var(--gold);
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 12px;
+  box-shadow: 0 3px 0 var(--gold-d);
+}
+
+/* bottom sheet: captain + gravity + what scores */
+.pk-panel {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: calc(var(--safe-b) + 10px);
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  animation: sheet-up 0.45s var(--spring-soft) both;
+}
+.pk-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pk-col {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+.pk-cap {
+  font-family: var(--display);
+  font-size: 15px;
+  line-height: 1.1;
+  color: var(--cream);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pk-cap.me {
+  color: var(--gold);
+}
+.pk-help {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.pk-help.on {
+  color: var(--lime);
+}
+.pk-enable {
+  justify-self: start;
+}
+
+/* gravity dial: needle points where things fall */
+.pk-dial {
+  --a: 0deg;
+  --g: 0deg;
+  position: relative;
+  flex-shrink: 0;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 32%, #4a35b8, #24166f 70%);
+  box-shadow: inset 0 3px 10px rgba(5, 0, 30, 0.6), 0 0 0 3px rgba(255, 244, 224, 0.14);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pk-dial.live {
+  cursor: grab;
+  box-shadow: inset 0 3px 10px rgba(5, 0, 30, 0.6), 0 0 0 3px var(--gold), 0 0 22px rgba(255, 194, 61, 0.35);
+}
+.pk-dial.live.held {
+  cursor: grabbing;
+}
+.pd-ring {
+  position: absolute;
+  inset: 7px;
+  border-radius: 50%;
+  border: 2px dashed rgba(255, 244, 224, 0.2);
+}
+.pd-needle,
+.pd-ghost {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transform: rotate(calc(-1 * var(--a)));
+  transition: transform 0.08s linear;
+}
+.pd-ghost {
+  transform: rotate(calc(-1 * var(--g)));
+}
+.pd-needle::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: 0;
+  width: 8px;
+  height: 30px;
+  border-radius: 4px;
+  background: var(--coral);
+}
+.pd-tip {
+  position: absolute;
+  left: -10px;
+  top: 26px;
+  width: 0;
+  height: 0;
+  border-left: 10px solid transparent;
+  border-right: 10px solid transparent;
+  border-top: 14px solid var(--coral);
+}
+.pk-dial.live .pd-ghost::before {
+  content: '';
+  position: absolute;
+  left: -9px;
+  top: 28px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 194, 61, 0.75);
+}
+.pd-hub {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  background: var(--cream);
+  box-shadow: 0 2px 0 var(--cream-d);
+}
+.pk-dial.flipped .pd-needle::before,
+.pk-dial.flipped .pd-tip {
+  filter: hue-rotate(40deg) brightness(1.2);
+}
+.pk-dial.small {
+  width: 76px;
+  height: 76px;
+}
+
+/* what scores */
+.pk-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.pk-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(255, 244, 224, 0.08);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  transition: background-color 0.2s, color 0.2s, transform 0.25s var(--spring);
+}
+.pc-v {
+  font-weight: 900;
+  color: var(--cream);
+}
+.pk-chip.ok {
+  background: var(--lime);
+  color: var(--ink);
+  transform: scale(1.04);
+}
+.pk-chip.ok .pc-v {
+  color: var(--ink);
+}
+.pk-chip.ok::before {
+  content: '✓';
+  font-weight: 900;
+}
+.pk-chip.lost {
+  text-decoration: line-through;
+  opacity: 0.5;
+}
+.pk-chip.junk {
+  background: transparent;
+  border: 1px dashed rgba(255, 244, 224, 0.25);
+}
+
+/* moment toasts under the top bar */
+.pk-toast {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--safe-t) + 56px);
+  transform: translate(-50%, 0) scale(0.6);
+  opacity: 0;
+  text-align: center;
+  z-index: 3;
+  pointer-events: none !important;
+  transition: transform 0.22s var(--out), opacity 0.22s var(--out);
+}
+.pk-hud.has-deal .pk-toast {
+  top: calc(var(--safe-t) + 92px);
+}
+.pk-toast.on {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+  transition: transform 0.38s var(--spring), opacity 0.12s var(--out);
+}
+.pt-big {
+  margin: 0;
+  font-size: 30px;
+  line-height: 1;
+  color: var(--cream);
+  text-shadow: 0 4px 0 var(--violet), 0 14px 28px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+}
+.pk-toast.good .pt-big {
+  color: var(--lime);
+  text-shadow: 0 4px 0 var(--lime-d), 0 14px 28px rgba(0, 0, 0, 0.45);
+}
+.pk-toast.bad .pt-big {
+  color: var(--coral);
+  text-shadow: 0 4px 0 var(--coral-d), 0 14px 28px rgba(0, 0, 0, 0.45);
+}
+.pk-toast.gold .pt-big {
+  color: var(--gold);
+  text-shadow: 0 4px 0 var(--gold-d), 0 14px 28px rgba(0, 0, 0, 0.45);
+}
+.pt-sub {
+  margin: 6px 0 0;
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(18, 11, 51, 0.82);
+  font-weight: 800;
+  font-size: 13px;
+  color: var(--cream);
+}
+.pt-sub:empty {
+  display: none;
+}
+.pk-count {
+  position: absolute;
+  left: 50%;
+  top: 36%;
+  transform: translate(-50%, -50%);
+  font-size: 120px;
+  color: var(--cream);
+  text-shadow: 0 8px 0 var(--coral-d), 0 20px 40px rgba(0, 0, 0, 0.5);
+  pointer-events: none !important;
+}
+.pk-count.pop {
+  animation: count-pop 0.5s var(--spring);
+}
+.pk-board {
+  display: none;
+}
+
+/* practice */
+.pk-practice .pp-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pp-canvas {
+  width: 240px;
+  max-width: calc(100% - 86px);
+  aspect-ratio: 240 / 190;
+  border-radius: 14px;
+  border: 3px solid rgba(255, 244, 224, 0.16);
+  touch-action: none;
+  cursor: grab;
+}
+.pp-line {
+  margin: 0;
+  min-height: 1.3em;
+  font-weight: 800;
+  font-size: 13px;
+  color: var(--gold);
+}
+
+@media (min-width: 900px) {
+  .pk-top {
+    left: 24px;
+    right: 24px;
+  }
+  .pk-deal {
+    left: 24px;
+    top: 64px;
+    max-width: 380px;
+  }
+  .pk-panel {
+    left: 24px;
+    right: auto;
+    bottom: 24px;
+    width: 340px;
+    padding: 16px;
+    gap: 12px;
+  }
+  .pk-dial {
+    width: 104px;
+    height: 104px;
+  }
+  .pk-dial .pd-needle::before {
+    height: 38px;
+  }
+  .pk-dial .pd-tip {
+    top: 34px;
+  }
+  .pk-board {
+    display: grid;
+    position: absolute;
+    right: 24px;
+    bottom: 24px;
+    width: 280px;
+    gap: 5px;
+    padding: 12px 14px;
+    border-radius: var(--r-l);
+    background: rgba(18, 11, 51, 0.72);
+    border: 1px solid var(--line);
+  }
+  .pb-head {
+    margin: 0;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .pb-row {
+    margin: 0;
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 14px;
+  }
+  .pb-row.me {
+    color: var(--lime);
+  }
+  .pt-big {
+    font-size: 40px;
+  }
+}

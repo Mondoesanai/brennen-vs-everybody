@@ -240,6 +240,18 @@ async function playRound(r, { shots = true } = {}) {
     await shot(bren, 'signal-later');
     await shot(clients[3], 'signal-later');
     if (process.env.PROBE_PLAY) for (const c of [clients[0], clients[3]]) log('probe-play', c.name, JSON.stringify(await c.page.evaluate(process.env.PROBE_PLAY).catch((e) => e.message)));
+  } else if (shots && game === 'pack') {
+    await wait(5000);
+    await shot(bren, 'pack-play-a');
+    await shot(host, 'pack-play-a');
+    await wait(9000);
+    await shot(clients[2], 'pack-packed');
+    // every captain flips gravity: the bag should empty toward the ceiling
+    for (const c of clients) await c.page.evaluate(() => { const g = window.__app?.game; if (g?.amCaptain?.()) { g.botOff = true; g.setTilt(Math.PI, true); } }).catch(() => {});
+    await wait(1600);
+    await shot(clients[2], 'pack-flipped');
+    await shot(host, 'pack-flipped');
+    for (const c of clients) await c.page.evaluate(() => { const g = window.__app?.game; if (g?.amCaptain?.()) { g.setTilt(0, true); g.botOff = false; } }).catch(() => {});
   } else if (shots) {
     await wait(4000);
     await shot(bren, `${game}-play-a`);

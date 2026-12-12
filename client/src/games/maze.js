@@ -783,6 +783,8 @@ export class MazeClient {
     this.updateHud();
     requestAnimationFrame(() => this.fitCamera());
     setTimeout(() => this.fitCamera(), 350);
+    setTimeout(() => this.fitCamera(), 700);
+    panel.addEventListener('animationend', () => this.fitCamera());
   }
 
   unmountHud() {

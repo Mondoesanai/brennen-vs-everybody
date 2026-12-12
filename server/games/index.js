@@ -1,11 +1,13 @@
 import { RaceGame } from './race.js';
 import { SignalGame } from './signal.js';
 import { MazeGame } from './maze.js';
+import { PackGame } from './pack.js';
 
 const REGISTRY = {
   race: RaceGame,
   signal: SignalGame,
   maze: MazeGame,
+  pack: PackGame,
 };
 
 // Games that are fully implemented. Matches only schedule these, so the
