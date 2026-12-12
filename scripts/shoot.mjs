@@ -328,7 +328,7 @@ async function playRound(r, { shots = true } = {}) {
     await wait(1500);
     await shot(host, 'pass-play-a');
     await shot(bren, 'pass-play-a');
-    log('top-edge element', await bren.page.evaluate(() => { const el = document.elementFromPoint(innerWidth / 2, 2); return el ? `${el.tagName}.${el.className} > ${el.parentElement?.className}` : 'none'; }).catch((e) => e.message));
+    log('top-edge elements', await bren.page.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => { const r = e.getBoundingClientRect(); return r.top < 6 && r.bottom > 1 && r.left < innerWidth / 2 && r.right > innerWidth / 2 && r.width < innerWidth * 0.95 && getComputedStyle(e).visibility !== 'hidden'; }).map((e) => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return `${e.tagName}.${String(e.className).slice(0, 40)} [${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)}x${Math.round(r.height)}] bg=${cs.backgroundColor} op=${cs.opacity}`; })).catch((e) => e.message));
     // catch somebody holding it (tray lit), one phone and one PC if possible
     const holdShot = async (want, label) => {
       for (let k = 0; k < 80; k++) {
@@ -418,7 +418,20 @@ try {
   await shot(host, 'lobby-full');
   await shot(bren, 'lobby');
 
-  if (scenario === 'lobby') throw 'done';
+  if (scenario === 'lobby') {
+    await click(host, 'Choose games');
+    await wait(400);
+    await shot(host, 'lineup-sheet');
+    await host.page.getByRole('button', { name: /Button Custody/ }).click();
+    await host.page.getByRole('button', { name: /Pass the Problem/ }).click();
+    await wait(200);
+    await shot(host, 'lineup-picked');
+    await click(host, 'USE THESE GAMES');
+    await wait(600);
+    await shot(host, 'lobby-lineup');
+    await shot(bren, 'lobby-lineup');
+    throw 'done';
+  }
 
   await click(host, 'START THE SHOW');
   await waitFor(host, 'intro');

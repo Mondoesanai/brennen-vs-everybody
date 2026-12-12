@@ -30,7 +30,7 @@ export class Room {
     this.phase = { name: 'lobby', startedAt: Date.now(), endsAt: null };
     this.match = null;
     this.matchCount = 0;
-    this.settings = { extended: false, fast, narration: false, trust: true };
+    this.settings = { extended: false, fast, narration: false, trust: true, lineup: null };
     this.version = 1;
     this.sentVersion = new Map();
     this.game = null;
@@ -281,6 +281,9 @@ export class Room {
     // First match: the five launch games in teaching order. After that, four
     // from the whole library, then the arena, never repeating a game.
     let order = first ? FIRST_MATCH_ORDER.slice() : [...rng.shuffle(REGULAR_GAMES.filter(avail)).slice(0, 4), 'arena'];
+    // The host can choose the lineup (1-4 games); the arena always closes it.
+    const picks = (this.settings.lineup || []).filter((g) => REGULAR_GAMES.includes(g) && avail(g));
+    if (picks.length) order = [...new Set(picks)].slice(0, 4).concat('arena');
     order = order.filter(avail);
     if (this.settings.trust && avail(FINALE)) order.push(FINALE);
     // Development only: BVE_DEV_ORDER=maze,arena runs just those rounds.
@@ -851,6 +854,13 @@ export class Room {
           this.touch();
         }
         break;
+      case 'lineup':
+        if (this.phase.name === 'lobby' || this.phase.name === 'final') {
+          const games = [...new Set((msg.games || []).filter((g) => REGULAR_GAMES.includes(g) && AVAILABLE.includes(g)))].slice(0, 4);
+          this.settings.lineup = games.length ? games : null;
+          this.touch();
+        }
+        break;
       case 'rematch':
         if (this.phase.name === 'final') {
           const r = this.startMatch();
@@ -961,6 +971,8 @@ export class Room {
       settings: { ...this.settings },
       minPlayers: MIN_PLAYERS,
       maxPlayers: MAX_PLAYERS,
+      matchCount: this.matchCount,
+      library: REGULAR_GAMES.filter((g) => AVAILABLE.includes(g)),
       canStart: this.phase.name === 'lobby' ? this.canStart() : null,
       giftAvailable: this.kind === 'gift',
     };

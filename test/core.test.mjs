@@ -276,3 +276,37 @@ test('real clients: one Brennan seat, reconnect keeps it, bad input is ignored',
   assert.equal(st.s.players.length, 2, 'the losing claim did not leave a ghost player');
   for (const c of [host, b1, b2, stranger]) c.close();
 });
+
+test('the host can choose the lineup; the arena always closes it; nobody else can', { timeout: 30000 }, async (t) => {
+  const srv = await startServer();
+  t.after(() => srv.stop());
+  const host = new Client(srv.port);
+  const guests = [0, 1, 2].map(() => new Client(srv.port));
+  await Promise.all([host.ready, ...guests.map((g) => g.ready)]);
+  host.send({ t: 'create', kind: 'group' });
+  const { code } = await host.next((m) => m.t === 'created');
+  host.send({ t: 'join', code, name: 'Host', seat: 'guest' });
+  await host.next((m) => m.t === 'joined');
+  for (const [i, g] of guests.entries()) {
+    g.send({ t: 'join', code, name: `G${i}`, seat: 'guest' });
+    await g.next((m) => m.t === 'joined');
+  }
+  // a guest tries first: ignored
+  guests[0].send({ t: 'host', a: 'lineup', games: ['pass'] });
+  // the host picks two games, plus junk that must be dropped (unknown, the arena, a duplicate)
+  host.send({ t: 'host', a: 'lineup', games: ['custody', 'nope', 'arena', 'custody', 'pass'] });
+  const st = await host.next((m) => m.t === 'state' && m.s.settings.lineup);
+  assert.deepEqual(st.s.settings.lineup, ['custody', 'pass']);
+  assert.ok(st.s.library.includes('custody') && !st.s.library.includes('arena'), 'the library lists regular games only');
+  host.send({ t: 'host', a: 'makeStar', target: (await guests[1].next((m) => m.t === 'state')).s.you });
+  host.send({ t: 'host', a: 'start' });
+  const started = await host.next((m) => m.t === 'state' && m.s.match, 6000);
+  assert.deepEqual(started.s.match.order.slice(0, 3), ['custody', 'pass', 'arena'], 'chosen games, then the arena');
+  // clearing the lineup returns to the automatic show (checked from the lobby)
+  host.send({ t: 'host', a: 'lobby' });
+  await host.next((m) => m.t === 'state' && m.s.phase.name === 'lobby');
+  host.send({ t: 'host', a: 'lineup', games: [] });
+  const cleared = await host.next((m) => m.t === 'state' && m.s.settings.lineup === null);
+  assert.equal(cleared.s.settings.lineup, null);
+  for (const c of [host, ...guests]) c.close();
+});

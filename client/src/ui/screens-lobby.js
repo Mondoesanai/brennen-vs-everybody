@@ -6,6 +6,73 @@ import { send } from '../net.js';
 import { setPortrait } from '../render/portraits.js';
 import { sfx, isMuted, setMuted } from '../audio.js';
 import { muteButton } from './screens-entry.js';
+import { GAMES, FIRST_MATCH_ORDER } from '../../../shared/games.js';
+
+/** The games the next match will play, as short names (null = a surprise mix). */
+function plannedLineup(s) {
+  const picks = s.settings?.lineup;
+  if (picks?.length) return [...picks, 'arena'];
+  if (!s.matchCount) return FIRST_MATCH_ORDER.slice();
+  return null;
+}
+
+function lineupStrip(app) {
+  const s = app.s;
+  const plan = plannedLineup(s);
+  const chips = plan ? plan.map((g) => h('span', { class: 'lu-chip' + (g === 'arena' ? ' arena' : ''), text: GAMES[g]?.short || g })) : [h('span', { class: 'lu-chip mix', text: '4 surprise games + Arena' })];
+  if (s.settings?.trust !== false) chips.push(h('span', { class: 'lu-chip twist', text: '+ Trust twist' }));
+  return h(
+    'div',
+    { class: 'lineup' },
+    h('div', { class: 'lu-head' }, h('span', { class: 'eyebrow', text: "Tonight's games" }), app.isHost ? h('button', { class: 'linkbtn tiny', type: 'button', text: 'Choose games', onclick: () => lineupSheet(app) }) : null),
+    h('div', { class: 'lu-chips' }, ...chips),
+  );
+}
+
+/** Host picks 1-4 games from the library; the arena always closes the show. */
+export function lineupSheet(app) {
+  const s = app.s;
+  const lib = s.library || [];
+  let sel = (s.settings?.lineup || []).slice();
+  const close = () => wrap.remove();
+  const grid = h('div', { class: 'lu-grid' });
+  const save = btn('USE THESE GAMES', { variant: 'lime', block: true, onClick: () => { send({ t: 'host', a: 'lineup', games: sel }); sfx.click(); close(); } });
+  const paintGrid = () => {
+    grid.replaceChildren(
+      ...lib.map((g) => {
+        const i = sel.indexOf(g);
+        const on = i >= 0;
+        const b = h('button', { class: 'lu-tile' + (on ? ' on' : ''), type: 'button', 'aria-pressed': String(on) }, h('span', { class: 'lu-n display', text: on ? String(i + 1) : '' }), h('span', { class: 'lu-t display', text: GAMES[g]?.title || g }), h('span', { class: 'lu-d', text: GAMES[g]?.howto?.goal || '' }));
+        b.addEventListener('click', () => {
+          if (on) sel.splice(i, 1);
+          else if (sel.length < 4) sel.push(g);
+          else toast('Four games at most. The arena is always fifth.');
+          sfx.click();
+          paintGrid();
+        });
+        return b;
+      }),
+      h('div', { class: 'lu-tile arena', 'aria-hidden': 'true' }, h('span', { class: 'lu-n display', text: sel.length ? String(sel.length + 1) : '★' }), h('span', { class: 'lu-t display', text: GAMES.arena.title }), h('span', { class: 'lu-d', text: 'Always the finale.' })),
+    );
+    save.disabled = !sel.length;
+  };
+  paintGrid();
+  const panel = h(
+    'div',
+    { class: 'lineup-sheet sheet', role: 'dialog', 'aria-label': 'Choose games' },
+    h('div', { class: 'sheet-head' }, h('h2', { class: 'h-m', text: 'Choose games' }), h('button', { class: 'iconbtn', 'aria-label': 'Close', onclick: close }, icon('x'))),
+    h('p', { class: 'muted small', text: 'Tap up to four, in the order you want them. The arena always closes the show.' }),
+    grid,
+    save,
+    btn('AUTO (LET THE SHOW DECIDE)', { variant: 'ink', small: true, block: true, onClick: () => { send({ t: 'host', a: 'lineup', games: [] }); close(); } }),
+  );
+  const wrap = h('div', { class: 'modal-wrap', onclick: (e) => { if (e.target === wrap) close(); } }, panel);
+  wrap.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') close();
+  });
+  document.getElementById('overlay').appendChild(wrap);
+  panel.querySelector('.iconbtn').focus();
+}
 
 export function inviteUrl(app) {
   const code = app.s?.code || app.route.code;
@@ -105,7 +172,7 @@ export function lobbyScreen(app) {
     setText(linkTxt, url.replace(/^https?:\/\//, ''));
     const qsrc = `/qr.svg?u=${encodeURIComponent(url)}`;
     if (qr.getAttribute('src') !== qsrc) qr.src = qsrc;
-    const sig = JSON.stringify([s.players, s.hostId, s.starId, s.canStart, s.settings, app.device]);
+    const sig = JSON.stringify([s.players, s.hostId, s.starId, s.canStart, s.settings, s.matchCount, app.device]);
     if (sig === lastSig) return;
     lastSig = sig;
     const star = s.players.find((p) => p.isStar);
@@ -145,12 +212,12 @@ export function lobbyScreen(app) {
     } else if (me && me.isStar && !isGift) {
       you.append(h('p', { class: 'muted small', text: 'You are the star. Everybody is trying to beat you.' }));
     }
-    cta.replaceChildren();
+    cta.replaceChildren(lineupStrip(app));
     if (app.isHost) {
       const ok = s.canStart?.ok;
       cta.append(
         btn('START THE SHOW', { variant: 'lime', big: true, block: true, icon: icon('play'), disabled: !ok, onClick: () => { send({ t: 'host', a: 'start' }); sfx.go(); } }),
-        h('p', { class: 'cta-note', text: ok ? `${s.players.length} contestants. About 11 minutes.` : s.canStart?.message || '' }),
+        h('p', { class: 'cta-note', text: ok ? `${s.players.length} contestants. About ${Math.round(2 + 2.1 * (plannedLineup(s)?.length || 5))} minutes.` : s.canStart?.message || '' }),
       );
       if (!isGift && !star) cta.append(h('p', { class: 'muted small', text: 'Tap "Make star" next to someone to choose the featured contestant.' }));
     } else {

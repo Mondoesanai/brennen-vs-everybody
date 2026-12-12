@@ -221,7 +221,7 @@ export const GAMES = {
   pass: {
     id: 'pass',
     title: 'Pass the Problem',
-    short: 'Problem',
+    short: 'Pass',
     number: 6,
     pairing: false,
     duration: 45,

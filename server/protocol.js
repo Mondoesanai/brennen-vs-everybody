@@ -20,9 +20,10 @@ export const ClientMsg = z.discriminatedUnion('t', [
   z.object({ t: z.literal('device'), device: z.enum(['phone', 'pc']) }),
   z.object({
     t: z.literal('host'),
-    a: z.enum(['start', 'releaseStar', 'kick', 'skip', 'extended', 'rematch', 'lobby', 'makeStar', 'continue', 'narration', 'trust']),
+    a: z.enum(['start', 'releaseStar', 'kick', 'skip', 'extended', 'rematch', 'lobby', 'makeStar', 'continue', 'narration', 'trust', 'lineup']),
     target: id.optional(),
     on: z.boolean().optional(),
+    games: z.array(z.string().max(12)).max(12).optional(),
   }),
   z.object({ t: z.literal('ready'), on: z.boolean().optional() }),
   z.object({ t: z.literal('pair'), target: id.nullable() }),

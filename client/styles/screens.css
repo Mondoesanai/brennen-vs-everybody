@@ -2289,3 +2289,122 @@ img.face {
     opacity: 1;
   }
 }
+
+/* ───────── lobby: tonight's games ───────── */
+.lineup {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  margin-bottom: 6px;
+  border-radius: var(--r-m);
+  background: rgba(18, 11, 51, 0.35);
+}
+.lu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lu-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.lu-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 244, 224, 0.1);
+  color: var(--cream);
+  font-size: 13px;
+  font-weight: 800;
+}
+.lu-chip.arena {
+  background: var(--coral);
+}
+.lu-chip.twist {
+  background: rgba(255, 194, 61, 0.18);
+  color: var(--gold);
+}
+.lu-chip.mix {
+  background: rgba(197, 242, 58, 0.14);
+  color: var(--lime);
+}
+.lineup-sheet {
+  width: min(560px, 94vw);
+  max-height: 88vh;
+  overflow-y: auto;
+  display: grid;
+  gap: 10px;
+}
+.lu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.lu-tile {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-height: 84px;
+  padding: 10px 12px 10px 44px;
+  border: 0;
+  border-radius: 16px;
+  background: rgba(255, 244, 224, 0.07);
+  color: var(--cream);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 0.15s var(--spring),
+    background-color 0.15s;
+}
+.lu-tile:hover {
+  background: rgba(255, 244, 224, 0.12);
+}
+.lu-tile:active {
+  transform: scale(0.97);
+}
+.lu-tile:focus-visible {
+  outline: 3px solid var(--lime);
+  outline-offset: 2px;
+}
+.lu-tile.on {
+  background: var(--cream);
+  color: var(--ink);
+  box-shadow: 0 4px 0 var(--cream-d);
+}
+.lu-tile.arena {
+  cursor: default;
+  background: rgba(255, 107, 87, 0.18);
+}
+.lu-n {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 244, 224, 0.3);
+  font-size: 14px;
+}
+.lu-tile.on .lu-n {
+  border: 0;
+  background: var(--lime);
+  color: var(--ink);
+}
+.lu-tile.arena .lu-n {
+  border: 0;
+  background: var(--coral);
+  color: var(--cream);
+}
+.lu-t {
+  font-size: 17px;
+  line-height: 1.1;
+}
+.lu-d {
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0.75;
+}

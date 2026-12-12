@@ -226,6 +226,7 @@ export class PassClient {
     // back sign + simple lights
     const sign = mesh(G.plane(7.2, 1.4), new THREE.MeshBasicMaterial({ map: signTexture(), transparent: true, toneMapped: false }), { y: 3.6, z: -7.4 });
     sc.add(sign);
+    this.sign = sign;
     const bulbs = new THREE.InstancedMesh(G.sphere(10), M('#FFF4E0', { emissive: '#FFD98A', ei: 1.6 }), 56);
     const m4 = new THREE.Matrix4();
     for (let i = 0; i < 56; i++) {
@@ -353,6 +354,19 @@ export class PassClient {
       off = { x: off.x + ((box.l + box.r) / 2 - (q.l + q.r) / 2), y: off.y + ((box.t + box.b) / 2 - (q.t + q.b) / 2) };
     }
     project(D);
+    // The back-wall sign only earns its place when all of it is visible; a sliver peeking
+    // under the top bar reads as a stray red stripe (and the HUD already names the game).
+    if (this.sign) {
+      let top = Infinity;
+      let bot = -Infinity;
+      for (const [x, y] of [[-3.6, 4.3], [3.6, 4.3], [-3.6, 2.9], [3.6, 2.9]]) {
+        v.set(x, y, -7.4).project(cam);
+        const sy = (-v.y * 0.5 + 0.5) * H;
+        top = Math.min(top, sy);
+        bot = Math.max(bot, sy);
+      }
+      this.sign.visible = top >= fr.t + 4 && bot <= fr.b;
+    }
     this.sc.sun.target.position.set(0, 0, 0);
     this.sc.labels.setClip({ top: fr.t + 2, right: W - fr.r, bottom: H - fr.b });
   }
