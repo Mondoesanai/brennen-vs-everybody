@@ -455,9 +455,13 @@ export class StageScene extends BaseScene {
     const xc = this.focus && xsRaw.length ? (Math.max(...xsRaw) + Math.min(...xsRaw)) / 2 : 0;
     const span = Math.max(this.focus ? 1.3 : 2.2, ...xsRaw.map((x) => Math.abs(x - xc))) + 1.0;
     const zc = zs.length ? (Math.max(...zs) + Math.min(...zs)) / 2 : 0;
-    const D = Math.min(30, Math.max(span / kx, 1.55 / ky, this.focus ? (rw > 700 ? 8 : 4.2) : 6.5));
-    this.camT.look.set(xc, 1.05, zc);
-    this.camT.pos.set(xc, 1.05 + D * 0.2, zc + D);
+    // Portrait: leave headroom for a celebration jump and its name tag under the top bar.
+    const portrait = W / H < 0.9;
+    const tall = portrait ? 1.95 : 1.55;
+    const lookY = portrait ? 1.25 : 1.05;
+    const D = Math.min(30, Math.max(span / kx, tall / ky, this.focus ? (rw > 700 ? 8 : 4.2) : 6.5));
+    this.camT.look.set(xc, lookY, zc);
+    this.camT.pos.set(xc, lookY + D * 0.2, zc + D);
   }
 
   act(id, state, params) {
