@@ -601,7 +601,7 @@ export function resultsScreen(app) {
   if (app.tv) {
     youCard.style.display = 'none';
     gap.style.display = 'none';
-    reactBar.style.display = 'none';
+    reactBar.classList.add('tv-floats'); // no buttons on the TV, but the room's reactions float up big
   }
   body.append(youCard, gap, receipts, h('div', { class: 'results-cols' }, h('div', { class: 'panel results-panel' }, h('p', { class: 'eyebrow', text: 'This round' }), roundPanel), h('div', { class: 'panel results-panel' }, h('p', { class: 'eyebrow', text: 'Overall' }), board)), ...(excuse.childNodes.length ? [excuse] : []), reactBar, ...(hostNext ? [hostNext] : []));
 

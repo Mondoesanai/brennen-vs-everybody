@@ -302,9 +302,12 @@ export class App {
     if (role === 'all' && this.isStar && t.jobs?.star) role = 'star';
     const j = jobFor(gid, role, this.device === 'pc');
     const partner = (s.match.myGroup || []).filter((id) => id !== s.you).map((id) => this.name(id)).join(' & ') || 'your partner';
+    // whoever goes first in the group (the team's first watcher, in Signal)
+    const lead = (s.match.myGroup || [])[0];
+    const watcher = lead && lead !== s.you ? this.name(lead) : partner;
     const el = this.jobCard();
-    setText(el.querySelector('.jc-big'), this.sub(j.big, { partner }));
-    setText(el.querySelector('.jc-small'), this.sub(j.small || '', { partner }));
+    setText(el.querySelector('.jc-big'), this.sub(j.big, { partner, watcher }));
+    setText(el.querySelector('.jc-small'), this.sub(j.small || '', { partner, watcher }));
     el.dataset.role = role;
     return true;
   }

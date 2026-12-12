@@ -1172,3 +1172,27 @@ body.tvmode .excuse-bubble .eb-txt {
   flex-wrap: wrap;
   gap: 14px;
 }
+
+/* TV: phones' reactions float up over the stage, big */
+.react-bar.tv-floats {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: 62vw;
+  height: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+.react-bar.tv-floats .react {
+  display: none;
+}
+.react-bar.tv-floats .react-float {
+  bottom: 40px;
+}
+.react-bar.tv-floats .b-e {
+  font-size: 72px;
+}
+.react-bar.tv-floats .b-n {
+  font-size: 18px;
+  padding: 2px 10px;
+}

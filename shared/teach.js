@@ -24,7 +24,7 @@ export const TEACH = {
     win: 'Most colors right wins.',
     jobs: {
       instructor: { big: 'REMEMBER THE COLORS!', phone: 'You watch first. Then shout them to {partner}', pc: 'You watch first. Then shout them to {partner}' },
-      executor: { big: 'LISTEN & TAP!', phone: 'You tap first. Tap what {partner} shouts', pc: 'You tap first. Click (or 1-6) what {partner} shouts' },
+      executor: { big: 'LISTEN & TAP!', phone: 'You tap first. Tap what {watcher} shouts', pc: 'You tap first. Click (or 1-6) what {watcher} shouts' },
       solo: { big: 'WATCH, THEN TAP!', phone: 'Remember the colors, then tap them', pc: 'Remember the colors, then click them (or 1-6)' },
       all: { big: 'WATCH. SHOUT. TAP.', phone: 'Help your partner', pc: 'Help your partner' },
     },

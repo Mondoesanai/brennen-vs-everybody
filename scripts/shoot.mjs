@@ -174,7 +174,7 @@ async function pairUp(pairs) {
 
 async function playRound(r, { shots = true } = {}) {
   const host = clients[0];
-  const bren = clients[1];
+  const bren = clients.find((c) => c.name === "brennan") || clients[1];
   await waitFor(host, ['intro', 'howto']);
   const game = await host.page.evaluate(() => window.__app.gameDef().id);
   log(`round ${r + 1}: ${game}`);
@@ -505,6 +505,7 @@ try {
     await wait(1500);
     await tv.page.getByRole('button', { name: /CLICK FOR MUSIC/ }).click({ timeout: 3000 }).catch(() => log('tv: no sound button'));
     tvClient = tv;
+    clients.splice(clients.indexOf(tv), 1); // a watcher, not a player: no bots, no player shots
     log('tv watching', await tv.page.evaluate(() => window.__app?.s?.code));
   }
   await wait(800);

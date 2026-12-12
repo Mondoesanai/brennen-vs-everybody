@@ -15,7 +15,9 @@ let musicBus = null;
 let muted = localStorage.getItem('bve_muted') === '1';
 let noiseBuf = null;
 
-const MUSIC_LEVEL = 0.34;
+// Measured: music files sit near -16 LUFS; at 0.6 x their manifest gain the
+// loops land around -25 LUFS, about 6 dB under the crowd sounds.
+const MUSIC_LEVEL = 0.6;
 let kit = null; // the manifest
 let kitLoading = null;
 const bufs = new Map(); // key -> AudioBuffer
