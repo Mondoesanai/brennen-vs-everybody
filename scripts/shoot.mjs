@@ -324,6 +324,46 @@ async function playRound(r, { shots = true } = {}) {
       await shot(host, 'custody-swapped');
     }
     if ((await phaseOf(host)) === 'play') await shot(clients[2], 'custody-play-b');
+  } else if (shots && game === 'stack') {
+    await wait(4500);
+    await shot(bren, 'stack-play-a');
+    await shot(host, 'stack-play-a');
+    // somebody mid-carry (glove + band), a phone if possible
+    for (let k = 0; k < 60; k++) {
+      const c = clients.find((x) => x !== host && x.kind === 'phone');
+      const holding = c && (await c.page.evaluate(() => window.__app?.game?.my?.holding != null).catch(() => false));
+      if (holding) {
+        await shot(c, 'stack-holding');
+        // the same moment from a teammate's screen: whose glove is that?
+        const me = await c.page.evaluate(() => window.__app?.s?.you).catch(() => null);
+        for (const o of clients) {
+          if (o === c) continue;
+          const mate = await o.page.evaluate((id) => (window.__app?.game?.team || []).includes(id), me).catch(() => false);
+          if (mate) {
+            log('teammate hand tags', JSON.stringify(await o.page.evaluate(() => [...(window.__app?.game?.sc?.labels?.items || [])].filter(([k]) => k.startsWith('hand:')).map(([k, it]) => [k, it.text, it.hidden ? 'hidden' : 'shown']))));
+            await shot(o, 'stack-teammate-hand');
+            break;
+          }
+        }
+        break;
+      }
+      await wait(80);
+    }
+    const broke = await host.page.waitForFunction(() => /VASE/.test(document.querySelector('.sk-toast.on')?.textContent || ''), null, { timeout: 15000, polling: 60 }).then(() => true).catch(() => false);
+    if (broke) {
+      await wait(150);
+      const brisa = clients.find((c) => c.label === 'Brisa');
+      await shot(brisa || host, 'stack-vase');
+    }
+    await wait(7000);
+    await shot(clients[2], 'stack-play-b');
+    await shot(bren, 'stack-play-b');
+    const settled = await host.page.waitForFunction(() => window.__app?.game?.snap?.step === 'settle', null, { timeout: 60000, polling: 80 }).then(() => true).catch(() => false);
+    if (settled) {
+      await wait(500);
+      await shot(host, 'stack-settle');
+      await shot(clients[3] || bren, 'stack-settle');
+    }
   } else if (shots && game === 'pass') {
     await wait(1500);
     await shot(host, 'pass-play-a');
