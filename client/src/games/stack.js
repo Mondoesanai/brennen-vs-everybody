@@ -1307,7 +1307,7 @@ export function stackPractice(app) {
   const ctx = canvas.getContext('2d');
   const paint = () => {
     const pc = app.device === 'pc';
-    if (!stacked) prompt.textContent = pc ? 'Drag two things onto the plinth, one on top of the other.' : 'Hold a prop and drag it onto the plinth. Then another on top.';
+    if (!stacked) prompt.textContent = pc ? 'Drag two things onto EXHIBIT A, one on top of the other.' : 'Hold a prop and drag it onto EXHIBIT A. Then another on top.';
     else if (!turned) prompt.textContent = pc ? 'Now hold something and press Q or E to turn it.' : 'Now hold something and press ↺ or ↻ with your other thumb.';
     else prompt.textContent = 'That is the game. Tallest tower wins. Your secret alibi pays you extra.';
   };

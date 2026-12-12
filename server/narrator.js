@@ -140,30 +140,33 @@ export function buildReceipts(room, { gid, res, ranked, dealOutcome, dealEvidenc
     if (hl.mostHits && hl.mostHits.hits >= 4) add(30, [hl.mostHits.id], `${name(hl.mostHits.id)} hit ${hl.mostHits.hits} barriers. The barriers are fine.`);
   }
   if (gid === 'signal') {
-    if (hl.perfect) add(50, hl.perfect, `${hl.perfect.map(name).join(' and ')} made zero mistakes. An honest team. Somebody check the settings.`, 'praise');
+    if (hl.perfect) add(50, hl.perfect, `${listNames(hl.perfect.map(name))} made zero mistakes. An honest team. Somebody check the settings.`, 'praise');
     if (hl.replays && hl.replays.count >= 3) add(30, [hl.replays.id], `${name(hl.replays.id)} asked for ${hl.replays.count} replays. Management authorized every one.`);
     // Always have something true to say about the winners and the messiest team.
     const top = ranked.find((r) => r.rank === 1 && r.valid);
     const topIds = top?.meta?.members || [];
-    if (top && topIds.length) add(18, topIds, `${topIds.map(name).join(' and ')} received ${numberWord(hl.teamStats?.[top.id]?.done) || 'the most'} signals. Clear communication. Rare.`, 'praise');
+    if (top && topIds.length) add(18, topIds, `${listNames(topIds.map(name))} received ${numberWord(hl.teamStats?.[top.id]?.done) || 'the most'} signals. Clear communication. Rare.`, 'praise');
     const messy = Object.entries(hl.teamStats || {}).sort((a, b) => b[1].misses - a[1].misses)[0];
-    if (messy && messy[1].misses >= 3) add(26, messy[1].ids, `${messy[1].ids.map(name).join(' and ')} pressed ${messy[1].misses} wrong buttons. The buttons were moving. That’s the official excuse.`);
+    if (messy && messy[1].misses >= 3) {
+      const won = topIds.length && messy[1].ids.every((id) => topIds.includes(id));
+      add(26, messy[1].ids, won ? `${listNames(messy[1].ids.map(name))} pressed ${messy[1].misses} wrong buttons and STILL won.` : `${listNames(messy[1].ids.map(name))} pressed ${messy[1].misses} wrong buttons. The buttons were moving. That’s the official excuse.`, won ? 'praise' : undefined);
+    }
   }
   if (gid === 'maze') {
-    if (hl.fastest) add(45, hl.fastest, `${hl.fastest.map(name).join(' and ')} escaped first. One brain was enough.`, 'praise');
-    if (hl.pits && hl.pits.count >= 2) add(32, hl.pits.ids, `${hl.pits.ids.map(name).join(' and ')} found the same hole ${hl.pits.count} times. Consistency.`);
+    if (hl.fastest) add(45, hl.fastest, `${listNames(hl.fastest.map(name))} escaped first. One brain was enough.`, 'praise');
+    if (hl.pits && hl.pits.count >= 2) add(32, hl.pits.ids, `${listNames(hl.pits.ids.map(name))} found the same hole ${hl.pits.count} times. Consistency.`);
   }
   if (gid === 'pack') {
     for (const t of hl.teams || []) {
       if (t.portrait && !t.food && !t.tent) add(75, t.ids, `No food. No shelter. ${star} is attending in landscape orientation.`);
-      else if (t.bowling && !t.water) add(42, t.ids, `${t.ids.map(name).join(' and ')} packed a bowling ball and no water. Priorities.`);
-      else if (t.lost >= 3) add(38, t.ids, `${t.ids.map(name).join(' and ')} lost ${t.lost} items down the holes. Packing is hard.`);
+      else if (t.bowling && !t.water) add(42, t.ids, `${listNames(t.ids.map(name))} packed a bowling ball and no water. Priorities.`);
+      else if (t.lost >= 3) add(38, t.ids, `${listNames(t.ids.map(name))} lost ${t.lost} items down the holes. Packing is hard.`);
       const paidPortrait = dealOutcome?.status === 'paid' && t.ids.includes(dealOutcome.recipientId);
-      if (t.portrait && !paidPortrait && !(t.portrait && !t.food && !t.tent)) add(58, t.ids, `${t.ids.map(name).join(' and ')} packed ${star}'s portrait for free. Loyalty, or a mistake.`);
-      if (t.packed?.includes('fog')) add(34, t.ids, `${t.ids.map(name).join(' and ')} packed a fog machine. For atmosphere.`);
+      if (t.portrait && !paidPortrait && !(t.portrait && !t.food && !t.tent)) add(58, t.ids, `${listNames(t.ids.map(name))} packed ${star}'s portrait for free. Loyalty, or a mistake.`);
+      if (t.packed?.includes('fog')) add(34, t.ids, `${listNames(t.ids.map(name))} packed a fog machine. For atmosphere.`);
     }
     const best = (hl.teams || []).slice().sort((a, b) => b.value - a.value)[0];
-    if (best && best.value > 0) add(18, best.ids, `${best.ids.map(name).join(' and ')} packed ${fmtPoints(best.value)} worth of useful stuff. Somebody here has camped before.`, 'praise');
+    if (best && best.value > 0) add(18, best.ids, `${listNames(best.ids.map(name))} packed ${fmtPoints(best.value)} worth of useful stuff. Somebody here has camped before.`, 'praise');
   }
   if (gid === 'arena') {
     if (hl.defeated) add(90, [hl.finalHit].filter(Boolean), hl.finalHit ? `${name(hl.finalHit)} landed the final hit. ${star} has been defeated.` : `${star} has been defeated.`, 'praise');
@@ -210,12 +213,12 @@ export function buildReceipts(room, { gid, res, ranked, dealOutcome, dealEvidenc
       add(50, rest.map((c) => c.id), who.length > 1 ? `${list} also ended up with golden suitcases in their corners. Plus 300 each.` : `${list}'s corner got a golden suitcase too. Plus 300.`);
     }
     for (const t of hl.teams || []) {
-      if (t.goldenLost) add(60, t.ids, `${t.ids.map(name).join(' and ')} lost the golden suitcase down the shaft. Nobody gets the 300.`);
-      else if (t.lost >= 4) add(40, t.ids, `${t.ids.map(name).join(' and ')} dropped ${numberWord(t.lost) || t.lost} bags down the shaft. Each one cost a floor.`);
-      else if (t.dropped >= 6 && t.lost === 0) add(44, t.ids, `${t.ids.map(name).join(' and ')} kept every single bag on board. Careful people.`, 'praise');
-      if (t.stallSec >= 20) add(30, t.ids, `${t.ids.map(name).join(' and ')} spent ${t.stallSec} seconds stalled between floors. Cosy.`);
+      if (t.goldenLost) add(60, t.ids, `${listNames(t.ids.map(name))} lost the golden suitcase down the shaft. Nobody gets the 300.`);
+      else if (t.lost >= 4) add(40, t.ids, `${listNames(t.ids.map(name))} dropped ${numberWord(t.lost) || t.lost} bags down the shaft. Each one cost a floor.`);
+      else if (t.dropped >= 6 && t.lost === 0) add(44, t.ids, `${listNames(t.ids.map(name))} kept every single bag on board. Careful people.`, 'praise');
+      if (t.stallSec >= 20) add(30, t.ids, `${listNames(t.ids.map(name))} spent ${t.stallSec} seconds stalled between floors. Cosy.`);
     }
-    if (hl.highest && hl.highest.floors >= 5) add(46, hl.highest.ids, `${hl.highest.ids.map(name).join(' and ')} rode it up ${hl.highest.floors} floors. Level heads.`, 'praise');
+    if (hl.highest && hl.highest.floors >= 5) add(46, hl.highest.ids, `${listNames(hl.highest.ids.map(name))} rode it up ${hl.highest.floors} floors. Level heads.`, 'praise');
   }
 
   if (gid === 'custody') {
@@ -229,13 +232,13 @@ export function buildReceipts(room, { gid, res, ranked, dealOutcome, dealEvidenc
     }
     const slipTop = Object.entries(hl.slips || {}).sort((a, b) => b[1] - a[1])[0];
     if (slipTop && slipTop[1] >= 2) add(30, [slipTop[0]], `${name(slipTop[0])}'s grip gave out ${numberWord(slipTop[1]) || slipTop[1]} times. Hold less, more often.`);
-    if (hl.fastest) add(46, hl.fastest, `${hl.fastest.map(name).join(' and ')} made it to the end first. Excellent custody.`, 'praise');
-    for (const ids of (hl.clean || []).slice(0, 1)) if (!hl.fastest || ids.join() !== hl.fastest.join()) add(40, ids, `${ids.map(name).join(' and ')} got through without a single flattening. An honest team. Somebody check the settings.`, 'praise');
+    if (hl.fastest) add(46, hl.fastest, `${listNames(hl.fastest.map(name))} made it to the end first. Excellent custody.`, 'praise');
+    for (const ids of (hl.clean || []).slice(0, 1)) if (!hl.fastest || ids.join() !== hl.fastest.join()) add(40, ids, `${listNames(ids.map(name))} got through without a single flattening. An honest team. Somebody check the settings.`, 'praise');
   }
 
   if (gid === 'stack') {
     const paidRec = dealOutcome?.status === 'paid' ? dealOutcome.recipientId : null;
-    const names = (ids) => ids.map(name).join(' and ');
+    const names = (ids) => listNames(ids.map(name));
     const alibis = hl.alibis || [];
     for (const t of hl.teams || []) {
       // a vase break nobody was paid for is an accident until proven otherwise
@@ -265,7 +268,7 @@ export function buildReceipts(room, { gid, res, ranked, dealOutcome, dealEvidenc
     const p = name(t.partner);
     const pts = fmtPoints(Math.abs(t.pay.partner || t.stake));
     const lines = {
-      split: [`${star} trusted ${p}. ${p} helped. The account doubled. Friendship: confirmed, for now.`, `${p} could have taken ${fmtPoints(t.stake)} points. ${p} helped instead.`],
+      split: [`${star} trusted ${p}. ${p} helped. They split the money. Friendship: confirmed, for now.`, `${p} could have taken ${fmtPoints(t.stake)} points. ${p} helped instead.`],
       stolen: [`${star} trusted ${p}. ${p} took ${pts} points.`, `${p} took the money. ${star} would like a moment.`],
       safe: [`${p} helped. ${star} protected the account anyway. Trust issues, professionally managed.`],
       caught: [`${p} tried to steal. ${star} saw it coming.`, `${p} reached for the money. The vault was locked.`],
@@ -287,12 +290,17 @@ export function buildReceipts(room, { gid, res, ranked, dealOutcome, dealEvidenc
   if (forced) {
     const ids = forced.ids;
     const row = ranked.find((r) => (r.meta?.members || [r.id]).includes(ids[0]));
-    if (row) add(48, ids, `${star} said: “${forced.line}” ${ids.map(name).join(' and ')} finished ${ordinal(row.rank)}.`);
+    if (row) add(48, ids, `${star} said: “${forced.line}” ${listNames(ids.map(name))} finished ${ordinal(row.rank)}.`);
   }
 
   // ── scoreboard: passing the star, recruits ──
   const passed = roundEvents.filter((e) => e.type === 'passed_star');
-  for (const e of passed.slice(0, 2)) {
+  if (passed.length > 1) {
+    const ids = passed.slice(0, 3).map((e) => e.id);
+    const paid = ids.some((id) => m.deals.some((d) => d.recipientId === id && d.status === 'paid'));
+    add(paid ? 85 : 45, ids, paid ? `${listNames(ids.map(name))} just passed ${star}. ${star} built this monster.` : `${listNames(ids.map(name))} just passed ${star}.`, paid ? 'roast' : 'info');
+  }
+  for (const e of passed.length > 1 ? [] : passed.slice(0, 1)) {
     const paidBefore = m.deals.some((d) => d.recipientId === e.id && d.status === 'paid');
     if (paidBefore) add(85, [e.id], pick([`${name(e.id)} just passed ${star} on the scoreboard. Using ${star}'s bribes.`, `${name(e.id)} just passed ${star}. ${star} built this monster.`, `${name(e.id)} just passed ${star}. Somewhere, ${star}'s bribe budget is crying.`], seed + e.id.length), 'roast');
     else add(45, [e.id], `${name(e.id)} just passed ${star}.`, 'info');

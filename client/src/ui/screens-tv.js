@@ -285,12 +285,16 @@ export function tvPlayScreen(app) {
         requestAnimationFrame(() => app.measureInsets?.());
       }
       setText(lvTitle, d.title || app.sub(t.win || ''));
-      const call = d.callout?.text ? `${d.callout.ids.map((id) => app.name(id).toUpperCase()).join(' + ')} ${d.callout.text}` : '';
+      const who = (d.callout?.ids || []).map((id) => app.name(id).toUpperCase()).join(' + ');
+      const call = d.callout?.text ? (who ? `${who} ${d.callout.text}` : d.callout.text) : '';
       // the first moments of a game: everyone level, so no ranks and no leader yet
       const rows0 = d.rows.slice(0, 8);
       const level = rows0.length > 1 && rows0.every((r) => r.text === rows0[0].text && (r.pct ?? 0) === (rows0[0].pct ?? 0));
       // no news from the game: never leave a hole where the shout goes
-      const filler = !call ? (level ? 'AND THEY’RE OFF!' : 'NECK AND NECK!') : '';
+      this.t0 ??= performance.now();
+      const secs = (performance.now() - this.t0) / 1000;
+      const beat = Math.floor(secs / 6);
+      const filler = !call ? (level && secs < 5 ? 'AND THEY’RE OFF!' : level ? ['DEAD EVEN!', 'NOBODY’S BLINKING.', 'TOO CLOSE TO CALL!'][beat % 3] : ['NECK AND NECK!', 'ANYBODY’S GAME!', 'IT’S TIGHT!'][beat % 3]) : '';
       if (!call && lvCall.dataset.fill !== filler) {
         lvCall.dataset.fill = filler;
         if (!lastCall) (lvCall.textContent = filler), lvCall.classList.add('soft');
@@ -309,7 +313,7 @@ export function tvPlayScreen(app) {
           clearTimeout(this.actT);
           this.actT = setTimeout(() => ids.forEach((id) => app.stage.act(id, 'idle')), 2400);
           if (bad) crowd.ooh?.();
-        }
+        } else if (txt) crowd.ooh?.();
         lvCall.textContent = call || filler;
         lvCall.classList.toggle('soft', !call);
         lvCall.classList.remove('pop');

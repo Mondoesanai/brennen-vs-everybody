@@ -568,3 +568,21 @@
 .pp-chip.busy:disabled:has(.pc-why:not(:empty)) {
   opacity: 0.5;
 }
+
+/* your turn: the names you can throw to bob, so nobody mistakes them for greyed out */
+.pp-tray.on .pp-chip:not(:disabled):not(:active):not(:hover) {
+  animation: pp-wake 0.7s ease-in-out infinite alternate;
+}
+.pp-tray.on .pp-chip:not(:disabled):nth-child(2n) {
+  animation-delay: 0.18s;
+}
+@keyframes pp-wake {
+  to {
+    transform: translateY(-3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pp-tray.on .pp-chip:not(:disabled):not(:active):not(:hover) {
+    animation: none;
+  }
+}

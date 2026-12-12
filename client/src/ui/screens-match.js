@@ -53,6 +53,8 @@ function timerRing() {
 }
 
 /** Persistent match bar: round, my score, my gap to the star. */
+const SHORT = typeof matchMedia === 'function' ? matchMedia('(max-width: 899px) and (max-height: 760px)') : { matches: false };
+
 export function matchBar(app) {
   const round = h('span', { class: 'chip round-chip' });
   const score = h('span', { class: 'chip score-chip' });
@@ -72,7 +74,7 @@ export function matchBar(app) {
         score.style.display = 'none';
         tokens.style.display = 'none';
         const top = lead ? m.roster.filter((id) => (m.totals[id] ?? 0) === (m.totals[lead] ?? 0)) : [];
-        setText(gap, lead && (m.totals[lead] ?? 0) > 0 ? `${top.length > 1 ? 'Tied' : 'Leader'}: ${top.slice(0, 2).map((id) => app.name(id)).join(' & ')}${top.length > 2 ? ' +' + (top.length - 2) : ''} · ${fmt(m.totals[lead])}` : 'Room ' + app.s.code);
+        setText(gap, lead && (m.totals[lead] ?? 0) > 0 ? (top.length > 2 ? `${top.length}-way tie for 1st · ${fmt(m.totals[lead])}` : `${top.length > 1 ? 'Tied' : 'Leader'}: ${top.map((id) => app.name(id)).join(' & ')} · ${fmt(m.totals[lead])}`) : 'Room ' + app.s.code);
         return;
       }
       const mine = m.totals[app.s.you] ?? 0;
@@ -82,7 +84,7 @@ export function matchBar(app) {
       gap.style.display = started ? '' : 'none';
       if (app.isStar) {
         const ahead = m.roster.filter((id) => (m.totals[id] ?? 0) > mine).length;
-        setText(gap, ahead ? `${ahead} ahead of you` : 'Nobody ahead of you');
+        setText(gap, `${ordinal(ahead + 1)} of ${m.roster.length}`);
         tokens.style.display = '';
         tokens.replaceChildren(h('span', { class: 'tok-label', text: `${m.tokens} BRIBE${m.tokens === 1 ? '' : 'S'}` }), ...Array.from({ length: PRODUCER.startTokens }, (_, i) => h('span', { class: 'tok' + (i < m.tokens ? ' on' : '') })));
       } else {
@@ -192,7 +194,8 @@ export function howtoScreen(app) {
       const ready = roster.filter((p) => p.ready).length;
       const me = app.me;
       readyBtn.disabled = Boolean(me?.ready);
-      readyBtn.querySelector('.face').lastChild.textContent = me?.ready ? 'READY!' : "I'M READY";
+      // short phones drop the "who's ready" row: the count rides in the button
+      readyBtn.querySelector('.face').lastChild.textContent = (me?.ready ? 'READY!' : "I'M READY") + (SHORT.matches ? ` · ${ready}/${roster.length}` : '');
       readyInfo.replaceChildren(
         h('span', { text: `${ready} of ${roster.length} ready` }),
         ...roster.filter((p) => !p.ready).slice(0, 3).map((p) => h('span', { class: 'mini', text: p.connected ? p.name : `${p.name} (away)` })),
@@ -346,7 +349,7 @@ export function producerScreen(app) {
       h(
         'div',
         { class: 'booth sheet' },
-        h('div', { class: 'pick-head' }, h('div', {}, h('p', { class: 'eyebrow gold', text: 'SECRET · HIDE YOUR PHONE' }), h('h2', { class: 'h-m', text: 'Bribe someone to mess up?' })), timer.el),
+        h('div', { class: 'pick-head' }, h('div', {}, h('p', { class: 'eyebrow gold', text: 'SECRET · HIDE YOUR PHONE' }), h('h2', { class: 'h-m', text: 'Bribe someone to mess up?' })), h('div', { class: 'head-r' }, timer.el, h('button', { class: 'skip-pill', type: 'button', text: 'No deal', onclick: () => send({ t: 'producer', a: 'pass' }) }))),
         h('div', { class: 'tokens-row' }, h('span', { class: 'muted', text: `${pv.tokens - pv.reserved} bribe${pv.tokens - pv.reserved === 1 ? '' : 's'} left` }), ...Array.from({ length: PRODUCER.startTokens }, (_, i) => h('span', { class: 'tok big' + (i < pv.tokens - pv.reserved ? ' on' : '') }))),
         h(
           'div',
@@ -655,6 +658,7 @@ export function resultsScreen(app) {
       const max = body.scrollHeight - body.clientHeight;
       if (max <= 4 || !body.isConnected) return;
       const start = performance.now();
+      body.classList.add('glided'); // the top edge fades instead of chopping a card in half
       const dur = Math.min(3500, 1200 + max * 6);
       const step = (now) => {
         if (!body.isConnected) return;
@@ -939,7 +943,7 @@ export function boothScreen(app) {
     if (!app.isStar) {
       if (lastSig === 'other') return;
       lastSig = 'other';
-      body.replaceChildren(h('div', { class: 'booth sheet' }, h('p', { class: 'eyebrow gold', text: 'Meanwhile' }), h('h2', { class: 'h-m', text: `${app.starName} is in the producer booth.` }), h('p', { class: 'muted', text: `Up next: ${next?.title || 'the next game'}. He’s deciding something. It’s probably about you.` }), timer.el));
+      body.replaceChildren(h('div', { class: 'booth sheet' }, h('p', { class: 'eyebrow gold', text: 'Meanwhile' }), h('h2', { class: 'h-m', text: `${app.starName} is in the producer booth.` }), h('p', { class: 'muted', text: `Up next: ${next?.title || 'the next game'}. It’s probably about you.` }), timer.el));
       return;
     }
     const b = s.booth;
@@ -947,7 +951,7 @@ export function boothScreen(app) {
     const sig = JSON.stringify([b, sel, line]);
     if (sig === lastSig) return;
     lastSig = sig;
-    const parts = [h('div', { class: 'pick-head' }, h('div', {}, h('p', { class: 'eyebrow gold', text: 'SECRET · HIDE YOUR PHONE' }), h('h2', { class: 'h-m', text: `Next: ${next?.title}` })), timer.el), h('div', { class: 'tokens-row' }, h('span', { class: 'muted', text: 'Bribes left' }), ...Array.from({ length: PRODUCER.startTokens }, (_, i) => h('span', { class: 'tok big' + (i < b.tokens ? ' on' : '') })))];
+    const parts = [h('div', { class: 'pick-head' }, h('div', {}, h('p', { class: 'eyebrow gold', text: 'SECRET · HIDE YOUR PHONE' }), h('h2', { class: 'h-m', text: `Next: ${next?.title}` })), h('div', { class: 'head-r' }, timer.el, h('button', { class: 'skip-pill', type: 'button', text: 'Skip', onclick: () => send({ t: 'producer', a: 'pass' }) }))), h('div', { class: 'tokens-row' }, h('span', { class: 'muted', text: 'Bribes left' }), ...Array.from({ length: PRODUCER.startTokens }, (_, i) => h('span', { class: 'tok big' + (i < b.tokens ? ' on' : '') })))];
     if (b.forced) parts.push(h('p', { class: 'ok', text: `Done: ${b.forced.ids.map((id) => app.name(id)).join(' + ')} are partners next round.` }));
     else if (b.canForce && b.tokens >= 1) {
       const people = s.match.roster.filter((id) => id !== s.you);
@@ -972,7 +976,7 @@ export function boothScreen(app) {
       );
     }
     if (b.canChoose && b.tokens >= 1 && b.options.length > 1) {
-      parts.push(h('p', { class: 'eyebrow', text: 'Or choose the next game · 1 token' }), h('div', { class: 'game-opts' }, ...b.options.map((gid) => btn(GAMES[gid].title, { variant: gid === s.nextGame ? 'lime' : 'cream', small: true, onClick: () => send({ t: 'producer', a: 'game', game: gid }) }))));
+      parts.push(h('p', { class: 'eyebrow', text: 'Or choose the next game · 1 bribe' }), h('div', { class: 'game-opts' }, ...b.options.map((gid) => btn(GAMES[gid].title, { variant: gid === s.nextGame ? 'lime' : 'cream', small: true, onClick: () => send({ t: 'producer', a: 'game', game: gid }) }))));
     }
     parts.push(btn('DONE', { variant: 'ink', small: true, block: true, onClick: () => send({ t: 'producer', a: 'pass' }) }));
     body.replaceChildren(h('div', { class: 'booth sheet' }, ...parts));

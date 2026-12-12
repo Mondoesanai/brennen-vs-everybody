@@ -344,7 +344,18 @@ export class PackGame {
     const are = (ids) => (ids.length > 1 ? 'ARE' : 'IS');
     let callout = null;
     const drop = this.teams.filter((t) => ms - (this.lbLost.get(t.key)?.at ?? -1e9) < 2500).sort((a, b) => this.lbLost.get(b.key).at - this.lbLost.get(a.key).at)[0];
+    // display-only memory of tilt hand-offs: the room hears who just got the tilt
+    this.lbCap ??= new Map();
+    for (const t of this.teams) {
+      const c = this.lbCap.get(t.key);
+      if (!c) this.lbCap.set(t.key, { id: t.captain, at: -1e9 });
+      else if (c.id !== t.captain) this.lbCap.set(t.key, { id: t.captain, at: ms });
+    }
+    const handoff = this.teams.filter((t) => t.captain && ms - this.lbCap.get(t.key).at < 2500)[0];
+    const flipped = this.teams.filter((t) => t.captain && Math.abs(t.angle) > 2.2)[0];
     if (drop) callout = { ids: drop.ids, text: 'LOST ONE OUT THE SIDE!' };
+    else if (flipped) callout = { ids: [flipped.captain], text: 'TURNED THE ROOM UPSIDE DOWN!' };
+    else if (handoff) callout = { ids: [handoff.captain], text: 'GOT THE TILT!' };
     else if (order.length > 1 && order[0].score > 0 && order[0].score > order[1].score) callout = { ids: order[0].t.ids, text: `${are(order[0].t.ids)} IN FRONT!` };
     return { title: 'BEST-PACKED SUITCASE', callout, rows };
   }

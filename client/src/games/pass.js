@@ -718,7 +718,7 @@ export class PassClient {
     if (sig !== this.boardSig) {
       this.boardSig = sig;
       e.board.replaceChildren(
-        h('li', { class: 'pb-head', text: 'Fewest bursts' }),
+        h('li', { class: 'pb-head', text: 'Fewest times caught' }),
         ...rows.map((r) => h('li', { class: (r.id === this.me ? 'me' : '') + (r.id === this.app.s.starId ? ' star' : '') }, h('span', { class: 'pb-n', text: r.id === this.me ? 'You' : this.app.name(r.id) }), h('span', { class: 'pb-c', text: r.caught ? '💥'.repeat(Math.min(4, r.caught)) + (r.caught > 4 ? `×${r.caught}` : '') : '—' }))),
       );
     }

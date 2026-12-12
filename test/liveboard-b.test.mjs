@@ -35,7 +35,7 @@ function checkBoard(d, label) {
     assert.ok(Number.isFinite(r.pct) && r.pct >= 0 && r.pct <= 1, `${label}: pct ${r.pct}`);
   }
   if (d.callout) {
-    assert.ok(d.callout.ids.length && d.callout.text, `${label}: callout`);
+    assert.ok(Array.isArray(d.callout.ids) && d.callout.text, `${label}: callout`);
   }
 }
 

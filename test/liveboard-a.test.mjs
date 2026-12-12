@@ -32,7 +32,7 @@ function checkShape(d, label) {
     for (const k of Object.keys(r)) assert.ok(['ids', 'text', 'pct', 'tag'].includes(k), `${label}: row key ${k}`);
   }
   if (d.callout) {
-    assert.ok(d.callout.ids.length && typeof d.callout.text === 'string' && d.callout.text.length, `${label}: callout`);
+    assert.ok(Array.isArray(d.callout.ids) && typeof d.callout.text === 'string' && d.callout.text.length, `${label}: callout`);
   }
 }
 
@@ -67,7 +67,7 @@ test('signal: teams ranked by score, rounds as text, no colors on the board', ()
       assert.equal(d.rows.length, 2);
       const scores = d.rows.map((r) => teamScore(g.teams.find((t) => t.ids.join() === r.ids.join())));
       for (let i = 1; i < scores.length; i++) assert.ok(scores[i - 1] >= scores[i], 'best first');
-      assert.match(d.rows[0].text, /^\d+ rounds?$/);
+      assert.match(d.rows[0].text, /^\d+ right$/);
       // no team's sequence ever appears in the payload
       for (const t of g.teams) assert.ok(!JSON.stringify(d).includes(JSON.stringify(t.seq)));
     }

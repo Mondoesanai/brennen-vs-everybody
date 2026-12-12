@@ -863,6 +863,10 @@ body.tvmode .results-body,
 body.tvmode .final-body {
   font-size: 1.15em;
 }
+body.tvmode .results-body.glided {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 56px);
+  mask-image: linear-gradient(180deg, transparent 0, #000 56px);
+}
 
 /* intro: the host's line, once the reel lands */
 .slot-joke {
@@ -1290,7 +1294,6 @@ body.tvmode .excuse-bubble .eb-txt {
 }
 .tvl-call.soft {
   color: var(--cream);
-  opacity: 0.55;
 }
 .tvl-call.pop {
   animation: verb-in 0.5s var(--spring) both;
@@ -1426,13 +1429,54 @@ body.tvmode .award-skip {
   visibility: hidden;
 }
 
+/* the star's way out, right by the clock */
+.head-r {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.skip-pill {
+  border: 0;
+  border-radius: 999px;
+  padding: 5px 12px;
+  background: rgba(255, 244, 224, 0.12);
+  color: var(--cream);
+  font-family: var(--text);
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: transform 0.14s var(--spring), background-color 0.15s;
+}
+.skip-pill:hover {
+  background: rgba(255, 244, 224, 0.2);
+}
+.skip-pill:active {
+  transform: scale(0.94);
+}
+.skip-pill:focus-visible {
+  outline: 3px solid var(--lime);
+  outline-offset: 2px;
+}
+
 /* short phones: squeeze the words so the TRY IT pad sits above the READY button */
 @media (max-width: 899px) and (max-height: 760px) {
+  body[data-phase='howto'] .matchbar .score-chip,
+  body[data-phase='howto'] .matchbar .gap-chip,
+  body[data-phase='howto'] .matchbar .token-chip {
+    display: none !important;
+  }
+  .howto-card.ht2 {
+    max-height: calc(var(--vh) * 100 - var(--safe-t) - 66px);
+  }
+  .ht2 .ready-info {
+    display: none;
+  }
   .ht2 {
     gap: 6px;
   }
   .ht2 .ht-verb {
-    font-size: clamp(30px, 8.6vw, 42px);
+    font-size: clamp(28px, 8vw, 36px);
   }
   .ht2 .ht-sub {
     font-size: 15px;

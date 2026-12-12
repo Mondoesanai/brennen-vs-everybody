@@ -9,7 +9,7 @@ export const FINALE = 'trust';
 // Brennan's excuses when he loses a round: two that fit the game, two classics,
 // different every round. The server accepts any line from any list.
 export const EXCUSES_BY_GAME = {
-  any: ['LAG.', 'I WAS LETTING YOU WIN.', 'MY THUMB SLIPPED.', 'THE SUN WAS IN MY EYES.', 'MY PHONE IS ON 3%.', 'I WAS DISTRACTED BY MY OWN GREATNESS.', 'I WASN’T EVEN TRYING.', 'THE CONTROLS ARE BACKWARDS. FOR ME ONLY.'],
+  any: ['LAG.', 'MERCURY IS IN RETROGRADE.', 'MY THUMB SLIPPED.', 'THE SUN WAS IN MY EYES.', 'MY PHONE IS ON 3%.', 'I WAS DISTRACTED BY MY OWN GREATNESS.', 'I WASN’T EVEN TRYING.', 'THE CONTROLS ARE BACKWARDS. FOR ME ONLY.'],
   race: ['MY SHOELACE HAS A SHOELACE.', 'I WAS SAVING MY LEGS FOR CHRISTMAS.', 'THE HURDLES WERE RIGGED.'],
   signal: ['PURPLE IS JUST BLUE WITH ATTITUDE.', 'MY PARTNER SHOUTS IN CURSIVE.', 'I’M COLORBLIND. EMOTIONALLY.'],
   maze: ['THE BALL HAS A MIND OF ITS OWN.', 'I WAS STEERING THE OTHER WAY ON PURPOSE.', 'THE HOLES MOVED.'],
@@ -319,7 +319,7 @@ export const GAMES = {
         { icon: 'key', key: 'Space', text: 'Catch and hold while you choose' },
       ],
       penalty: 'Too slow to react and you fumble it. If it bursts in the air, the thrower takes the blame.',
-      scoring: 'Fewest bursts wins. Ties go to whoever held it least.',
+      scoring: 'Fewest times caught wins. Ties go to whoever held it least.',
     },
     deal: {
       rival: 'above',
@@ -362,5 +362,19 @@ export const PRODUCER = {
     'The producers want to see this.',
     'Nobody asked for this pairing. That’s the point.',
     'Consider it a team-building exercise.',
+    'Hug it out. On camera.',
+    'I paid good money for this awkwardness.',
+    'Think of it as couples therapy.',
+    'One of you is the weak link. Find out which.',
+    'The audience voted. (There was no vote.)',
+    'Fight later. Win now.',
+    'You’ll thank me. You won’t, but still.',
+    'Ratings, baby.',
   ],
 };
+
+/** The four booth lines offered this round, as indexes into PRODUCER.forceLines. */
+export function forceWindow(round) {
+  const n = PRODUCER.forceLines.length;
+  return [0, 1, 2, 3].map((k) => (((round | 0) * 4 + k) % n + n) % n);
+}

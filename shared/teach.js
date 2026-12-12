@@ -32,8 +32,8 @@ export const TEACH = {
   },
   maze: {
     verb: 'STEER TOGETHER',
-    phone: 'One of you steers ← →. The other steers ↑ ↓. Talk!',
-    pc: 'One of you steers ← →. The other steers ↑ ↓. Talk!',
+    phone: 'Split the steering: one does ← →, one does ↑ ↓. Talk!',
+    pc: 'Split the steering: one does ← →, one does ↑ ↓. Talk!',
     win: 'Get the ball to the flag first. Fall in a hole: back to the last checkpoint.',
     jobs: {
       x: { big: 'YOU STEER ← →', phone: '{partner} does ↑ ↓. Talk!', pc: 'A / D or ← →. {partner} does ↑ ↓.' },
@@ -72,14 +72,14 @@ export const TEACH = {
     verb: 'DON’T HOLD THE PROBLEM',
     phone: 'It lands on you? Tap a name to throw it away before it bursts!',
     pc: 'It lands on you? Click a name (or press its number) to throw it away.',
-    win: 'Fewest bursts wins.',
+    win: 'Fewest times caught wins.',
     jobs: {
       all: { big: 'THROW IT AWAY!', phone: 'Tap a name, fast', pc: 'Click a name or press its number' },
     },
   },
   custody: {
     verb: 'RUN. HOLD. SWAP.',
-    phone: 'Runner holds RUN. Partner holds the button that lifts the gates. Let go = SPLAT.',
+    phone: 'Runner holds RUN. Partner holds HOLD to keep the gates up. Let go = SPLAT.',
     pc: 'Runner holds → . Partner holds SPACE to lift the gates. Let go = SPLAT.',
     win: 'Farthest team wins. You swap halfway.',
     jobs: {
@@ -99,8 +99,8 @@ export const TEACH = {
   },
   stack: {
     verb: 'STACK IT TALL',
-    phone: 'Drag props onto the box. ↺ ↻ turns them. Shh, you have a secret alibi.',
-    pc: 'Drag props onto the box. Q / E turns them. Shh, you have a secret alibi.',
+    phone: 'Drag props onto EXHIBIT A. ↺ ↻ turns them. Shh, you have a secret alibi.',
+    pc: 'Drag props onto EXHIBIT A. Q / E turns them. Shh, you have a secret alibi.',
     win: 'Tallest tower wins. Your secret alibi pays extra.',
     jobs: {
       all: { big: 'BUILD IT UP!', phone: 'Check your secret alibi', pc: 'Check your secret alibi' },

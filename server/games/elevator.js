@@ -376,8 +376,12 @@ export class ElevatorGame {
     const lead = order[0];
     // only call a leader the room can see: a whole floor higher than the next team
     const clearLead = lead && floorsOf(lead.floors) >= 1 && !(order[1] && floorsOf(order[1].floors) >= floorsOf(lead.floors));
+    // the golden suitcase starts falling: everybody hears it (never whose corner)
+    if (seen.golden == null && this.teams.some((t) => t.items.some((o) => o.spawned && o.def?.golden))) seen.golden = now;
+    const golden = seen.golden != null && now - seen.golden < 3500;
     let callout = null;
     if (drop) callout = { ids: drop.ids.slice(), text: 'LOST A BAG!' };
+    else if (golden) callout = { ids: [], text: 'THE GOLDEN SUITCASE IS FALLING! +300!' };
     else if (clearLead) callout = { ids: lead.ids.slice(), text: `${lead.ids.length > 1 ? 'ARE' : 'IS'} ON TOP!` };
     return { title: 'HIGHEST FLOOR WINS', callout, rows };
   }

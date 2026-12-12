@@ -237,7 +237,7 @@ export class SignalGame {
     const top = Math.max(1, order[0].score);
     const rows = order.map(({ t, score }) => ({
       ids: t.ids,
-      text: `${t.stagesDone} round${t.stagesDone === 1 ? '' : 's'}`,
+      text: `${t.correct} right`,
       pct: Math.max(0, Math.min(1, score / top)),
       tag: t.st === 'between' ? 'CLEARED!' : t.st === 'input' ? `${t.pos}/${t.len}` : t.st === 'show' ? (t.rev ? 'BACKWARDS' : 'WATCHING') : '',
     }));
@@ -259,7 +259,7 @@ export class SignalGame {
       tiebreak: t.stagesDone ? t.lastDoneT : 1e9,
       meta: {
         members: t.ids,
-        label: `${t.stagesDone} round${t.stagesDone === 1 ? '' : 's'} · ${t.mistakes} miss${t.mistakes === 1 ? '' : 'es'}`,
+        label: `${t.correct} colors right · ${t.mistakes} wrong · ${t.stagesDone} round${t.stagesDone === 1 ? '' : 's'}`,
         solo: t.ids.length === 1,
       },
     }));

@@ -255,7 +255,7 @@ export class PassGame {
     const order = this.roster.map((id) => ({ id, n: caught(id), ms: held(id) })).sort((a, b) => a.n - b.n || a.ms - b.ms || seat(a.id) - seat(b.id));
     const rows = order.map(({ id, n }) => ({
       ids: [id],
-      text: `${n} burst${n === 1 ? '' : 's'}`,
+      text: `${n} caught`,
       pct: 1 / (1 + n),
       tag: live.get(id) || (this.connected(id) ? '' : 'AWAY'),
     }));
@@ -269,7 +269,7 @@ export class PassGame {
       const ids = [...live.keys()];
       callout = { ids, text: ids.length > 1 ? 'HAVE PROBLEMS!' : 'HAS THE PROBLEM!' };
     }
-    return { title: 'FEWEST BURSTS WINS', callout, rows };
+    return { title: 'FEWEST TIMES CAUGHT', callout, rows };
   }
 
   results() {

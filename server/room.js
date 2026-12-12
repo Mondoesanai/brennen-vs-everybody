@@ -2,7 +2,7 @@
 // score ledger, producer deals, and the per-player private views.
 import { buildAwards } from './awards.js';
 import crypto from 'node:crypto';
-import { GAMES, PHASE_TIMES, EXTENDED_FACTOR, FIRST_MATCH_ORDER, REGULAR_GAMES, FINALE, PRODUCER, sub } from '../shared/games.js';
+import { GAMES, PHASE_TIMES, EXTENDED_FACTOR, FIRST_MATCH_ORDER, REGULAR_GAMES, FINALE, PRODUCER, sub, forceWindow } from '../shared/games.js';
 import { DESIGNS, STAR_DESIGN, pickDesign } from '../shared/characters.js';
 import { rankAndPay, rankDirect } from '../shared/scoring.js';
 import { makeRng, randomSeed } from '../shared/rng.js';
@@ -607,7 +607,8 @@ export class Room {
     if (!m.roster.includes(a1) || !m.roster.includes(a2)) return;
     if (m.tokens - m.reserved < PRODUCER.forcePairCost) return;
     m.tokens -= PRODUCER.forcePairCost;
-    m.forced = { round: m.round + 1, ids: [a1, a2], line: PRODUCER.forceLines[line] || PRODUCER.forceLines[0] };
+    const win = forceWindow(m.round);
+    m.forced = { round: m.round + 1, ids: [a1, a2], line: PRODUCER.forceLines[win[line] ?? win[0]] };
     this.logEvent({ type: 'producer_force', ids: [a1, a2], line: m.forced.line });
   }
 
@@ -1091,7 +1092,7 @@ export class Room {
         canForce: GAMES[m.order[m.round + 1]]?.pairing && !(m.forced?.round === m.round + 1),
         canChoose: !m.first && m.chosenFor !== m.round + 1,
         options: this.nextGameOptions(),
-        lines: PRODUCER.forceLines,
+        lines: forceWindow(m.round).map((i) => PRODUCER.forceLines[i]),
         forced: m.forced?.round === m.round + 1 ? m.forced : null,
         nextGame: m.order[m.round + 1],
       };
