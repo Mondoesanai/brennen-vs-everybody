@@ -961,6 +961,8 @@ export class TrustClient {
     sfx.click();
     haptic(8);
     this.renderSheet(true);
+    // a juror's guess is one tap (Quiplash-style): nobody misses the bonus by forgetting LOCK
+    if (this.role() === 'jury') this.lock();
   }
 
   onKey(e) {
@@ -1217,7 +1219,7 @@ export class TrustClient {
         if (mine) kids.push(this.lockedCard(role, mine));
         else {
           kids.push(h('div', { class: 'tr-opts duo' }, this.option(0, 'help', null, `${P} is loyal`), this.option(1, 'steal', null, `${P} is a snake`)));
-          kids.push(this.lockButton(['help', 'steal']));
+          kids.push(h('p', { class: 'tr-sub', text: 'One tap locks your guess.' }));
         }
       } else {
         kids.push(...this.instr('The Trust Account', `${SU} AND ${PU} ARE DECIDING`, 'Watch their faces.'));

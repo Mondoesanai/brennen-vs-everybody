@@ -502,7 +502,7 @@ export class ElevatorClient {
       if (z.h0 < 0) {
         // a mat on the deck + the owner's name on the front edge
         grp.add(mesh(G.rbox(zw, 0.04, dz - 0.1, 0.02), M(color, { rough: 0.6 }), { x: cx, y: T / 2 + 0.02, z: zc }));
-        grp.add(mesh(G.plane(zw, T * 0.9), new THREE.MeshBasicMaterial({ map: labelTex(name.toUpperCase(), color, '#1B1147', 256, 64, 40), toneMapped: false }), { x: cx, z: deckZ1 + 0.005 }));
+        grp.add(mesh(G.plane(zw, T * 0.9), new THREE.MeshBasicMaterial({ map: labelTex(`${name.toUpperCase()}’S CORNER`, color, '#1B1147', 256, 64, 40), toneMapped: false }), { x: cx, z: deckZ1 + 0.005 }));
       } else {
         // the space ABOVE the end ("on top of the pile"): a dashed shelf panel
         // behind the luggage plane, with the owner's name on top
