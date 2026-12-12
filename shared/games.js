@@ -38,8 +38,8 @@ export const PHASE_TIMES = {
   howto: 16, // max; ends early when everyone is ready
   pairing: 10,
   booth: 8,
-  producer: 8,
-  offer: 7,
+  producer: 12,
+  offer: 10,
   reveal: 3.6,
   countdown: 3.2,
   results: 12,

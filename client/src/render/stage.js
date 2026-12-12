@@ -343,7 +343,7 @@ export class StageScene extends BaseScene {
         ch.setState('idle');
       }
       c.p = p;
-      this.labels.set(p.id, ch(c).head, p.name, { star: p.isStar, you: p.id === youId, off: !p.connected });
+      this.labels.set(p.id, ch(c).head, this.tagText(p), { star: p.isStar, you: p.id === youId, off: !p.connected });
     }
     // Keep the current grouping: a roster refresh must not reset everyone's mark.
     this.layout(this.groups);
@@ -537,6 +537,27 @@ export class StageScene extends BaseScene {
     this.camera.position.x += Math.sin(this.t * 0.25) * 0.004;
     this.camera.lookAt(this.lookNow);
     this.labels.update(this.camera);
+  }
+
+  /** A name tag's text: the name, plus this round's points during results. */
+  tagText(p) {
+    const t = this.pointTags && performance.now() < this.pointTagsUntil ? this.pointTags[p.id] : null;
+    return t ? `${p.name} ${t}` : p.name;
+  }
+
+  /** Results: everyone's points ride above their head for a while. */
+  setPointTags(map, ms = 11500) {
+    this.pointTags = map;
+    this.pointTagsUntil = performance.now() + ms;
+    const paint = () => {
+      for (const [id, c] of this.cast) if (c.p) this.labels.setText(id, this.tagText(c.p));
+    };
+    paint();
+    clearTimeout(this.pointTagsT);
+    this.pointTagsT = setTimeout(() => {
+      this.pointTags = null;
+      paint();
+    }, ms);
   }
 }
 

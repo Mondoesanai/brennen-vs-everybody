@@ -51,6 +51,14 @@ export class Labels {
     it.lift = flags.lift || 0;
   }
 
+  setText(id, text) {
+    const it = this.items.get(id);
+    if (!it || it.text === text) return;
+    it.el.querySelector('.tag-name').textContent = text;
+    it.text = text;
+    it.w = 0;
+  }
+
   remove(id) {
     const it = this.items.get(id);
     if (it) {

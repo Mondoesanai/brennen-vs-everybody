@@ -521,7 +521,7 @@ try {
   await wait(800);
   await shot(host, 'join');
   await click(host, 'JOIN AS EVERYONE ELSE');
-  await host.page.getByLabel('Nickname').fill('Luke');
+  await host.page.getByLabel('Your first name').fill('Luke');
   await host.page.keyboard.press('Enter');
   await waitFor(host, 'lobby');
 
@@ -541,7 +541,7 @@ try {
     await c.page.goto(`${BASE}/r/${code}${FX}`);
     await wait(500);
     await click(c, 'JOIN AS EVERYONE ELSE');
-    await c.page.getByLabel('Nickname').fill(names[i]);
+    await c.page.getByLabel('Your first name').fill(names[i]);
     await click(c, "I'M IN");
     await waitFor(c, 'lobby');
   }

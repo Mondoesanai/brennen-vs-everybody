@@ -355,6 +355,12 @@ export class Room {
       this.finishMatch();
       return;
     }
+    // someone who joined mid-match plays from this game on
+    for (const p of this.players.values()) {
+      if (!p.waiting || !p.connected) continue;
+      p.waiting = false;
+      if (!m.roster.includes(p.id)) m.roster.push(p.id);
+    }
     m.deal = null;
     m.pairing = null;
     m.groups = null;

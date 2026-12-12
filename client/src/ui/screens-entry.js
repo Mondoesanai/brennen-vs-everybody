@@ -111,7 +111,7 @@ export function joinScreen(app) {
 
   let step = 'choose'; // choose | name
   let seat = 'guest';
-  const nameIn = h('input', { class: 'input', maxlength: '14', placeholder: 'Your nickname', 'aria-label': 'Nickname', autocomplete: 'nickname', autocapitalize: 'words', spellcheck: 'false', enterkeyhint: 'go' });
+  const nameIn = h('input', { class: 'input', maxlength: '14', placeholder: 'Your real first name', 'aria-label': 'Your first name', autocomplete: 'nickname', autocapitalize: 'words', spellcheck: 'false', enterkeyhint: 'go' });
   nameIn.value = app.draftName;
   nameIn.addEventListener('input', () => {
     app.draftName = nameIn.value;

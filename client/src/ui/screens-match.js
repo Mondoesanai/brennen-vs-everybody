@@ -164,7 +164,8 @@ export function howtoScreen(app) {
     builtFor = app.device;
     practice?.dispose?.();
     const hw = g.howto;
-    practice = practiceFor(g.id, app);
+    practice = null; // playtest Dec 12: the try-it boards confused people; the control demos teach instead
+    void practiceFor;
     // With no hands-on practice, the animated control demos teach instead.
     const demos = practice
       ? null
@@ -677,6 +678,7 @@ export function resultsScreen(app) {
     reactBar.classList.add('tv-floats'); // no buttons on the TV, but the room's reactions float up big
   }
   // the excuse sits right under his score, where he'll see it without scrolling
+  app.stage.setPointTags?.(Object.fromEntries(r.standings.filter((x) => x.delta).map((x) => [x.id, signed(x.delta)])));
   body.append(youCard, ...(excuse.childNodes.length ? [excuse] : []), gap, strip, reactBar, receipts, h('div', { class: 'results-cols' }, h('div', { class: 'panel results-panel' }, h('p', { class: 'eyebrow', text: 'This round' }), roundPanel), h('div', { class: 'panel results-panel' }, h('p', { class: 'eyebrow', text: 'Overall' }), board)), ...(hostNext ? [hostNext] : []));
 
   // stage acting from real results
@@ -1040,7 +1042,6 @@ export function boothScreen(app) {
             return bt;
           }),
         ),
-        h('div', { class: 'line-pick' }, ...b.lines.map((l, i) => h('button', { class: 'line-opt' + (i === line ? ' on' : ''), text: `“${l}”`, onclick: () => { line = i; paint(); } }))),
         btn(sel.length === 2 ? `PAIR ${app.name(sel[0]).toUpperCase()} + ${app.name(sel[1]).toUpperCase()}` : 'PICK TWO PEOPLE', { variant: 'gold', block: true, disabled: sel.length !== 2, onClick: () => { send({ t: 'producer', a: 'force', a1: sel[0], a2: sel[1], line }); sfx.cash(); } }),
       );
     }

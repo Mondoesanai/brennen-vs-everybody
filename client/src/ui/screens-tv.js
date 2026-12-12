@@ -151,7 +151,7 @@ export function tvHowtoScreen(app) {
       h('h1', { class: 'ht-verb tvm-verb display extrude', text: app.sub(t.verb) }),
       h('p', { class: 'tvm-sub', text: app.sub(t.phone) }),
       h('p', { class: 'ht-win tvm-win' }, icon('crown', 'ht-trophy'), app.sub(t.win)),
-      h('p', { class: 'eyebrow', text: 'Try it on your phone, then tap READY' }),
+      h('p', { class: 'eyebrow', text: 'Read it, then tap READY on your phone' }),
       ready,
     ),
   );
