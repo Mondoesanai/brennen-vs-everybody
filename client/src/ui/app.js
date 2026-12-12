@@ -191,6 +191,7 @@ export class App {
   onState(s) {
     const prev = this.s;
     this.s = s;
+    document.body.dataset.phase = s?.phase?.name || '';
     this.joined = true;
     this.joinPending = false;
     const phaseKey = `${s.match?.n || 0}:${s.match?.round ?? -1}:${s.phase.name}`;
@@ -288,7 +289,7 @@ export class App {
   // ───── the 3-2-1 job card ─────
   jobCard() {
     if (!this.jobEl) {
-      this.jobEl = h('div', { class: 'jobcard', role: 'status' }, h('p', { class: 'jc-eye', text: 'YOUR JOB' }), h('p', { class: 'jc-big display' }), h('p', { class: 'jc-small' }));
+      this.jobEl = h('div', { class: 'jobcard', role: 'status' }, h('p', { class: 'jc-eye', text: 'YOUR JOB' }), h('p', { class: 'jc-big display' }), h('p', { class: 'jc-small' }), h('p', { class: 'jc-team' }));
       document.body.appendChild(this.jobEl);
     }
     return this.jobEl;
@@ -309,6 +310,10 @@ export class App {
     const el = this.jobCard();
     setText(el.querySelector('.jc-big'), this.sub(j.big, { partner, watcher }));
     setText(el.querySelector('.jc-small'), this.sub(j.small || '', { partner, watcher }));
+    // say out loud who you're with (or against) this round
+    const gd = GAMES[gid];
+    const mates = (s.match.myGroup || []).filter((id) => id !== s.you).map((id) => this.name(id).toUpperCase());
+    setText(el.querySelector('.jc-team'), !gd?.pairing || !s.match.myGroup ? '' : !mates.length ? 'NO PARTNER THIS TIME. YOU’RE SOLO.' : gd.reveal ? `YOUR RIVAL: ${mates.join(' & ')}` : `YOUR TEAM: YOU + ${mates.join(' + ')}`);
     el.dataset.role = role;
     return true;
   }

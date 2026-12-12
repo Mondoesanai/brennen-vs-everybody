@@ -38,7 +38,7 @@ function tvBar(app) {
       const m = s.match;
       if (m && s.phase.name !== 'lobby') {
         const g = GAMES[m.game];
-        setText(round, g?.finale ? 'The final twist' : `Game ${m.round + 1} of ${m.order.length} · ${g?.short || ''}`);
+        setText(round, g?.finale ? 'THE FINALE' : `Game ${m.round + 1} of ${m.order.filter((id) => !GAMES[id]?.finale).length} · ${g?.short || ''}`);
         round.style.display = '';
       } else round.style.display = 'none';
     },
@@ -147,7 +147,7 @@ export function tvHowtoScreen(app) {
     h(
       'div',
       { class: 'tvm-card sheet', 'data-occlude': '' },
-      h('div', { class: 'ht-head' }, h('p', { class: 'ht-name', text: g.finale ? 'The final twist' : `Game ${s.match.round + 1} · ${g.title}` }), clock),
+      h('div', { class: 'ht-head' }, h('p', { class: 'ht-name', text: g.finale ? 'The finale' : `Game ${s.match.round + 1} of ${s.match.order.filter((id) => !GAMES[id]?.finale).length} · ${g.title}` }), clock),
       h('h1', { class: 'ht-verb tvm-verb display extrude', text: app.sub(t.verb) }),
       h('p', { class: 'tvm-sub', text: app.sub(t.phone) }),
       h('p', { class: 'ht-win tvm-win' }, icon('crown', 'ht-trophy'), app.sub(t.win)),
@@ -199,8 +199,14 @@ export function tvWaitScreen(app) {
         );
       } else if (ph === 'producer' || ph === 'offer') {
         setText(eyebrow, ph === 'producer' ? 'Secret deal' : 'Shhh');
-        setText(big, ph === 'producer' ? `WHO IS ${star} BRIBING?` : 'SOMEBODY JUST GOT PAID TO MESS UP.');
-        setText(small, ph === 'producer' ? 'He’s picking someone right now. Watch their face.' : 'Everybody’s phone says “private offer”. Only one is real.');
+        // a different line every round, so the break never feels like a rerun
+        const n = s.match?.round ?? 0;
+        const lines = ph === 'producer'
+          ? [[`WHO IS ${star} BRIBING?`, 'He’s picking someone right now. Watch their face.'], [`${star} IS SHOPPING FOR A TRAITOR.`, 'Somebody in this room is about to get paid. Watch the eyes.'], ['THE BRIBE BOOTH IS OPEN.', `${app.starName} is choosing who to pay off. Nobody look guilty.`], [`${star} HAS MONEY AND NO MORALS.`, 'He’s picking a target right now. Act natural. Everyone.']]
+          : [['SOMEBODY JUST GOT PAID TO MESS UP.', 'Every phone says “private offer”. Only one is real.'], ['ONE OF YOU IS LYING RIGHT NOW.', 'Every phone shows an offer. Only one has money in it.'], ['CHECK YOUR NEIGHBOR’S FACE.', 'One offer is real. The rest are decoys. Who’s sweating?'], ['SOMEBODY’S POCKETS JUST GOT HEAVIER.', 'All the phones look the same. One of them is a deal.']];
+        const [bigLine, smallLine] = lines[n % lines.length];
+        setText(big, bigLine);
+        setText(small, smallLine);
         if (extra.dataset.k !== ph) {
           extra.dataset.k = ph;
           const roster = (s.match?.roster || []).filter((id) => id !== s.starId);
@@ -238,7 +244,17 @@ export function tvPlayScreen(app) {
   const big = h('h1', { class: 'display tvm-big tvm-play-big' });
   const verb = h('p', { class: 'tvm-sub' });
   const clock = h('div', { class: 'tvm-bigclock display' });
-  const card = h('div', { class: 'tvm-play-card', 'data-occlude': '' }, big, verb, clock);
+  // who's with whom, read out on the big screen while phones count down
+  const teams = h('div', { class: 'tvm-teams' });
+  const groups = (app.s.match?.groups || []).filter((grp) => grp.length);
+  if (g?.pairing && groups.length) {
+    const rival = !!g.reveal;
+    teams.append(
+      h('p', { class: 'eyebrow', text: rival ? 'Tonight’s grudge matches' : 'The teams' }),
+      h('div', { class: 'tvm-teams-row' }, ...groups.map((grp) => h('div', { class: 'tvm-team' + (grp.includes(app.s.starId) ? ' star' : '') }, h('div', { class: 'tvm-team-faces' }, ...grp.map((id) => face(app, id, 52))), h('span', { text: grp.length === 1 ? `${app.name(grp[0])} (solo)` : grp.map((id) => app.name(id)).join(rival ? ' vs ' : ' + ') })))),
+    );
+  }
+  const card = h('div', { class: 'tvm-play-card', 'data-occlude': '' }, big, verb, teams, clock);
   // the live board: who's ahead right now, streamed by the game (see liveBoard)
   const lvTitle = h('p', { class: 'eyebrow' });
   const lvClock = h('span', { class: 'tvm-clock display' });
@@ -258,6 +274,7 @@ export function tvPlayScreen(app) {
       setText(verb, ph === 'countdown' ? app.sub(t.verb || '') : app.sub(t.win || ''));
       setText(clock, ph === 'play' ? clockText(app) : '');
       setText(lvClock, ph === 'play' ? clockText(app) : '');
+      teams.hidden = ph !== 'countdown' || !teams.childNodes.length;
     },
     onLive(d) {
       if (!d?.rows) return;

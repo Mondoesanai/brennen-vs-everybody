@@ -605,7 +605,7 @@ body.reduced .hurry span {
   .ht2 .ready-info {
     flex-wrap: nowrap;
     overflow: hidden;
-    justify-content: center;
+    justify-content: flex-start;
     white-space: nowrap;
     mask-image: linear-gradient(90deg, #000 85%, transparent);
   }
@@ -888,6 +888,8 @@ body.tvmode .final-body {
   gap: 14px;
   padding: var(--s4);
   text-align: center;
+  /* a soft dark pool behind the words, so the runners and their name tags don't read through */
+  background: radial-gradient(ellipse 130% 72% at 50% 56%, rgba(12, 6, 38, 0.86), rgba(12, 6, 38, 0.6) 58%, rgba(12, 6, 38, 0.12) 92%);
 }
 .reveal-vs .stamp {
   position: static;
@@ -1015,7 +1017,7 @@ body.reduced .confetti-bit {
   align-content: center;
   gap: var(--s3);
   padding: var(--s4);
-  background: radial-gradient(ellipse at 50% 45%, rgba(42, 24, 120, 0.84), rgba(12, 6, 38, 0.92));
+  background: radial-gradient(ellipse at 50% 45%, #2a1878, #0c0626 78%);
   transition: opacity 0.5s ease;
   cursor: pointer;
 }
@@ -1339,4 +1341,74 @@ body.tvmode .excuse-bubble .eb-txt {
 .tvl[hidden],
 .tvm-play-card[hidden] {
   display: none;
+}
+
+/* the star's bribe chip says what the dots are */
+.token-chip .tok-label {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  margin-right: 4px;
+}
+
+/* who's with whom: the job card's team pill and the TV's team row */
+.jc-team {
+  display: inline-block;
+  margin: 10px 0 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--cream);
+  font-weight: 900;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+}
+.jc-team:empty {
+  display: none;
+}
+.tvm-teams {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.tvm-teams[hidden] {
+  display: none;
+}
+.tvm-teams-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px 18px;
+}
+.tvm-team {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 14px;
+  border-radius: 18px;
+  background: rgba(255, 244, 224, 0.08);
+  font-weight: 800;
+  font-size: 18px;
+}
+.tvm-team.star {
+  box-shadow: inset 0 0 0 2px var(--gold);
+}
+.tvm-team-faces {
+  display: flex;
+}
+.tvm-team-faces .face + .face {
+  margin-left: -10px;
+}
+
+/* the TV can't be tapped from the couch */
+body.tvmode .award-skip {
+  display: none;
+}
+
+/* in the lobby the big sign owns the top of a wide screen: arrivals pop up from the bottom */
+@media (min-width: 900px) {
+  body[data-phase='lobby'] #toasts {
+    top: auto;
+    bottom: 40px;
+  }
 }

@@ -20,7 +20,7 @@ function lineupStrip(app) {
   const s = app.s;
   const plan = plannedLineup(s);
   const chips = plan ? plan.map((g) => h('span', { class: 'lu-chip' + (g === 'arena' ? ' arena' : ''), text: GAMES[g]?.short || g })) : [h('span', { class: 'lu-chip mix', text: '4 surprise games + Arena' })];
-  if (s.settings?.trust !== false) chips.push(h('span', { class: 'lu-chip twist', text: '+ Trust twist' }));
+  if (s.settings?.trust !== false) chips.push(h('span', { class: 'lu-chip twist', text: '+ Trust finale' }));
   return h(
     'div',
     { class: 'lineup' },

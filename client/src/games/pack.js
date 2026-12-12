@@ -715,7 +715,7 @@ export class PackClient {
           this.crewDo('surprised', 'surprised', 1200, m.by ? { [m.by]: ['smug', 'smug'] } : null);
         } else {
           sfx.honk();
-          this.toast(pickOne(JUNK_WORDS), `${this.itemName(def)} = 0 points`, 'meh');
+          this.toast(pickOne(JUNK_WORDS), `${this.itemName(def)} is worth nothing`, 'meh');
           this.floatAt(v.x, v.y - 20, '+0', 'meh');
           this.crewDo('surprised', 'surprised', 1100, m.by ? { [m.by]: ['guilty', 'guilty'] } : null);
         }
@@ -1183,13 +1183,9 @@ export class PackClient {
     const e = this.hud;
     if (!e || this.app.reduced) return;
     const [sx, sy] = this.screenAt(x, y, 0.8);
-    // several at once (the bag emptying) fan out instead of stacking
-    const now = performance.now();
-    const crowded = now - (this.lastFloat || 0) < 300;
-    this.lastFloat = now;
-    const jx = crowded ? (Math.random() - 0.5) * 70 : 0;
-    const jy = crowded ? (Math.random() - 0.5) * 30 : 0;
-    const el = h('span', { class: `pk-float display ${kind}`, text, style: { left: `${sx + jx}px`, top: `${sy + jy}px` } });
+    // one at a time: a new word replaces the last, so the screen never piles up
+    for (const old of e.floats.querySelectorAll('.pk-float')) old.remove();
+    const el = h('span', { class: `pk-float display ${kind}`, text, style: { left: `${sx}px`, top: `${sy}px` } });
     e.floats.appendChild(el);
     const kill = () => el.remove();
     el.addEventListener('animationend', kill);

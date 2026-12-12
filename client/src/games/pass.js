@@ -455,7 +455,7 @@ export class PassClient {
         if (!e) break;
         if (m.clean) {
           e.ch.squash(0.3);
-          this.floater(e, 'NICE CATCH', 'good');
+          this.floater(e, m.who === this.me ? 'YOURS! THROW IT!' : 'CAUGHT IT', 'good');
           if (m.who === this.me) sfx.pop();
         } else {
           e.ch.express('surprised', 0.8);

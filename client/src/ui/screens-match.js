@@ -18,7 +18,7 @@ const signed = (n) => (n < 0 ? `−${fmt(-n)}` : n > 0 ? `+${fmt(n)}` : '0');
 /** "3/5" for the games; the finale twist is labelled on its own. */
 function roundLabel(m) {
   const g = GAMES[m.game];
-  if (g?.finale) return 'Final twist';
+  if (g?.finale) return 'THE FINALE';
   const games = m.order.filter((id) => !GAMES[id]?.finale).length;
   return `${m.round + 1}/${games} · ${g?.short || ''}`;
 }
@@ -76,11 +76,14 @@ export function matchBar(app) {
       }
       const mine = m.totals[app.s.you] ?? 0;
       setText(score, `${fmt(mine)} pts`);
+      // nobody has scored yet: a rank or a gap would be noise
+      const started = m.roster.some((id) => (m.totals[id] ?? 0) !== 0);
+      gap.style.display = started ? '' : 'none';
       if (app.isStar) {
         const ahead = m.roster.filter((id) => (m.totals[id] ?? 0) > mine).length;
         setText(gap, ahead ? `${ahead} ahead of you` : 'Nobody ahead of you');
         tokens.style.display = '';
-        tokens.replaceChildren(...Array.from({ length: PRODUCER.startTokens }, (_, i) => h('span', { class: 'tok' + (i < m.tokens ? ' on' : '') })));
+        tokens.replaceChildren(h('span', { class: 'tok-label', text: `${m.tokens} BRIBE${m.tokens === 1 ? '' : 'S'}` }), ...Array.from({ length: PRODUCER.startTokens }, (_, i) => h('span', { class: 'tok' + (i < m.tokens ? ' on' : '') })));
       } else {
         const st = m.totals[app.s.starId] ?? 0;
         const d = mine - st;
@@ -162,7 +165,7 @@ export function howtoScreen(app) {
       : h('ul', { class: 'ctl-list' }, ...(isPc() ? hw.pc : hw.phone).slice(0, 3).map((c) => h('li', { class: 'ctl' }, demo(c.icon, c), h('span', { class: 'ctl-txt', text: app.sub(c.text) }))));
     const rules = h('details', { class: 'ht-more' }, h('summary', { text: 'Exact rules' }), h('p', {}, app.sub(hw.goal), ' ', app.sub(hw.penalty)), h('p', {}, app.sub(hw.scoring)));
     card.replaceChildren(
-      h('div', { class: 'ht-head' }, h('p', { class: 'ht-name', text: g.finale ? 'The final twist' : `Game ${app.s.match.round + 1} · ${g.title}` }), timer.el),
+      h('div', { class: 'ht-head' }, h('p', { class: 'ht-name', text: g.finale ? 'The finale' : `Game ${app.s.match.round + 1} of ${app.s.match.order.filter((id) => !GAMES[id]?.finale).length} · ${g.title}` }), timer.el),
       h('h1', { class: 'ht-verb display extrude', text: app.sub(t.verb) }),
       h('p', { class: 'ht-sub', text: app.sub(isPc() ? t.pc : t.phone) }),
       h('p', { class: 'ht-win' }, icon('crown', 'ht-trophy'), app.sub(t.win)),
@@ -189,7 +192,8 @@ export function howtoScreen(app) {
       readyBtn.querySelector('.face').lastChild.textContent = me?.ready ? 'READY!' : "I'M READY";
       readyInfo.replaceChildren(
         h('span', { text: `${ready} of ${roster.length} ready` }),
-        ...roster.filter((p) => !p.ready).slice(0, 5).map((p) => h('span', { class: 'mini', text: p.connected ? p.name : `${p.name} (away)` })),
+        ...roster.filter((p) => !p.ready).slice(0, 3).map((p) => h('span', { class: 'mini', text: p.connected ? p.name : `${p.name} (away)` })),
+        ...(roster.filter((p) => !p.ready).length > 3 ? [h('span', { class: 'mini', text: `+${roster.filter((p) => !p.ready).length - 3}` })] : []),
       );
       if (app.isHost && ready < roster.length && !hostSkip.isConnected) readyInfo.after(hostSkip);
     },
@@ -284,7 +288,7 @@ function pledgeBlock(app) {
   const paint = () => {
     const mine = app.s.pledges?.[app.s.you];
     wrap.replaceChildren(
-      h('p', { class: 'eyebrow', text: `Promise ${partners.map((id) => app.name(id)).join(' & ')} something` }),
+      h('p', { class: 'eyebrow', text: `Promise ${partners.map((id) => app.name(id)).join(' & ')} something (just for drama)` }),
       mine
         ? h('p', { class: 'pledge-done', text: `You said: “${mine}”` })
         : h(
@@ -338,7 +342,7 @@ export function producerScreen(app) {
         'div',
         { class: 'booth sheet' },
         h('div', { class: 'pick-head' }, h('div', {}, h('p', { class: 'eyebrow gold', text: 'SECRET · HIDE YOUR PHONE' }), h('h2', { class: 'h-m', text: 'Bribe someone to mess up?' })), timer.el),
-        h('div', { class: 'tokens-row' }, h('span', { class: 'muted', text: 'Bribes left' }), ...Array.from({ length: PRODUCER.startTokens }, (_, i) => h('span', { class: 'tok big' + (i < pv.tokens - pv.reserved ? ' on' : '') }))),
+        h('div', { class: 'tokens-row' }, h('span', { class: 'muted', text: `${pv.tokens - pv.reserved} bribe${pv.tokens - pv.reserved === 1 ? '' : 's'} left` }), ...Array.from({ length: PRODUCER.startTokens }, (_, i) => h('span', { class: 'tok big' + (i < pv.tokens - pv.reserved ? ' on' : '') }))),
         h(
           'div',
           { class: 'deal-card' },
@@ -630,6 +634,22 @@ export function resultsScreen(app) {
   pts.textContent = signed(0);
   const t0 = pre + (app.reduced || !stamp ? 0 : STAMP_MS);
   setTimeout(() => countUp(pts, mine.total, app.reduced ? 0 : 900, signed), t0);
+  // nobody can scroll a TV: once the stamp is gone, glide down to the standings
+  if (app.tv) {
+    setTimeout(() => {
+      const max = body.scrollHeight - body.clientHeight;
+      if (max <= 4 || !body.isConnected) return;
+      const start = performance.now();
+      const dur = Math.min(3500, 1200 + max * 6);
+      const step = (now) => {
+        if (!body.isConnected) return;
+        const k = Math.min(1, (now - start) / dur);
+        body.scrollTop = max * (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
+        if (k < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }, t0 + 1800);
+  }
   if (r.deal?.status === 'paid' && r.deal.recipientId === s.you) setTimeout(() => sfx.cash(), t0 + 1100);
   // dead last gets the trombone, on their own phone and on the big screen
   const lastIds = r.game !== 'trust' && r.rows.length > 2 ? r.rows.filter((x) => x.rank === lastRank && x.valid).flatMap((x) => x.ids) : [];
@@ -953,7 +973,7 @@ export function finalScreen(app) {
   const top = h('header', { class: 'topbar' }, h('span', { class: 'chip', text: `Match ${s.match.n} · final` }), h('div', { class: 'topbar-r' }, gearButton(app), muteButton()));
   const hero = h('div', { class: 'final-hero', 'data-topbar': '' }, h('p', { class: 'eyebrow', text: 'Winner' }), h('h1', { class: 'h-xl extrude', text: app.name(winner.id).toUpperCase() }), h('p', { class: 'final-pts display', text: `${fmt(winner.total)} points` }));
   const aboveTxt = above.length ? `Finished above ${app.starName}: ${above.map((x) => app.name(x.id)).join(', ')}` : `Nobody finished above ${app.starName}.`;
-  const board = h('ol', { class: 'board final-board' }, ...st.map((x, i) => h('li', { class: 'b-row' + (x.id === s.you ? ' me' : '') + (x.id === s.starId ? ' star' : '') }, h('span', { class: 'b-rank', text: String(i + 1) }), face(app, x.id, 30), h('span', { class: 'b-name', text: app.name(x.id) }), h('span', {}), h('span', { class: 'b-delta', text: x.id !== s.starId && x.total > starTotal ? `beat ${app.starName}` : '' }), h('span', { class: 'b-total', text: fmt(x.total) }))));
+  const board = h('ol', { class: 'board final-board' }, ...st.map((x, i) => h('li', { class: 'b-row' + (x.id === s.you ? ' me' : '') + (x.id === s.starId ? ' star' : '') }, h('span', { class: 'b-rank', text: String(i + 1) }), face(app, x.id, 30), h('span', { class: 'b-name', text: app.name(x.id) }), h('span', {}), h('span', { class: 'b-delta' }), h('span', { class: 'b-total', text: fmt(x.total) }))));
   const actions = h('div', { class: 'final-actions' });
   if (app.isHost) actions.append(btn('REMATCH', { variant: 'lime', big: true, block: true, icon: icon('replay'), onClick: () => send({ t: 'host', a: 'rematch' }) }), btn('BACK TO LOBBY', { variant: 'ink', block: true, onClick: () => send({ t: 'host', a: 'lobby' }) }));
   else actions.append(h('p', { class: 'cta-wait' }, h('span', { class: 'dots' }), 'Waiting for the host to call a rematch'));

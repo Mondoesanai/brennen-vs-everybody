@@ -11,10 +11,10 @@ export const TEACH = {
   race: {
     verb: 'TAP TO RUN!',
     phone: 'Tap the big red button to run. Hit JUMP and DUCK in time.',
-    pc: 'Mash SPACE. ↑ jump · ↓ duck.',
+    pc: 'Mash SPACE to run. W or ↑ jumps, S or ↓ ducks.',
     win: 'First to the finish wins.',
     jobs: {
-      all: { big: 'TAP TAP TAP!', phone: 'JUMP and DUCK buttons on the sides', pc: 'SPACE run · ↑ jump · ↓ duck' },
+      all: { big: 'TAP TAP TAP!', phone: 'JUMP and DUCK buttons on the sides', pc: 'SPACE run · W/↑ jump · S/↓ duck' },
     },
   },
   signal: {
@@ -33,7 +33,7 @@ export const TEACH = {
     verb: 'STEER TOGETHER',
     phone: 'One of you steers ← →. The other steers ↑ ↓. Talk!',
     pc: 'One of you steers ← →. The other steers ↑ ↓. Talk!',
-    win: 'Get the ball to the flag first.',
+    win: 'Get the ball to the flag first. Fall in a hole: back to the last checkpoint.',
     jobs: {
       x: { big: 'YOU STEER ← →', phone: '{partner} does ↑ ↓. Talk!', pc: 'A / D or ← →. {partner} does ↑ ↓.' },
       y: { big: 'YOU STEER ↑ ↓', phone: '{partner} does ← →. Talk!', pc: 'W / S or ↑ ↓. {partner} does ← →.' },
@@ -45,7 +45,7 @@ export const TEACH = {
     verb: 'PACK THE BAG!',
     phone: 'Drag the green-tag stuff into the suitcase. Don’t let it fall out the sides!',
     pc: 'Click and drag the green-tag stuff into the suitcase. Don’t let it fall out the sides!',
-    win: 'Most points in the bag wins.',
+    win: 'Most points in the bag wins. Anything out a side hole: −60.',
     jobs: {
       captain: { big: 'YOU TILT THE ROOM!', phone: 'Hold ◀ ▶ to tilt. Keep packing too!', pc: 'Hold Q / E to tilt. R levels it.' },
       all: { big: 'PACK THE BAG!', phone: 'Drag green-tag stuff into the suitcase', pc: 'Click + drag green-tag stuff into the suitcase' },
@@ -62,10 +62,10 @@ export const TEACH = {
     },
   },
   pass: {
-    verb: 'DON’T HOLD THE BOMB',
-    phone: 'It lands on you? Tap a name to throw it away. Fast!',
+    verb: 'DON’T HOLD THE PROBLEM',
+    phone: 'It lands on you? Tap a name to throw it away before it bursts!',
     pc: 'It lands on you? Click a name (or press its number) to throw it away.',
-    win: 'Fewest blow-ups wins.',
+    win: 'Fewest bursts wins.',
     jobs: {
       all: { big: 'THROW IT AWAY!', phone: 'Tap a name, fast', pc: 'Click a name or press its number' },
     },
@@ -85,18 +85,18 @@ export const TEACH = {
     verb: 'KEEP IT LEVEL',
     phone: 'Drag bags to balance the elevator. Level = going up!',
     pc: 'Drag bags to balance the elevator. Level = going up!',
-    win: 'Highest floor wins.',
+    win: 'Highest floor wins. The gold suitcase in YOUR corner: +300.',
     jobs: {
       all: { big: 'BALANCE IT!', phone: 'Drag bags to the high side', pc: 'Drag bags to the high side' },
     },
   },
   stack: {
     verb: 'STACK IT TALL',
-    phone: 'Drag props onto the box. ↺ ↻ turns them. Shh, you have a secret goal.',
-    pc: 'Drag props onto the box. Q / E turns them. Shh, you have a secret goal.',
-    win: 'Tallest tower wins. Your secret goal pays extra.',
+    phone: 'Drag props onto the box. ↺ ↻ turns them. Shh, you have a secret alibi.',
+    pc: 'Drag props onto the box. Q / E turns them. Shh, you have a secret alibi.',
+    win: 'Tallest tower wins. Your secret alibi pays extra.',
     jobs: {
-      all: { big: 'BUILD IT UP!', phone: 'Check your secret goal', pc: 'Check your secret goal' },
+      all: { big: 'BUILD IT UP!', phone: 'Check your secret alibi', pc: 'Check your secret alibi' },
     },
   },
   trust: {

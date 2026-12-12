@@ -452,7 +452,7 @@ export class ElevatorClient {
       ceil.add(pivot);
       return { pivot, side, open: 0 };
     });
-    ceil.add(mesh(G.plane(2.6, 0.36), new THREE.MeshBasicMaterial({ map: labelTex('▼ BAGGAGE HATCH ▼', '#FFF4E0', '#1B1147', 512, 72, 44), transparent: true, toneMapped: false }), { y: 0.25, z: DEPTH / 2 + 0.72 }));
+    ceil.add(mesh(G.plane(2.6, 0.36), new THREE.MeshBasicMaterial({ map: labelTex('BAGGAGE HATCH', '#FFF4E0', '#1B1147', 512, 72, 44), transparent: true, toneMapped: false }), { y: 0.25, z: DEPTH / 2 + 0.72 }));
     ceil.position.y = hh;
     sc.add(ceil);
     // the piston
