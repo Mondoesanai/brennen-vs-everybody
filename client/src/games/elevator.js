@@ -736,7 +736,7 @@ export class ElevatorClient {
         crowd.ooh({ gap: 2.5 });
         haptic([30, 40, 30]);
         const gold = v?.def.golden;
-        this.toast(gold ? 'THE GOLDEN SUITCASE!' : 'DOWN THE SHAFT', gold ? `Gone. −${ELEV.lostFloors} floor` : `${v ? v.def.name : 'A bag'} is gone · −${ELEV.lostFloors} floor`, 'bad');
+        this.toast(gold ? 'THE GOLDEN SUITCASE!' : 'DOWN THE SHAFT', gold ? `Gone. −${ELEV.lostFloors} floor` : `${v ? (v.def.kind === 'carrier' ? 'Cat carrier (empty, relax)' : v.def.name) : 'A bag'} is gone · −${ELEV.lostFloors} floor`, 'bad');
         // whoever let go of it last glances away; everyone else stares
         this.react((id) => (id === m.last ? 'guilty' : 'surprised'), 1.3);
         break;

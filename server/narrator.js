@@ -30,7 +30,7 @@ export function introLine(room, gid) {
       `There's a pit. It's very funny. For everyone watching.`,
     ],
     pack: [
-      `It's a camping trip. ${star} packed his feelings. Leave room.`,
+      `It's a camping trip. ${star} packed their feelings. Leave room.`,
       `Fill the suitcase. Do not let ${star} sit on it.`,
       `Pack smart. One wrong sock and it's over.`,
     ],
@@ -42,10 +42,10 @@ export function introLine(room, gid) {
     trust: [
       `One last thing. ${star} has to trust somebody. Yikes.`,
       `The Trust Account is open. Friendship now has a price tag.`,
-      `${star} picks a partner. That partner picks: help him, or rob him.`,
+      `${star} picks a partner. That partner picks: help ${star}, or rob ${star}.`,
     ],
     pass: [
-      `It's going to pop. Make sure it's on somebody else's phone.`,
+      `It's going to pop. Aim it at ${star}.`,
       `Pass it fast. Do not be the one holding it. Please.`,
       `Hot potato, but the potato has a grudge.`,
     ],
@@ -102,7 +102,7 @@ export function buildReceipts(room, { gid, res, ranked, dealOutcome, dealEvidenc
     } else if (dealOutcome.status === 'rejected') {
       add(70, [rec], pick([`${name(rec)} was offered ${fmtPoints(dealOutcome.reward)} points to betray ${name(partner)}. ${name(rec)} said no.`, `${name(rec)} turned down ${fmtPoints(dealOutcome.reward)} points. Loyal. Suspiciously loyal.`], seed), 'loyal');
     } else if (dealOutcome.status === 'unfulfilled') {
-      add(65, [rec], `${name(rec)} accepted a secret deal. The deal did not happen. Nobody gets paid.`, 'info');
+      add(65, [rec], `${name(rec)} took the secret deal, then forgot to do it. Nobody gets paid. ${star} wants a refund.`, 'info');
     }
   }
 
@@ -170,7 +170,7 @@ export function buildReceipts(room, { gid, res, ranked, dealOutcome, dealEvidenc
   }
   if (gid === 'arena') {
     if (hl.defeated) add(90, [hl.finalHit].filter(Boolean), hl.finalHit ? `${name(hl.finalHit)} landed the final hit. ${star} has been defeated.` : `${star} has been defeated.`, 'praise');
-    else add(80, [room.starId], `${star} survived the arena. Everyone else will be thinking about this.`, 'roast');
+    else add(80, [room.starId], `${star} survived the arena. Everybody is reviewing the tape.`, 'roast');
     if (hl.items?.length >= 2) {
       const [a, b] = hl.items;
       add(52, [a.id, b.id], `${name(a.id)} brought ${a.article}. ${name(b.id)} has arrived with ${b.article}.`);

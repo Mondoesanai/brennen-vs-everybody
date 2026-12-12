@@ -204,7 +204,7 @@ export function tvWaitScreen(app) {
         // a different line every round, so the break never feels like a rerun
         const n = s.match?.round ?? 0;
         const lines = ph === 'producer'
-          ? [[`WHO IS ${star} BRIBING?`, 'He’s picking someone right now. Watch their face.'], [`${star} IS SHOPPING FOR A TRAITOR.`, 'Somebody in this room is about to get paid. Watch the eyes.'], ['THE BRIBE BOOTH IS OPEN.', `${app.starName} is choosing who to pay off. Nobody look guilty.`], [`${star} HAS MONEY AND NO MORALS.`, 'He’s picking a target right now. Act natural. Everyone.']]
+          ? [[`WHO IS ${star} BRIBING?`, `${app.starName} is picking someone right now. Watch their face.`], [`${star} IS SHOPPING FOR A TRAITOR.`, 'Somebody in this room is about to get paid. Watch the eyes.'], ['THE BRIBE BOOTH IS OPEN.', `${app.starName} is choosing who to pay off. Nobody look guilty.`], [`${star} HAS MONEY AND NO MORALS.`, 'He’s picking a target right now. Act natural. Everyone.']]
           : [['SOMEBODY JUST GOT PAID TO MESS UP.', 'Every phone says “private offer”. Only one is real.'], ['ONE OF YOU IS LYING RIGHT NOW.', 'Every phone shows an offer. Only one has money in it.'], ['CHECK YOUR NEIGHBOR’S FACE.', 'One offer is real. The rest are decoys. Who’s sweating?'], ['SOMEBODY’S POCKETS JUST GOT HEAVIER.', 'All the phones look the same. One of them is a deal.']];
         const [bigLine, smallLine] = lines[n % lines.length];
         setText(big, bigLine);

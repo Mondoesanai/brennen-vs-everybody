@@ -86,7 +86,7 @@ export function matchBar(app) {
       if (app.isStar) {
         const ahead = m.roster.filter((id) => (m.totals[id] ?? 0) > mine).length;
         setText(gap, `${ordinal(ahead + 1)} of ${m.roster.length}`);
-        tokens.style.display = '';
+        tokens.style.display = m.tokens > 0 ? '' : 'none';
         tokens.replaceChildren(h('span', { class: 'tok-label', text: `${m.tokens} BRIBE${m.tokens === 1 ? '' : 'S'}` }), ...Array.from({ length: PRODUCER.startTokens }, (_, i) => h('span', { class: 'tok' + (i < m.tokens ? ' on' : '') })));
       } else {
         const st = m.totals[app.s.starId] ?? 0;
@@ -586,27 +586,37 @@ export function resultsScreen(app) {
     const ahead = r.standings.filter((x) => x.total > myTotal).length;
     // he just won this round: say so before the overall bad news
     const wonRound = r.rows.some((x) => x.rank === 1 && x.ids.includes(s.you));
-    gapText = ahead && wonRound
-      ? rot([`YOU WON THIS ONE. ${ahead} STILL AHEAD OVERALL.`, `ROUND WON. ${ahead === 1 ? 'ONE TRAITOR' : `${ahead} TRAITORS`} STILL AHEAD.`, `NICE. NOW CATCH THE OTHER ${ahead === 1 ? 'ONE' : ahead}.`])
+    // name names: who is on top (or right behind him), and by how much
+    const rivals = r.standings.filter((x) => x.id !== s.you).sort((a, b) => b.total - a.total);
+    const L = rivals[0] ? app.name(rivals[0].id).toUpperCase() : '';
+    const g = rivals[0] ? fmt(Math.abs(rivals[0].total - myTotal)) : '';
+    const nextId = s.match?.order?.[(s.match?.round ?? 0) + 1];
+    const finaleNext = Boolean(nextId && GAMES[nextId]?.finale);
+    gapText = ahead && finaleNext
+      ? `ONE GAME LEFT. ${L} LEADS BY ${g}. THINK.`
+      : ahead && wonRound
+      ? rot([`ROUND WON. ${L} STILL UP ${g}. RUDE.`, `YOU WON THIS ONE. ${L} STILL LEADS BY ${g}.`, `NICE. NOW CATCH ${L}. ${g} TO GO.`])
       : ahead
       ? rot([
-          `${ahead} ${ahead === 1 ? 'PERSON IS' : 'PEOPLE ARE'} AHEAD OF YOU. UNACCEPTABLE.`,
-          `${ahead} ${ahead === 1 ? 'TRAITOR' : 'TRAITORS'} AHEAD OF YOU.`,
-          `${ahead === 1 ? 'SOMEONE IS' : `${ahead} PEOPLE ARE`} BEATING YOU. IT’S YOUR SHOW. ACT LIKE IT.`,
-          `YOU’RE #${ahead + 1}. ON YOUR OWN SHOW.`,
-          `${ahead} AHEAD OF YOU. THE CROWN IS SLIPPING.`,
-          `${ahead} AHEAD OF YOU. BRIBE HARDER.`,
+          `${L} LEADS BY ${g}. UNACCEPTABLE.`,
+          `${L} IS ${g} AHEAD. ON YOUR SHOW.`,
+          `YOU’RE #${ahead + 1}. ${L} IS WAVING AT YOU.`,
+          `${g} BEHIND ${L}. BRIBE HARDER.`,
+          `${L} IS BEATING YOU BY ${g}. THE CROWN IS SLIPPING.`,
+          `${L} IS UP ${g}. IT’S YOUR SHOW. ACT LIKE IT.`,
         ])
-      : rot(['NOBODY HAS PASSED YOU. THEY’RE WHISPERING.', 'STILL ON TOP. DON’T GET COMFY.', 'UNDEFEATED. FOR NOW.', 'STILL #1. THE PEOPLE ARE UPSET.', 'TOP OF THE BOARD. ACT HUMBLE. (YOU CAN’T.)']);
+      : rivals[0] && rivals[0].total < myTotal
+      ? rot([`STILL #1. ${L} IS ${g} BEHIND YOU.`, `NOBODY HAS PASSED YOU. ${L} IS ${g} BACK. WHISPERING.`, `UNDEFEATED. FOR NOW. ${L} IS ${g} BACK.`, `TOP OF THE BOARD BY ${g}. ACT HUMBLE. (YOU CAN’T.)`])
+      : rot(['STILL ON TOP. DON’T GET COMFY.', 'UNDEFEATED. FOR NOW.', 'STILL #1. THE PEOPLE ARE UPSET.']);
   } else {
     const d = myTotal - starTotal;
     gapText =
       d < 0
         ? r.rows.some((x) => x.rank === 1 && x.ids.includes(s.you))
           ? rot([`YOU WON THE ROUND. STILL ${fmt(-d)} BEHIND ${STAR}. RUDE.`, `ROUND WON. ${STAR} STILL LEADS BY ${fmt(-d)}. KEEP GOING.`])
-          : rot([`${fmt(-d)} BEHIND ${STAR}. HE’S DOING A LITTLE DANCE.`, `${fmt(-d)} BEHIND ${STAR}. EMBARRASSING.`, `${STAR} IS ${fmt(-d)} AHEAD. DO SOMETHING.`, `${fmt(-d)} BEHIND ${STAR}. HE’S TELLING EVERYONE.`, `${fmt(-d)} POINTS FROM GLORY.`])
+          : rot([`${fmt(-d)} BEHIND ${STAR}. CUE THE VICTORY DANCE.`, `${fmt(-d)} BEHIND ${STAR}. EMBARRASSING.`, `${STAR} IS ${fmt(-d)} AHEAD. DO SOMETHING.`, `${fmt(-d)} BEHIND ${STAR}. THEY’RE TELLING EVERYONE.`, `${fmt(-d)} POINTS FROM GLORY.`])
         : d > 0
-          ? rot([`${fmt(d)} AHEAD OF ${STAR}. SCREENSHOT THIS.`, `${fmt(d)} AHEAD OF ${STAR}. HE’S NOT OK.`, `YOU’RE BEATING ${STAR} BY ${fmt(d)}. ICONIC.`, `${fmt(d)} AHEAD OF ${STAR}. FRAME IT.`, `${fmt(d)} AHEAD OF ${STAR}. TELL YOUR GRANDKIDS.`, `${fmt(d)} AHEAD OF ${STAR}. PUT IT ON A MUG.`])
+          ? rot([`${fmt(d)} AHEAD OF ${STAR}. SCREENSHOT THIS.`, `${fmt(d)} AHEAD OF ${STAR}. SOMEBODY CHECK ON THEM.`, `YOU’RE BEATING ${STAR} BY ${fmt(d)}. ICONIC.`, `${fmt(d)} AHEAD OF ${STAR}. FRAME IT.`, `${fmt(d)} AHEAD OF ${STAR}. TELL YOUR GRANDKIDS.`, `${fmt(d)} AHEAD OF ${STAR}. PUT IT ON A MUG.`])
           : rot([`TIED WITH ${STAR}. GROSS.`, `DEAD EVEN WITH ${STAR}. AWKWARD.`]);
   }
   const gap = h('div', { class: 'gap-banner display' + (!app.isStar && myTotal > starTotal ? ' good' : ''), text: gapText });
@@ -777,14 +787,15 @@ function winnerStamp(app, r, delay = 0) {
   const starLost = r.game !== 'trust' && mood !== 'tie' && starPlayed && !ids.includes(s.starId);
   const S = app.starName.toUpperCase();
   const rnd = s.match?.round || 0;
-  const lossLine = app.isStar ? ['YOU LOST. ON YOUR OWN SHOW.', 'YOUR SHOW. THEIR WIN.', 'THE CROWD IS… THRILLED, ACTUALLY.'][rnd % 3] : [`${S} LOST. THE CROWD GOES WILD.`, `${S} HAS LEFT THE CHAT.`, `SOMEBODY CHECK ON ${S}.`, `${S} WILL BE TALKING TO THE PRODUCERS.`][rnd % 4];
+  const lossLine = app.isStar ? ['YOU LOST. ON YOUR OWN SHOW.', 'YOUR SHOW. THEIR WIN.', 'THE CROWD IS… THRILLED, ACTUALLY.', 'THEY’RE CHEERING. NOT FOR YOU.', 'DEMAND A RECOUNT.', 'THAT ONE’S GOING IN THE BLOOPER REEL.'][rnd % 6] : [`${S} LOST. THE CROWD GOES WILD.`, `${S} HAS LEFT THE CHAT.`, `SOMEBODY CHECK ON ${S}.`, `${S} WILL BE TALKING TO THE PRODUCERS.`, `${S} IS ALREADY ASKING FOR A REMATCH.`, `${S} LOST. NOBODY IS SAD.`][rnd % 6];
+  const starWinLine = r.game === 'arena' ? 'YOU SURVIVED EVERYBODY. THEY’RE FURIOUS.' : ['THEY’RE BOOING. TAKE A BOW.', 'THE CROWD HATES THIS. PERFECT.', 'YOUR SHOW. YOUR WIN. THEIR PROBLEM.', 'SAY SOMETHING HUMBLE. (DON’T.)', 'EVERYBODY LOST TO YOU. AGAIN.', 'SOMEBODY IS TYPING AN APPEAL.'][rnd % 6];
   const contenders = r.game === 'trust' ? [] : r.rows.filter((x) => x.valid).flatMap((x) => x.ids).slice(0, 6);
   const big = h(
     'div',
     { class: 'ws-big display' },
     h('div', { class: 'ws-faces' }, ...ids.slice(0, 4).map((id) => face(app, id, 64, mood === 'steal' ? 'smug' : 'joy'))),
     h('div', { class: 'ws-line', text: line }),
-    starWon ? h('div', { class: 'ws-boo', text: app.isStar ? 'THEY’RE BOOING. TAKE A BOW.' : ['BOOOOO! (lovingly)', 'THE JUDGES HAVE BEEN BRIBED.', 'THIS IS GOING TO BE UNBEARABLE.', 'NOBODY CLAP. NOBODY.'][rnd % 4] }) : starLost ? h('div', { class: 'ws-boo', text: lossLine }) : null,
+    starWon ? h('div', { class: 'ws-boo', text: app.isStar ? starWinLine : ['BOOOOO! (lovingly)', 'THE JUDGES HAVE BEEN BRIBED.', 'THIS IS GOING TO BE UNBEARABLE.', 'NOBODY CLAP. NOBODY.'][rnd % 4] }) : starLost ? h('div', { class: 'ws-boo', text: lossLine }) : null,
   );
   // the drumroll has something to look at: every contender's face, flickering
   const sweep = contenders.length > 1 ? h('div', { class: 'ws-sweep' }, ...contenders.map((id, i) => {
@@ -846,8 +857,8 @@ function receiptStamp(app, r) {
       { class: 'ws-big display' },
       h('div', { class: 'rs-tag', text: 'RECEIPT' }),
       h('div', { class: 'ws-faces' }, face(app, d.recipientId, 72, 'guilty')),
-      h('div', { class: 'ws-line', text: me ? 'YOU TOOK THE BRIBE!' : `${name} TOOK THE BRIBE!` }),
-      h('div', { class: 'rs-amt', text: `+${fmt(d.reward)} BRIBE MONEY` }),
+      h('div', { class: 'ws-line', text: me ? 'YOU TOOK THE BRIBE!' : app.isStar ? 'YOUR BRIBE WORKED.' : `${name} TOOK THE BRIBE!` }),
+      h('div', { class: 'rs-amt', text: app.isStar && !me ? `${name} THREW IT. +${fmt(d.reward)} TO THEM.` : `+${fmt(d.reward)} BRIBE MONEY` }),
       ...lines.slice(0, 2).map((t) => h('p', { class: 'rs-line', text: t })),
     ),
   );
@@ -1060,7 +1071,7 @@ export function finalScreen(app) {
   const actions = h('div', { class: 'final-actions' });
   if (app.isHost) actions.append(btn('REMATCH', { variant: 'lime', big: true, block: true, icon: icon('replay'), onClick: () => send({ t: 'host', a: 'rematch' }) }), btn('BACK TO LOBBY', { variant: 'ink', block: true, onClick: () => send({ t: 'host', a: 'lobby' }) }));
   else actions.append(h('p', { class: 'cta-wait' }, h('span', { class: 'dots' }), 'Waiting for the host to call a rematch'));
-  el.append(top, h('div', { class: 'final-body' }, hero, h('div', { class: 'panel final-panel', 'data-occlude': '' }, margin > 0 && margin <= 100 ? h('p', { class: 'final-margin panel-margin display', text: `${app.name(winner.id).toUpperCase()} BY ${fmt(margin)}. PHOTO FINISH.` }) : null, h('p', { class: 'above', text: aboveTxt }), board, actions)));
+  el.append(top, h('div', { class: 'final-body' }, hero, h('div', { class: 'panel final-panel', 'data-occlude': '' }, margin > 0 && margin <= 100 ? h('p', { class: 'final-margin panel-margin display', text: `${app.name(winner.id).toUpperCase()} BY ${fmt(margin)}. PHOTO FINISH.` }) : null, s.kind === 'gift' && app.isStar ? h('p', { class: 'final-xmas display', text: `MERRY CHRISTMAS, ${app.starName.toUpperCase()}. THE SHOW IS YOURS NOW. PLAY IT WITH EVERYBODY.` }) : null, h('p', { class: 'above', text: aboveTxt }), board, actions)));
   // podium acting
   app.stage.setGroups(null);
   st.forEach((x, i) => app.stage.act(x.id, i === 0 ? 'victory' : i === st.length - 1 ? 'defeat' : x.total > starTotal ? 'cheer' : 'idle'));
@@ -1103,13 +1114,13 @@ const AWARD_COPY = {
   loyal: { title: () => 'TOO LOYAL TO FUNCTION', line: (S) => `Could have robbed ${S}. Didn’t. Suspicious.`, look: 'joy', sound: () => (crowd.aww(), crowd.applause()) },
   puppet: { title: (S) => `${S}’S PUPPET`, line: (S, a) => (a.n > 1 ? `Took ${S}’s bribe ${a.n} times. Has no shame.` : `Took ${S}’s bribe. Did the thing. No regrets.`), look: 'guilty', sound: () => (sfx.cash(), crowd.laugh()) },
   incorruptible: { title: () => 'INCORRUPTIBLE', line: (S) => `Turned down ${S}’s money. Who raised you?`, look: 'determined', sound: () => (crowd.ooh(), crowd.applause()) },
-  nemesis: { title: (S) => `${S}’S NEMESIS`, line: (S, a) => `Beat ${S} in ${a.n} of ${a.of} games. He will remember this.`, look: 'smug', sound: () => crowd.ooh() },
+  nemesis: { title: (S) => `${S}’S NEMESIS`, line: (S, a) => `Beat ${S} in ${a.n} of ${a.of} games. ${S} will remember this.`, look: 'smug', sound: () => crowd.ooh() },
   shark: { title: () => 'MOST DANGEROUS PERSON HERE', line: (S, a) => `Won ${a.n} games. Do not turn your back.`, look: 'determined', sound: () => crowd.applause() },
   comeback: { title: () => 'COMEBACK KID', line: (S, a) => `Jumped ${a.n} places in one game. Nobody saw it coming.`, look: 'joy', sound: () => crowd.cheer() },
   last: { title: () => 'PARTICIPATION TROPHY', line: () => 'Dead last. Brought the vibes, though.', look: 'sad', sound: () => (crowd.sad(), crowd.laugh()) },
-  star_won: { title: (S) => `${S}: CHAMPION (UNDER REVIEW)`, line: () => 'Everybody vs. him. He won anyway. Merry Christmas, we guess.', look: 'smug', sound: () => (crowd.boo(), crowd.applause(true)) },
-  star_last: { title: (S) => `${S}: THE PEOPLE’S CHAMPION`, line: () => 'Came dead last on his own show. Honestly iconic.', look: 'hurt', sound: () => (crowd.laugh(), crowd.applause(true)) },
-  star_mid: { title: (S) => `${S}: THE MAIN CHARACTER`, line: (S, a) => `Everybody vs. him, and he still finished #${a.n}.`, look: 'happy', sound: () => crowd.applause(true) },
+  star_won: { title: (S) => `${S}: CHAMPION (UNDER REVIEW)`, line: (S) => `Everybody vs. ${S}. ${S} won anyway. Merry Christmas, we guess.`, look: 'smug', sound: () => (crowd.boo(), crowd.applause(true)) },
+  star_last: { title: (S) => `${S}: THE PEOPLE’S CHAMPION`, line: () => 'Came dead last on their own show. Honestly iconic.', look: 'hurt', sound: () => (crowd.laugh(), crowd.applause(true)) },
+  star_mid: { title: (S) => `${S}: THE MAIN CHARACTER`, line: (S, a) => `Everybody vs. ${S}, and ${S} still finished #${a.n}.`, look: 'happy', sound: () => crowd.applause(true) },
 };
 const AWARD_MS = 3000;
 

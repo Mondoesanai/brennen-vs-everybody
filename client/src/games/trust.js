@@ -669,7 +669,7 @@ export class TrustClient {
     // The evidence line goes up on the big screen; phones already show it in
     // the sheet, so their stage stays clear. The partner gets the job instead.
     const sub = id === this.me ? 'Help or steal? Decide below.' : this.app.device === 'pc' ? fact || '' : '';
-    this.banner(by === 'clock' ? `THE CLOCK PICKED ${name}!` : `${this.app.starName.toUpperCase()} PICKED ${name}!`, sub, id === this.me ? 'hot' : 'gold', 2800);
+    this.banner(by === 'clock' ? `THE CLOCK PICKED ${name}!` : this.me === this.starId ? `YOU PICKED ${name}. BOLD.` : `${this.app.starName.toUpperCase()} PICKED ${name}!`, sub, id === this.me ? 'hot' : 'gold', 2800);
     this.fact = fact || this.fact;
     this.renderSheet(true);
   }

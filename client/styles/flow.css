@@ -605,6 +605,14 @@ body.reduced .ws-sweep .face {
   color: var(--gold);
   letter-spacing: 0.03em;
 }
+.final-xmas {
+  justify-self: center;
+  margin: 0;
+  text-align: center;
+  color: var(--coral);
+  font-size: clamp(15px, 4vw, 22px);
+  letter-spacing: 0.03em;
+}
 .ws-boo {
   font-size: clamp(16px, 4.4vw, 24px);
   letter-spacing: 0.04em;

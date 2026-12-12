@@ -112,6 +112,12 @@ export const TEACH = {
     phone: '{star} picks one friend. Both choose in secret.',
     pc: '{star} picks one friend. Both choose in secret.',
     win: 'Not picked? Guess if they steal. Right = +100.',
+    star: {
+      verb: 'WHO DO YOU TRUST?',
+      phone: 'Pick one friend. They secretly help you… or rob you.',
+      pc: 'Pick one friend. They secretly help you… or rob you.',
+      win: 'Trust pays big… unless they steal. Protect plays it safe.',
+    },
     jobs: {
       star: { big: 'PICK WHO YOU TRUST', phone: 'Then trust them… or protect your points', pc: 'Then trust them… or protect your points' },
       all: { big: 'YELL “PICK ME!”', phone: 'Picked? Help or steal. Not picked? Guess.', pc: 'Picked? Help or steal. Not picked? Guess.' },

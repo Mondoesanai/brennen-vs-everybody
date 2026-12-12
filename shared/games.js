@@ -26,7 +26,7 @@ export function excusesFor(game, round = 0) {
   const g = EXCUSES_BY_GAME[game] || [];
   const a = EXCUSES_BY_GAME.any;
   const pickN = (list, n, off) => Array.from({ length: Math.min(n, list.length) }, (_, i) => list[(off + i) % list.length]);
-  return [...pickN(g, 2, round), ...pickN(a, g.length ? 2 : 4, round * 2)];
+  return [...pickN(g, 2, round), ...pickN(a, g.length ? 2 : 4, round * 3)];
 }
 // Later matches draw four of these, then the arena.
 export const REGULAR_GAMES = ['race', 'signal', 'maze', 'pack', 'pass', 'custody', 'elevator', 'stack'];
