@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -182,6 +183,18 @@ function startServer(env = {}) {
     child.on('exit', (c) => reject(new Error(`server exited ${c}`)));
   });
 }
+
+test('odd URLs get an answer, never a crash: //, bad % escapes', async () => {
+  const s = await startServer();
+  try {
+    const get = (p) => new Promise((resolve, reject) => http.get({ host: 'localhost', port: s.port, path: p }, (res) => { res.resume(); resolve(res.statusCode); }).on('error', reject));
+    for (const p of ['//', '//evil.example/x', '/%E0%A4%A', '/%', '/a%2']) assert.ok((await get(p)) < 500, p);
+    assert.equal(await get('/healthz'), 200);
+    assert.equal(s.child.exitCode, null);
+  } finally {
+    s.stop();
+  }
+});
 
 class Client {
   constructor(port, token = null) {

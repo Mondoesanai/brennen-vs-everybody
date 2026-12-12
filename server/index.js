@@ -72,8 +72,16 @@ function sendFile(res, file, cache = 'no-cache') {
 }
 
 const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://x');
-  const p = decodeURIComponent(url.pathname);
+  let url, p;
+  try {
+    // "//x" would parse as a host and a bad % escape throws: either one used to crash the server
+    url = new URL(String(req.url || '/').replace(/^\/{2,}/, '/'), 'http://x');
+    p = decodeURIComponent(url.pathname);
+  } catch {
+    res.writeHead(400);
+    res.end();
+    return;
+  }
   if (p === '/healthz') {
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify({ ok: true, rooms: rooms.size }));
@@ -135,7 +143,15 @@ wss.on('connection', (sock) => {
   sock.isAlive = true;
   sock.on('pong', () => (sock.isAlive = true));
 
+  // A bug in one handler logs and drops that message; it must not stop the show for every room.
   sock.on('message', (raw) => {
+    try {
+      onMessage(raw);
+    } catch (e) {
+      console.error('[ws] message error', e);
+    }
+  });
+  function onMessage(raw) {
     // per-socket rate limit
     const now = Date.now();
     sock.bucket = Math.min(120, sock.bucket + ((now - sock.bucketT) / 1000) * 80);
@@ -244,7 +260,7 @@ wss.on('connection', (sock) => {
       case 'in':
         return room.onGameInput(p, msg);
     }
-  });
+  }
 
   sock.on('close', () => {
     if (sock.room) sock.room.disconnect(sock);
