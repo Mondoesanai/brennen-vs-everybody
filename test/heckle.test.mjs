@@ -11,7 +11,7 @@ function fakeRoom(phase) {
   return { sent, match: {}, starId: 'star', phase: { name: phase }, broadcastEvent: (e) => sent.push(e) };
 }
 
-test('heckles: only in the booth, never from the star, one per 2.5 s each', () => {
+test('heckles: only in the booth or the bribe break, never from the star, one per 2.5 s each', () => {
   const r = fakeRoom('booth');
   const maya = { id: 'maya' };
   const star = { id: 'star' };
@@ -27,6 +27,9 @@ test('heckles: only in the booth, never from the star, one per 2.5 s each', () =
   const play = fakeRoom('play');
   Room.prototype.onHeckle.call(play, { id: 'luke' }, 0);
   assert.equal(play.sent.length, 0, 'not during a game');
+  const bribing = fakeRoom('producer');
+  Room.prototype.onHeckle.call(bribing, { id: 'luke' }, 1);
+  assert.equal(bribing.sent.length, 1, 'allowed while the star picks a bribe');
 });
 
 test('heckles: the protocol only accepts the canned lines', () => {

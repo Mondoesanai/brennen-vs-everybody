@@ -2,7 +2,7 @@
 // seat, like a Jackbox main screen. Everyone plays on their phones; the TV
 // shows the room code, teaches each game to the whole room at once, plays the
 // music and the crowd, and runs the results drama. It never sees a secret.
-import { h, btn, setText } from './dom.js';
+import { h, btn, setText, tickWhileMounted } from './dom.js';
 import { icon } from './icons.js';
 import { send } from '../net.js';
 import { unlockAudio, audioReady, music, crowd, sfx } from '../audio.js';
@@ -160,6 +160,7 @@ export function tvHowtoScreen(app) {
     update() {
       bar.update();
       setText(clock, clockText(app));
+      tickWhileMounted(clock, () => setText(clock, clockText(app)));
       const m = app.s.match;
       const roster = app.s.players.filter((p) => m.roster.includes(p.id));
       ready.replaceChildren(...roster.map((p) => h('div', { class: 'tvm-face small' + (p.ready ? ' ready' : '') }, face(app, p.id, 52), h('span', { text: p.ready ? 'READY' : p.name }))));
@@ -185,6 +186,7 @@ export function tvWaitScreen(app) {
       const star = app.starName.toUpperCase();
       const g = app.gameDef();
       setText(clock, clockText(app));
+      tickWhileMounted(clock, () => setText(clock, clockText(app)));
       if (ph === 'pairing') {
         setText(eyebrow, g?.title || '');
         setText(big, 'PICK A PARTNER!');
@@ -274,6 +276,11 @@ export function tvPlayScreen(app) {
       setText(verb, ph === 'countdown' ? app.sub(t.verb || '') : app.sub(t.win || ''));
       setText(clock, ph === 'play' ? clockText(app) : '');
       setText(lvClock, ph === 'play' ? clockText(app) : '');
+      tickWhileMounted(lvClock, () => {
+        const play = app.s?.phase?.name === 'play';
+        setText(clock, play ? clockText(app) : '');
+        setText(lvClock, play ? clockText(app) : '');
+      });
       teams.hidden = ph !== 'countdown' || !teams.childNodes.length;
     },
     onLive(d) {
@@ -454,6 +461,7 @@ function tvTrustScreen(app) {
     update() {
       bar.update();
       setText(clock, revealing ? '' : clockText(app));
+      tickWhileMounted(clock, () => setText(clock, revealing ? '' : clockText(app)));
     },
     onGameEvent(m) {
       if (m.e === 'tr_pick' && m.partner && !revealing) {

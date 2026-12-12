@@ -443,7 +443,7 @@ export class PassClient {
       }
       case 'pp_land': {
         const p = this.probs.get(m.id);
-        if (p) Object.assign(p, { st: ST_LAND, holder: m.who });
+        if (p) Object.assign(p, { st: ST_LAND, holder: m.who, fumbled: false });
         const e = this.ents.get(m.who);
         if (e) e.ch.squash(-0.3);
         if (m.who === this.me) {
@@ -467,7 +467,7 @@ export class PassClient {
           crowd.ooh({ gap: 2.5, gain: 0.6 });
         }
         const p = this.probs.get(m.id);
-        if (p) p.st = ST_HOLD;
+        if (p) Object.assign(p, { st: ST_HOLD, fumbled: !m.clean });
         this.renderTray();
         break;
       }
@@ -757,7 +757,7 @@ export class PassClient {
     e.catchBtn.classList.toggle('on', Boolean(canCatch) && phase === 'play');
     if (phase === 'play') {
       if (canCatch) this.status(this.app.device === 'pc' ? 'CATCH IT! (or throw it on)' : 'CATCH IT — OR THROW IT ON', 'hot');
-      else if (mine) this.status(gt < mine.canThrowAt ? 'FUMBLED… HANG ON' : 'THROW IT!', 'hot');
+      else if (mine) this.status(gt < mine.canThrowAt ? (mine.fumbled ? 'FUMBLED… HANG ON' : 'GOT IT!') : 'THROW IT!', 'hot');
       else if (inc) this.status('INCOMING!', 'warn');
       else this.status('Safe. For now.', '');
     } else if (phase === 'countdown') this.status('Get ready…', '');

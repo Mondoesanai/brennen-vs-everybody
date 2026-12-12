@@ -831,6 +831,12 @@
   bottom: 0;
   z-index: 2;
 }
+/* short phones: a little more room so READY doesn't sit on the weapon description */
+@media (max-width: 899px) and (max-height: 760px) {
+  .ar-equip-panel {
+    max-height: 70%;
+  }
+}
 .ar-input {
   flex: 1;
   min-width: 0;

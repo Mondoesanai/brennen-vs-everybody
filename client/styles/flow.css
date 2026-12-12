@@ -573,9 +573,35 @@ body.reduced .ws-sweep .face {
   animation: none;
   opacity: 0.8;
 }
+/* big screens: the drumroll fills the room, not a thumbnail strip */
+@media (min-width: 900px) {
+  .ws-sweep {
+    gap: 20px;
+  }
+  .ws-sweep .face {
+    width: clamp(96px, 8vw, 150px) !important;
+    height: clamp(96px, 8vw, 150px) !important;
+  }
+  .ws-tease {
+    font-size: clamp(48px, 4.6vw, 76px);
+  }
+}
+/* wide screens draw the winner on the 3D sign, so the margin rides in the panel; phones show it under the name */
+.panel-margin {
+  display: none;
+}
+@media (min-width: 900px) {
+  .panel-margin {
+    display: block;
+  }
+}
 .final-margin {
+  justify-self: center;
   margin: 4px 0 0;
-  font-size: clamp(15px, 4vw, 20px);
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: rgba(12, 6, 38, 0.72);
+  font-size: clamp(14px, 3.8vw, 20px);
   color: var(--gold);
   letter-spacing: 0.03em;
 }
@@ -1199,7 +1225,14 @@ body.tvmode .award-card .face {
   100% { opacity: 0; transform: scale(0.9) rotate(-1deg); }
 }
 body.tvmode .excuse-bubble .eb-txt {
-  font-size: 72px;
+  font-size: 60px;
+}
+/* big screens: the excuse goes up on the sign, clear of the cast's faces */
+@media (min-width: 900px) {
+  .excuse-bubble {
+    top: 3%;
+    max-width: min(760px, 56vw);
+  }
 }
 
 .tvm-single {
@@ -1476,6 +1509,14 @@ body.tvmode .award-skip {
 }
 
 /* the room heckles the star from the booth's waiting card */
+.heckle-wrap {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+}
+.bumper .heckle-wrap {
+  width: min(420px, 100%);
+}
 .heckles {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1579,6 +1620,17 @@ body.tvmode .award-skip {
     padding: 8px 16px;
     font-size: 20px;
   }
+  /* the practice pads shrink a little so their last control clears READY */
+  .ht2 .practice {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+  .ht2 .ppp-field {
+    height: 140px;
+  }
+  .ht2 .mz-practice .mp-board {
+    height: 112px;
+  }
 }
 
 /* wide screens: banners sit over the stage, clear of the results column on the right */
@@ -1623,6 +1675,20 @@ body.tvmode .reveal-vs .stamp {
   opacity: 0.45;
   filter: grayscale(0.6);
   cursor: default;
+}
+/* off-limits: the reason rides on the card as a tag, so the card stays the same height */
+.target.off {
+  position: relative;
+}
+.target.off .target-why {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 4px;
+  padding: 1px 4px;
+  border-radius: 6px;
+  background: rgba(12, 6, 38, 0.85);
+  font-size: 9px;
 }
 .target-why {
   font-size: 11px;

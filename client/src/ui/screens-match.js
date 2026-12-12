@@ -1,5 +1,5 @@
 // Match screens: the stage wrapper around every round.
-import { h, btn, setText, toast } from './dom.js';
+import { h, btn, setText, toast, tickWhileMounted } from './dom.js';
 import { icon } from './icons.js';
 import { send, serverNow } from '../net.js';
 import { setPortrait } from '../render/portraits.js';
@@ -35,6 +35,7 @@ function timerRing() {
   return {
     el,
     update(app) {
+      tickWhileMounted(el, () => this.update(app));
       const s = app.s;
       const end = s?.phase?.endsAt;
       if (!end) {
@@ -276,12 +277,31 @@ export function pairingScreen(app) {
 }
 
 // ───────────────────────── production break (producer + offer) ─────────────────────────
-function bumper(app, extra) {
+/** Canned heckles at the star (they pop up on the star's phone and the TV). */
+function heckleGrid(app) {
+  const heckles = HECKLES.map((line) => h('button', { class: 'heckle', type: 'button', text: app.sub(line) }));
+  heckles.forEach((b, i) =>
+    b.addEventListener('click', () => {
+      send({ t: 'heckle', i });
+      haptic(8);
+      sfx.click?.();
+      heckles.forEach((x) => (x.disabled = true));
+      setTimeout(() => heckles.forEach((x) => (x.disabled = false)), 2500);
+    }),
+  );
+  return h('div', { class: 'heckle-wrap' }, h('p', { class: 'eyebrow', text: `Heckle ${app.starName}` }), h('div', { class: 'heckles' }, ...heckles));
+}
+
+function bumper(app, extra, timerEl) {
+  // the star is choosing who to bribe: everyone else gets a clock and something to do
+  const choosing = app.s?.phase?.name === 'producer' && !app.isStar;
   return h(
     'div',
     { class: 'bumper' },
-    h('div', { class: 'tv' }, h('div', { class: 'tv-screen' }, h('span', { class: 'tv-bars' }), h('p', { class: 'tv-text display', text: 'PRODUCTION BREAK' }), h('p', { class: 'tv-sub', text: 'The producers are making some calls.' }))),
+    h('div', { class: 'tv' }, h('div', { class: 'tv-screen' }, h('span', { class: 'tv-bars' }), h('p', { class: 'tv-text display', text: 'PRODUCTION BREAK' }), h('p', { class: 'tv-sub', text: choosing ? `${app.starName} is picking someone to bribe. Act innocent.` : 'The producers are making some calls.' }))),
+    timerEl || null,
     extra || null,
+    choosing ? heckleGrid(app) : null,
   );
 }
 
@@ -363,7 +383,6 @@ export function producerScreen(app) {
           'div',
           { class: 'booth-actions' },
           btn(picked ? `OFFER IT TO ${app.name(picked).toUpperCase()}` : 'TAP A FACE FIRST', { variant: picked ? 'gold' : 'ink', block: true, disabled: !picked || !affordable, onClick: () => { send({ t: 'producer', a: 'offer', target: picked, tier }); sfx.cash(); } }),
-          btn('NO DEAL THIS ROUND', { variant: 'ink', small: true, block: true, onClick: () => send({ t: 'producer', a: 'pass' }) }),
         ),
       ),
     );
@@ -376,7 +395,7 @@ export function producerScreen(app) {
     }
     mode = 'other';
     pledge = pledgeBlock(app);
-    body.replaceChildren(bumper(app, pledge));
+    body.replaceChildren(bumper(app, pledge, timer.el));
   }
 
   return {
@@ -565,7 +584,11 @@ export function resultsScreen(app) {
   const rot = (arr) => arr[(s.match?.round || 0) % arr.length];
   if (app.isStar) {
     const ahead = r.standings.filter((x) => x.total > myTotal).length;
-    gapText = ahead
+    // he just won this round: say so before the overall bad news
+    const wonRound = r.rows.some((x) => x.rank === 1 && x.ids.includes(s.you));
+    gapText = ahead && wonRound
+      ? rot([`YOU WON THIS ONE. ${ahead} STILL AHEAD OVERALL.`, `ROUND WON. ${ahead === 1 ? 'ONE TRAITOR' : `${ahead} TRAITORS`} STILL AHEAD.`, `NICE. NOW CATCH THE OTHER ${ahead === 1 ? 'ONE' : ahead}.`])
+      : ahead
       ? rot([
           `${ahead} ${ahead === 1 ? 'PERSON IS' : 'PEOPLE ARE'} AHEAD OF YOU. UNACCEPTABLE.`,
           `${ahead} ${ahead === 1 ? 'TRAITOR' : 'TRAITORS'} AHEAD OF YOU.`,
@@ -699,7 +722,7 @@ export function resultsScreen(app) {
         crowd.cheer();
         crowd.laugh({ at: 0.4 });
       } else crowd.sad();
-      const dl = h('div', { class: 'dead-last display' + (starLast ? ' star' : ''), role: 'status' }, h('span', { class: 'dl-eye', text: starLast ? 'EVERYBODY WINS: DEAD LAST' : ['DEAD LAST · PRESIDENT OF THE BRENNAN FAN CLUB', 'DEAD LAST · PARTICIPATION TROPHY', 'DEAD LAST · EMOTIONAL SUPPORT CONTESTANT', 'DEAD LAST · BRAVE EFFORT, WRONG DIRECTION', 'DEAD LAST · STILL GETS DESSERT', 'DEAD LAST · ACCEPTING SYMPATHY HUGS', 'DEAD LAST · BRENNAN’S FAVORITE PERSON', 'DEAD LAST · IT’S AN HONOR JUST TO BE HERE', 'DEAD LAST · SPEEDRUNNING HUMILITY'][(s.match?.round || 0) % 9].replace('BRENNAN', app.starName.toUpperCase()) }), h('span', { text: lastIds.map((id) => app.name(id).toUpperCase()).join(' & ') }));
+      const dl = h('div', { class: 'dead-last display' + (starLast ? ' star' : ''), role: 'status' }, h('span', { class: 'dl-eye', text: starLast ? 'CAME DEAD LAST. EVERYBODY WINS!' : ['DEAD LAST · PRESIDENT OF THE BRENNAN FAN CLUB', 'DEAD LAST · PARTICIPATION TROPHY', 'DEAD LAST · EMOTIONAL SUPPORT CONTESTANT', 'DEAD LAST · BRAVE EFFORT, WRONG DIRECTION', 'DEAD LAST · STILL GETS DESSERT', 'DEAD LAST · ACCEPTING SYMPATHY HUGS', 'DEAD LAST · BRENNAN’S FAVORITE PERSON', 'DEAD LAST · IT’S AN HONOR JUST TO BE HERE', 'DEAD LAST · SPEEDRUNNING HUMILITY'][(s.match?.round || 0) % 9].replace('BRENNAN', app.starName.toUpperCase()) }), h('span', { text: lastIds.map((id) => app.name(id).toUpperCase()).join(' & ') }));
       el.appendChild(dl);
       setTimeout(() => dl.remove(), 3200);
     }, t0 + 1700);
@@ -976,18 +999,8 @@ export function boothScreen(app) {
     if (!app.isStar) {
       if (lastSig === 'other') return;
       lastSig = 'other';
-      // nothing to do while the star schemes, so the room heckles them (it pops up on the star's phone and the TV)
-      const heckles = HECKLES.map((line, i) => h('button', { class: 'heckle', type: 'button', text: app.sub(line) }));
-      heckles.forEach((b, i) =>
-        b.addEventListener('click', () => {
-          send({ t: 'heckle', i });
-          haptic(8);
-          sfx.click?.();
-          heckles.forEach((x) => (x.disabled = true));
-          setTimeout(() => heckles.forEach((x) => (x.disabled = false)), 2500);
-        }),
-      );
-      body.replaceChildren(h('div', { class: 'booth sheet' }, h('div', { class: 'pick-head' }, h('div', {}, h('p', { class: 'eyebrow gold', text: 'Meanwhile' }), h('h2', { class: 'h-m', text: `${app.starName} is in the producer booth.` })), timer.el), h('p', { class: 'muted', text: `Up next: ${next?.title || 'the next game'}. ${['It’s probably about you.', 'Somebody in this room is about to get paid.', `${app.starName} is buying favors. Look innocent.`, `Stare at ${app.starName} until it gets weird.`][(s.match?.round || 0) % 4]}` }), h('p', { class: 'eyebrow', text: `Heckle ${app.starName}` }), h('div', { class: 'heckles' }, ...heckles)));
+      // nothing to do while the star schemes, so the room heckles them
+      body.replaceChildren(h('div', { class: 'booth sheet' }, h('div', { class: 'pick-head' }, h('div', {}, h('p', { class: 'eyebrow gold', text: 'Meanwhile' }), h('h2', { class: 'h-m', text: `${app.starName} is in the producer booth.` })), timer.el), h('p', { class: 'muted', text: `Up next: ${next?.title || 'the next game'}. ${['It’s probably about you.', 'Somebody in this room is about to get paid.', `${app.starName} is buying favors. Look innocent.`, `Stare at ${app.starName} until it gets weird.`][(s.match?.round || 0) % 4]}` }), heckleGrid(app)));
       return;
     }
     const b = s.booth;
@@ -1046,7 +1059,7 @@ export function finalScreen(app) {
   const actions = h('div', { class: 'final-actions' });
   if (app.isHost) actions.append(btn('REMATCH', { variant: 'lime', big: true, block: true, icon: icon('replay'), onClick: () => send({ t: 'host', a: 'rematch' }) }), btn('BACK TO LOBBY', { variant: 'ink', block: true, onClick: () => send({ t: 'host', a: 'lobby' }) }));
   else actions.append(h('p', { class: 'cta-wait' }, h('span', { class: 'dots' }), 'Waiting for the host to call a rematch'));
-  el.append(top, h('div', { class: 'final-body' }, hero, h('div', { class: 'panel final-panel', 'data-occlude': '' }, h('p', { class: 'above', text: aboveTxt }), board, actions)));
+  el.append(top, h('div', { class: 'final-body' }, hero, h('div', { class: 'panel final-panel', 'data-occlude': '' }, margin > 0 && margin <= 100 ? h('p', { class: 'final-margin panel-margin display', text: `${app.name(winner.id).toUpperCase()} BY ${fmt(margin)}. PHOTO FINISH.` }) : null, h('p', { class: 'above', text: aboveTxt }), board, actions)));
   // podium acting
   app.stage.setGroups(null);
   st.forEach((x, i) => app.stage.act(x.id, i === 0 ? 'victory' : i === st.length - 1 ? 'defeat' : x.total > starTotal ? 'cheer' : 'idle'));

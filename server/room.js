@@ -940,7 +940,8 @@ export class Room {
 
   /** The room heckles the star while they're in the booth. Never the star, at most one every 2.5 s each. */
   onHeckle(p, i) {
-    if (!this.match || p.id === this.starId || this.phase.name !== 'booth') return;
+    // the booth (choosing the next game) and the bribe break: the star is busy scheming, the room heckles
+    if (!this.match || p.id === this.starId || (this.phase.name !== 'booth' && this.phase.name !== 'producer')) return;
     const now = Date.now();
     if (p.lastHeckle && now - p.lastHeckle < 2500) return;
     p.lastHeckle = now;

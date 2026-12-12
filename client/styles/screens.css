@@ -1486,6 +1486,22 @@ img.face {
   font-size: 12px;
   color: var(--muted);
 }
+/* short phones: the bribe screen has to fit without scrolling (faces above the bar) */
+@media (max-width: 899px) and (max-height: 760px) {
+  .booth .tokens-row {
+    display: none; /* the top chip already shows the bribes left */
+  }
+  .booth .deal-card {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+  .booth .deal-amt {
+    font-size: 34px;
+  }
+  .booth .deal-short {
+    font-size: 16px;
+  }
+}
 .target-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));

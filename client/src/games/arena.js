@@ -1341,7 +1341,7 @@ export class ArenaClient {
         } else got.replaceChildren(h('span', { class: 'ag-t' }, h('span', { text: 'Picking one for you…' })));
         const waiting = this.ents.filter((e) => !e.locked && app.player(e.id)?.connected).length;
         lock.disabled = !m.bp || done;
-        lock.querySelector('.face').textContent = done ? (m.locked && !waiting ? 'READY ✓ HERE WE GO!' : `READY ✓ WAITING FOR ${Math.max(1, waiting)}…`) : 'READY!';
+        lock.querySelector('.face').textContent = done ? (m.locked && !waiting ? 'READY ✓ HERE WE GO!' : `READY ✓ ${Math.max(1, waiting)} LEFT`) : 'READY!';
         lock.classList.toggle('done', done);
         roster.replaceChildren(...this.ents.map((e) => h('span', { class: 'ar-face' + (e.locked ? ' ok' : '') + (e.boss ? ' star' : '') }, h('span', { class: 'af-n', text: e.id === this.me ? 'You' : app.name(e.id) }), h('span', { class: 'af-s', text: e.locked ? '✓' : '…' }))));
         requestAnimationFrame(() => this.fitCamera());

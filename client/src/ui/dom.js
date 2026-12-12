@@ -70,6 +70,23 @@ export function toast(text, opts = {}) {
   }, opts.ms || 2200);
 }
 
+/** Re-run fn every few hundred ms while el is on screen. Countdowns need this:
+ *  the server only sends state when something changes, and nothing changes
+ *  while everyone waits out a timer. */
+const ticking = new WeakSet();
+export function tickWhileMounted(el, fn, ms = 250) {
+  if (!el || ticking.has(el)) return;
+  ticking.add(el);
+  const id = setInterval(() => {
+    if (!el.isConnected) {
+      clearInterval(id);
+      ticking.delete(el);
+      return;
+    }
+    fn();
+  }, ms);
+}
+
 export function countdownText(endsAt, now) {
   if (!endsAt) return '';
   return String(Math.max(0, Math.ceil((endsAt - now) / 1000)));

@@ -209,6 +209,7 @@ async function playRound(r, { shots = true } = {}) {
   if (ph === 'producer') {
     await wait(500);
     if (shots) await shot(bren, `${game}-producer`);
+    if (shots) await shot(clients[2], `${game}-break`); // what everyone else sees meanwhile
     // Brisa when she can be bribed, else anyone who can (off-limits cards are greyed and unclickable)
     let target = bren.page.locator('.target:not(.off)').filter({ hasText: 'Brisa' });
     if (!(await target.count())) target = bren.page.locator('button.target:not(.off)');
