@@ -6,6 +6,7 @@ import { ArenaClient, arenaPractice } from './arena.js';
 import { PassClient, passPractice } from './pass.js';
 import { TrustClient, trustPractice } from './trust.js';
 import { CustodyClient, custodyPractice } from './custody.js';
+import { ElevatorClient, elevatorPractice } from './elevator.js';
 
 const CLIENTS = {
   race: RaceClient,
@@ -16,6 +17,7 @@ const CLIENTS = {
   pass: PassClient,
   trust: TrustClient,
   custody: CustodyClient,
+  elevator: ElevatorClient,
 };
 
 const PRACTICE = {
@@ -27,6 +29,7 @@ const PRACTICE = {
   pass: passPractice,
   trust: trustPractice,
   custody: custodyPractice,
+  elevator: elevatorPractice,
 };
 
 export function createGameClient(id, app) {

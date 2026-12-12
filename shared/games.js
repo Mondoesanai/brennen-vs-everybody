@@ -2,11 +2,11 @@
 // Copy uses {star} for the featured contestant's name so the New Group flow
 // can substitute any name.
 
-export const GAME_IDS = ['race', 'signal', 'maze', 'pack', 'pass', 'custody', 'arena', 'trust'];
+export const GAME_IDS = ['race', 'signal', 'maze', 'pack', 'pass', 'custody', 'elevator', 'arena', 'trust'];
 /** The closing twist after the arena (host can switch it off). */
 export const FINALE = 'trust';
 // Later matches draw four of these, then the arena.
-export const REGULAR_GAMES = ['race', 'signal', 'maze', 'pack', 'pass', 'custody'];
+export const REGULAR_GAMES = ['race', 'signal', 'maze', 'pack', 'pass', 'custody', 'elevator'];
 export const FIRST_MATCH_ORDER = ['race', 'signal', 'maze', 'pack', 'arena'];
 
 export const PHASE_TIMES = {
@@ -191,6 +191,34 @@ export const GAMES = {
     deal: {
       offers: [
         { tier: 1, cost: 1, reward: 300, text: 'Let go of the button while your partner is under a gate.', short: 'DROP THE GATE', predicate: 'custody_drop', flavor: 'Your partner has been told you have an excellent grip.' },
+      ],
+    },
+  },
+  elevator: {
+    id: 'elevator',
+    title: 'Elevator Pitch',
+    short: 'Elevator',
+    number: 8,
+    pairing: true,
+    pairPrompt: 'Pick someone to share a very small elevator with.',
+    duration: 60,
+    howto: {
+      role: 'You share ONE wobbly elevator platform. Each of you owns a coloured corner.',
+      goal: 'Keep it level and it rises. Luggage keeps dropping in.',
+      phone: [
+        { icon: 'hold', text: 'Hold to grab, drag to move luggage' },
+        { icon: 'flick', text: 'Flick to shove' },
+      ],
+      pc: [
+        { icon: 'mouse', text: 'Click and drag to move luggage' },
+        { icon: 'flick', text: 'Fling to shove' },
+      ],
+      penalty: 'Tip past the red line and the car stalls. Anything that goes over the end rails falls down the shaft and costs a floor.',
+      scoring: 'Teams ranked on floors climbed, then luggage kept. The golden suitcase pays +300 to whoever owns the corner it ends in.',
+    },
+    deal: {
+      offers: [
+        { tier: 1, cost: 1, reward: 300, text: 'Push a bag off the edge yourself. Let go of it and watch it fall.', short: 'LOSE SOME LUGGAGE', predicate: 'elevator_shove', flavor: 'Your partner thinks you are a careful packer.' },
       ],
     },
   },

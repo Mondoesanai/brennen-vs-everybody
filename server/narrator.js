@@ -19,6 +19,7 @@ export function introLine(room, gid) {
     trust: [`One more thing. ${star} has to trust somebody.`, `The Trust Account is open. Friendship is about to have a price.`],
     pass: [`Something is ticking. It is not yours for long, if you're quick.`, `Every problem is somebody else's problem. Briefly.`],
     custody: [`One of you runs. One of you holds a button. The button holds the gate. Choose carefully.`, `Your life is in your partner's hands. Specifically, their thumb.`],
+    elevator: [`Going up. Please keep your luggage, and your friendships, balanced.`, `This elevator has one rule: level. It also has a golden suitcase. Good luck with both.`],
   };
   const arr = lines[gid] || ['Next challenge.'];
   return pick(arr, (m?.n || 1) + (m?.round || 0));
@@ -48,6 +49,7 @@ export function buildReceipts(room, { gid, res, ranked, dealOutcome, dealEvidenc
         pack: () => `${star}'s portrait made the trip. ${name(rec)} has been paid for their packing services.`,
         race: () => `${name(rec)} finished behind ${name(d?.rivalId)}. ${star} has financed a competitor.`,
         pass: () => `${name(rec)} threw the problem at ${name(d?.rivalId)} ${numberWord(dealEvidence?.passes) || 'several'} times. ${star} paid for every throw.`,
+        elevator: () => `${name(rec)} let go of the ${(dealEvidence?.item || 'luggage').toLowerCase()} right at the edge. ${star} paid for the trip down.`,
         custody: () => `The gate was in ${name(rec)}'s custody. ${name(dealEvidence?.victim || partner)} was under it. ${name(rec)}'s grip was fine.`,
       };
       add(100, [rec, ...partners], (lines[gid] || (() => `${name(rec)} took ${fmtPoints(dealOutcome.reward)} points from ${star}.`))(), 'betrayal');
@@ -146,6 +148,29 @@ export function buildReceipts(room, { gid, res, ranked, dealOutcome, dealEvidenc
     const clean = hl.clean || [];
     if (clean.length === 1) add(50, clean, `${name(clean[0])} never got caught. Not once.`, 'praise');
     else if (clean.length > 1) add(22, clean.slice(0, 3), `${clean.slice(0, 3).map(name).join(', ')} never got caught. Quick hands.`, 'praise');
+  }
+
+  if (gid === 'elevator') {
+    // every team has its own golden suitcase: one strong line for the best claim,
+    // then the other winners in one roll call instead of the same line twice
+    const claims = (hl.golden || []).map((c) => ({ ...c, team: (hl.teams || []).find((x) => x.ids.includes(c.id)) })).sort((a, b) => (b.team?.floors || 0) - (a.team?.floors || 0));
+    const [top, ...rest] = claims;
+    if (top) {
+      const mates = (top.team?.ids || []).filter((id) => id !== top.id);
+      add(72, [top.id, ...mates], top.team && top.team.floors >= 8 ? `The golden suitcase ended up in ${name(top.id)}'s corner, and the elevator still made ${top.team.floors} floors. Everybody won. One person won more.` : `The golden suitcase ended up in ${name(top.id)}'s corner. ${name(top.id)} is 300 points richer. The elevator is ${top.team ? top.team.floors : 'a few'} floors up.`);
+    }
+    if (rest.length) {
+      const who = rest.map((c) => name(c.id));
+      const list = who.length > 1 ? `${who.slice(0, -1).join(', ')} and ${who[who.length - 1]}` : who[0];
+      add(50, rest.map((c) => c.id), who.length > 1 ? `${list} also ended up with golden suitcases in their corners. Plus 300 each.` : `${list}'s corner got a golden suitcase too. Plus 300.`);
+    }
+    for (const t of hl.teams || []) {
+      if (t.goldenLost) add(60, t.ids, `${t.ids.map(name).join(' and ')} lost the golden suitcase down the shaft. Nobody gets the 300.`);
+      else if (t.lost >= 4) add(40, t.ids, `${t.ids.map(name).join(' and ')} dropped ${numberWord(t.lost) || t.lost} bags down the shaft. Each one cost a floor.`);
+      else if (t.dropped >= 6 && t.lost === 0) add(44, t.ids, `${t.ids.map(name).join(' and ')} kept every single bag on board. Careful people.`, 'praise');
+      if (t.stallSec >= 20) add(30, t.ids, `${t.ids.map(name).join(' and ')} spent ${t.stallSec} seconds stalled between floors. Cosy.`);
+    }
+    if (hl.highest && hl.highest.floors >= 5) add(46, hl.highest.ids, `${hl.highest.ids.map(name).join(' and ')} rode it up ${hl.highest.floors} floors. Level heads.`, 'praise');
   }
 
   if (gid === 'custody') {
