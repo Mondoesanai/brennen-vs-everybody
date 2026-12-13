@@ -945,6 +945,16 @@ export class TrustClient {
     haptic(15);
   }
 
+  /** For the star: how far first place is, so the choice means something. */
+  leadLine() {
+    const tot = this.app.s.match?.totals || {};
+    const mine = tot[this.me] ?? 0;
+    const others = Object.entries(tot).filter(([id]) => id !== this.me).map(([, v]) => v);
+    if (!others.length) return null;
+    const best = Math.max(...others);
+    return best > mine ? `You’re ${fmt(best - mine)} behind first place.` : 'You’re in first place. Protect it?';
+  }
+
   lock() {
     if (this.step() !== 'decide' || this.phase() !== 'play' || this.sel == null) return;
     if (this.snap?.mine) return;
@@ -1198,18 +1208,18 @@ export class TrustClient {
       }
     } else if (step === 'decide') {
       if (role === 'star') {
-        kids.push(...this.instr('Secret! Cover your screen', `DO YOU TRUST ${PU}?`, null, 'secret'));
+        kids.push(...this.instr('Secret! Cover your screen', `DO YOU TRUST ${PU}?`, this.leadLine(), 'secret'));
         if (this.fact) kids.push(h('p', { class: 'tr-fact', text: this.fact }));
         if (mine) kids.push(this.lockedCard(role, mine));
         else {
-          kids.push(h('div', { class: 'tr-opts' }, this.option(0, 'trust', [this.ifRow(this.partner, 'help', pay('trust', 'help').star), this.ifRow(this.partner, 'steal', pay('trust', 'steal').star)]), this.option(1, 'protect', [this.ifRow(this.partner, 'help', pay('protect', 'help').star), this.ifRow(this.partner, 'steal', pay('protect', 'steal').star)])));
+          kids.push(h('div', { class: 'tr-opts' }, this.option(0, 'trust', null, `Big points if ${P} helps. Lose big if ${P} steals.`), this.option(1, 'protect', null, 'Small, safe points. Catches a thief.')));
           kids.push(this.lockButton(['trust', 'protect']));
         }
       } else if (role === 'partner') {
         kids.push(...this.instr('Secret! Cover your screen', 'HELP OR STEAL?', `${S} picked YOU. Nobody look!`, 'secret'));
         if (mine) kids.push(this.lockedCard(role, mine));
         else {
-          kids.push(h('div', { class: 'tr-opts' }, this.option(0, 'help', [this.ifRow(this.starId, 'trust', pay('trust', 'help').partner), this.ifRow(this.starId, 'protect', pay('protect', 'help').partner)]), this.option(1, 'steal', [this.ifRow(this.starId, 'trust', pay('trust', 'steal').partner), this.ifRow(this.starId, 'protect', pay('protect', 'steal').partner, '0')])));
+          kids.push(h('div', { class: 'tr-opts' }, this.option(0, 'help', null, `You and ${S} both get points.`), this.option(1, 'steal', null, `Take it all if ${S} trusts you. Nothing if ${S} protects.`)));
           kids.push(this.lockButton(['help', 'steal']));
         }
       } else if (role === 'jury') {
