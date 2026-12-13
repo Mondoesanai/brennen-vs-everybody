@@ -174,6 +174,7 @@ export function lobbyScreen(app) {
   const list = h('ul', { class: 'roster' });
   const you = h('div', { class: 'you-row' });
   const cta = h('div', { class: 'lobby-cta' });
+  const lineup = h('div', { class: 'lobby-cta' });
   const listToggle = h('button', { class: 'list-toggle', 'aria-expanded': 'false' });
   listToggle.addEventListener('click', () => {
     const open = !panel.classList.contains('list-open');
@@ -181,7 +182,8 @@ export function lobbyScreen(app) {
     listToggle.setAttribute('aria-expanded', String(open));
     requestAnimationFrame(() => app.measureInsets());
   });
-  panel.append(status, invite, listToggle, list, you, cta);
+  // what to do next sits on top: START (host) or "you're in" (everyone else)
+  panel.append(status, cta, invite, listToggle, list, you, lineup);
 
   let lastSig = '';
   function paint() {
@@ -232,7 +234,8 @@ export function lobbyScreen(app) {
     } else if (me && me.isStar && !isGift) {
       you.append(h('p', { class: 'muted small', text: 'You are the star. Everybody is trying to beat you.' }));
     }
-    cta.replaceChildren(lineupStrip(app));
+    lineup.replaceChildren(lineupStrip(app));
+    cta.replaceChildren();
     if (app.isHost) {
       const ok = s.canStart?.ok;
       cta.append(
@@ -243,7 +246,7 @@ export function lobbyScreen(app) {
       if (!isGift && !star) cta.append(h('p', { class: 'muted small', text: 'Tap "Make star" next to someone to choose the featured contestant.' }));
     } else {
       const host = s.players.find((p) => p.id === s.hostId);
-      cta.append(h('p', { class: 'cta-wait' }, h('span', { class: 'dots' }), `Waiting for ${host?.name || 'the host'} to start the show`));
+      cta.append(h('p', { class: 'cta-wait' }, h('span', { class: 'dots' }), `You’re in! ${host?.name || 'The host'} starts the show.`));
     }
   }
 

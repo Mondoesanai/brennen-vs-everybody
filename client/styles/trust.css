@@ -326,6 +326,25 @@ body.reduced .tr-pop.off {
 .tr-cand:not(:has(.to-k)) {
   grid-template-columns: auto 1fr auto;
 }
+.tr-cands.many {
+  grid-template-columns: 1fr 1fr;
+}
+.tr-cands.many .tr-cand {
+  grid-template-columns: auto 1fr;
+  gap: 2px 8px;
+  min-height: 50px;
+  padding: 5px 8px;
+}
+.tr-cands.many .to-k {
+  display: none;
+}
+.tr-cands.many .tc-fact {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+.tr-cands.many .tc-name {
+  font-size: 15px;
+}
 .tr-cand:hover {
   background: rgba(255, 244, 224, 0.13);
 }

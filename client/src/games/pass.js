@@ -13,6 +13,7 @@ import { send, serverNow } from '../net.js';
 import { h, setText } from '../ui/dom.js';
 import { sfx, haptic, crowd } from '../audio.js';
 import { clock } from '../ui/util.js';
+import { Coach } from '../ui/coach.js';
 
 const ST_DROP = 0;
 const ST_FLY = 1;
@@ -248,7 +249,13 @@ export class PassClient {
   seatPos(i) {
     const n = this.seats.length;
     const a = seatAngle(i, n) - seatAngle(Math.max(0, this.myIdx), n);
-    return { x: Math.sin(a) * PASS.ringR, z: Math.cos(a) * PASS.ringR, a };
+    const R = this.ringR();
+    return { x: Math.sin(a) * R, z: Math.cos(a) * R, a };
+  }
+
+  /** The ring grows past 12 seats so 16 people don't stand on each other. */
+  ringR() {
+    return Math.max(PASS.ringR, (this.seats?.length || 0) * 0.27);
   }
 
   buildCast() {
@@ -314,7 +321,7 @@ export class PassClient {
     if (box.r - box.l < 80 || box.b - box.t < 80) return;
     const elev = THREE.MathUtils.degToRad(W / H < 0.9 ? 50 : 42);
     const dir = new THREE.Vector3(0, Math.sin(elev), Math.cos(elev));
-    const R = PASS.ringR + 0.7;
+    const R = this.ringR() + 0.7;
     const pts = [];
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2;
@@ -551,6 +558,7 @@ export class PassClient {
     const p = this.myProblem();
     if (!p || !this.validTargets().includes(id)) return;
     send({ t: 'in', k: 'throw', c: this.seats.indexOf(id) });
+    this.coach?.done();
     haptic(10);
   }
 
@@ -559,6 +567,7 @@ export class PassClient {
     const p = this.myProblem();
     if (p && p.st === ST_LAND) {
       send({ t: 'in', k: 'catch' });
+      this.coachCatch?.done();
       haptic(14);
     }
   }
@@ -633,6 +642,13 @@ export class PassClient {
     const hud = h('div', { class: 'pp-hud' + (pc ? ' pc' : '') }, top, fx, status, toast, count, catchBtn, tray, board);
     root.appendChild(hud);
     this.hud = { hud, time, mine, status, toast, count, fx, catchBtn, tray, chips, board };
+    // the first time it lands on you: CATCH, then tap a name
+    this.coachCatch = new Coach(this.app, root, { target: () => this.hud?.catchBtn, text: 'TAP TO CATCH IT!', when: () => Boolean(this.hud?.catchBtn.classList.contains('on')) });
+    this.coach = new Coach(this.app, root, {
+      target: () => this.hud?.chipEls?.find((b) => !b.disabled),
+      text: () => (this.app.device === 'pc' ? "CLICK A NAME TO THROW IT" : "TAP A NAME TO THROW IT"),
+      when: () => Boolean(this.hud?.tray.classList.contains('on')) && !this.hud.catchBtn.classList.contains('on'),
+    });
     this.renderTray();
     this.updateHud();
     requestAnimationFrame(() => this.fitCamera());
@@ -700,6 +716,7 @@ export class PassClient {
         return b;
       });
       e.chips.replaceChildren(...e.chipEls);
+      e.chips.classList.toggle('many', order.length > 9);
     }
     for (const b of e.chipEls) {
       const id = b.dataset.id;

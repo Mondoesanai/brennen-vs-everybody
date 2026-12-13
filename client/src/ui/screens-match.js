@@ -643,14 +643,14 @@ export function resultsScreen(app) {
   // the overall order at a glance, above the fold: phones-only groups have no TV board
   const strip = h(
     'div',
-    { class: 'stand-strip', style: { '--d': `${(app.reduced ? 0.2 : STAMP_MS / 1000 + 0.3)}s` } },
+    { class: 'stand-strip' + (r.standings.length > 10 ? ' many' : ''), style: { '--d': `${(app.reduced ? 0.2 : STAMP_MS / 1000 + 0.3)}s` } },
     h('p', { class: 'eyebrow ss-label', text: 'Overall' }),
     ...r.standings.map((st) =>
       h(
         'div',
         { class: 'ss' + (st.id === s.you ? ' me' : '') + (st.id === s.starId ? ' star' : ''), title: app.name(st.id) },
         h('span', { class: 'ss-rank', text: String(st.rank) }),
-        face(app, st.id, 30),
+        face(app, st.id, r.standings.length > 10 ? 24 : 30),
         h('span', { class: 'ss-name', text: st.id === s.you ? 'You' : app.name(st.id) }),
         h('span', { class: 'ss-pts', text: fmt(st.total) }),
       ),

@@ -13,6 +13,7 @@ import { send, serverNow } from '../net.js';
 import { h, setText } from '../ui/dom.js';
 import { sfx, haptic, crowd } from '../audio.js';
 import { clock } from '../ui/util.js';
+import { Coach } from '../ui/coach.js';
 
 const OPEN_Y = 2.05; // crusher bottom when fully lifted
 const BLOCK_H = 1.25;
@@ -484,7 +485,10 @@ export class CustodyClient {
     this.holding[kind] = on;
     if (this.phase() !== 'play' && on) return;
     send({ t: 'in', k: kind, on });
-    if (on) haptic(8);
+    if (on) {
+      haptic(8);
+      this.coach?.done();
+    }
   }
 
   releaseAll() {
@@ -530,6 +534,13 @@ export class CustodyClient {
     const hud = h('div', { class: 'cu-hud' + (pc ? ' pc' : '') }, top, track, status, fx, toast, count, dock);
     root.appendChild(hud);
     this.hud = { hud, time, role, track, status, toast, fx, count, grip, act, legend, dock };
+    // first seconds: a hand on the one button, in plain words
+    this.coach = new Coach(this.app, root, {
+      target: () => this.hud?.act,
+      text: () => (this.myRole() === 'keeper' ? (this.app.device === 'pc' ? "HOLD SPACE TO LIFT THE GATE" : "HOLD TO LIFT THE GATE") : (this.app.device === 'pc' ? "HOLD → TO RUN" : "HOLD HERE TO RUN")),
+      when: () => this.myRole() !== 'watch',
+      move: 'hold',
+    });
     // press = hold; release on up / cancel / lost capture
     const down = (ev) => {
       ev.preventDefault();

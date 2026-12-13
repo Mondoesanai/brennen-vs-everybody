@@ -13,6 +13,7 @@ import { sfx, haptic, crowd } from '../audio.js';
 
 const OOFS = ['OOF!', 'BONK!', 'SPLAT!', 'OUCH!', 'WHOOPS!', 'NOT LIKE THIS'];
 import { ordinal, clock } from '../ui/util.js';
+import { Coach } from '../ui/coach.js';
 
 const W = 2.35; // lane width
 
@@ -304,6 +305,7 @@ export class RaceClient {
     const t = this.gt();
     if (applyTap(this.pred, t)) {
       send({ t: 'in', k: 'tap', n: 1 });
+      this.coach?.done();
       this.padPulse();
       sfx.tap();
     }
@@ -588,6 +590,7 @@ export class RaceClient {
     const hud = h('div', { class: 'race-hud' + (pc ? ' pc' : '') }, h('div', { class: 'rh-top' }, time, place, rival), rail, cue, count, finish, deal, flash, h('div', { class: 'rh-bottom' }, h('div', { class: 'rh-row' }, duckBtn, pad, jumpBtn), hint));
     root.appendChild(hud);
     this.hudEls = { hud, time, place, rival, rail, cue, count, finish, deal, pad, speedRing, flash, duckBtn, jumpBtn, railDots: new Map() };
+    this.coach = new Coach(this.app, root, { target: () => this.hudEls?.pad, text: () => (this.app.device === 'pc' ? "MASH SPACE TO RUN" : "TAP HERE FAST TO RUN") });
     this.flashHit = () => {
       flash.classList.remove('on');
       flash.textContent = OOFS[Math.floor(Math.random() * OOFS.length)];

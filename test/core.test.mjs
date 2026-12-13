@@ -40,7 +40,7 @@ test('placement payouts follow the published schedule and ties share a payout', 
 });
 
 test('payouts stay between the 200 floor and 1,000 for every room size', () => {
-  for (let n = 1; n <= 12; n++) {
+  for (let n = 1; n <= 16; n++) {
     let prev = Infinity;
     for (let rank = 1; rank <= n; rank++) {
       const p = payoutForRank(rank, n);
@@ -83,7 +83,7 @@ test('pairs form only by mutual choice while the clock runs', () => {
 });
 
 test('every room size resolves to pairs plus at most one trio, nobody left out', () => {
-  for (let n = 2; n <= 12; n++) {
+  for (let n = 2; n <= 16; n++) {
     for (let seed = 1; seed <= 25; seed++) {
       const ids = Array.from({ length: n }, (_, i) => `p${i}`);
       const p = new Pairing(ids, seed * 31 + n);

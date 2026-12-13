@@ -1831,6 +1831,17 @@ img.face {
 .ss.me .ss-rank {
   color: var(--lime);
 }
+.stand-strip.many {
+  gap: 3px 2px;
+}
+.stand-strip.many .ss {
+  min-width: 40px;
+  padding: 3px 2px 4px;
+}
+.stand-strip.many .ss-name {
+  max-width: 42px;
+  font-size: 10px;
+}
 .receipt {
   position: relative;
   padding: 14px 16px 14px;

@@ -14,6 +14,7 @@ import { sfx, haptic, crowd } from '../audio.js';
 
 const PLOPS = ['PLOP.', 'IN THE HOLE!', 'WHOOPS', 'BYE BYE BALL'];
 import { clock, ordinal } from '../ui/util.js';
+import { Coach } from '../ui/coach.js';
 
 const AXIS_COL = { h: '#FF6B57', v: '#47B5FF', g: '#FFC23D' };
 const BOARD_Y = 0.62;
@@ -699,6 +700,7 @@ export class MazeClient {
 
   setAxis(axis, a) {
     a = Math.round(Math.max(-1, Math.min(1, a)) * 20) / 20;
+    if (a && this.app.s?.phase?.name === 'play') this.coach?.done();
     this.local[axis] = a;
     const k = axis === 'h' ? 'mx' : 'my';
     const st = this.sent[k];
@@ -718,6 +720,7 @@ export class MazeClient {
   gate() {
     if (!this.myAxes().g || this.app.s?.phase?.name !== 'play') return;
     send({ t: 'in', k: 'gate' });
+    this.coach?.done();
     sfx.click?.();
     haptic(10);
   }
@@ -797,6 +800,23 @@ export class MazeClient {
     const hud = h('div', { class: 'mz-hud' + (pc ? ' pc' : '') }, h('div', { class: 'mz-top', 'data-topbar': '' }, time, cp, place), deal, toast, count, panel, board);
     root.appendChild(hud);
     this.hud = { hud, time, cp, place, deal, toast, count, role, partner, ctl, keys, panel, board };
+    // first seconds: a hand on YOUR control, in plain words (it differs per player)
+    this.coach = new Coach(this.app, root, {
+      target: () => {
+        const k = this.ctlMode;
+        if (this.coach) Object.assign(this.coach.o, k === 'g' ? { move: 'tap' } : { move: 'drag', dx: k === 'y' ? 0 : 60, dy: k === 'y' ? -50 : k === 'xy' ? -40 : 0 });
+        return k === 'g' ? this.hud?.gateBtn : this.strip?.el;
+      },
+      text: () => {
+        const k = this.ctlMode;
+        const pc = this.app.device === 'pc';
+        if (k === 'g') return pc ? 'SPACE OPENS THE GATES' : 'TAP TO OPEN THE GATES';
+        if (k === 'x') return pc ? 'PRESS ← → TO ROLL IT' : 'SLIDE ← → TO ROLL IT';
+        if (k === 'y') return pc ? 'PRESS ↑ ↓ TO ROLL IT' : 'SLIDE ↑ ↓ TO ROLL IT';
+        return pc ? 'ARROW KEYS ROLL THE BALL' : 'SLIDE TO ROLL THE BALL';
+      },
+      when: () => Boolean(this.ctlMode) && this.ctlMode !== 'none',
+    });
     this.ctlMode = null;
     this.renderControls();
     this.updateHud();

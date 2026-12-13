@@ -16,6 +16,7 @@ import { send, serverNow } from '../net.js';
 import { h, setText } from '../ui/dom.js';
 import { sfx, haptic, crowd } from '../audio.js';
 import { clock, ordinal } from '../ui/util.js';
+import { Coach } from '../ui/coach.js';
 
 const S = 1 / 40; // px → world units
 const X = (x) => (x - STACK.W / 2) * S;
@@ -540,6 +541,28 @@ export class StackClient {
     return { x: p.x / S + STACK.W / 2, y: STACK.H - p.y / S };
   }
 
+  /** The coach's prop: a free one on a shelf (sticky; teammates get different ones), dragged toward the plinth. */
+  coachProp() {
+    if (!this.playing()) return null;
+    const P = STACK.plinth;
+    const mid = (P.x0 + P.x1) / 2;
+    const ok = (v) => v && v.init && !v.broken && !v.tower && v.holder < 0 && (v.x < P.x0 - 8 || v.x > P.x1 + 8);
+    let v = this.items.get(this.coachItem);
+    if (!ok(v)) {
+      const d = (c) => Math.abs(c.x - mid) + Math.abs(c.y - P.top);
+      const c = [...this.items.values()].filter(ok).sort((a, b) => d(a) - d(b));
+      v = c[Math.max(0, this.team.indexOf(this.me)) % Math.max(1, c.length)] || null;
+      this.coachItem = v ? v.def.i : null;
+    }
+    if (!v) return null;
+    const a = this.worldToScreen(v.x, v.y);
+    const b = this.worldToScreen(mid, P.top - 40);
+    const L = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const k = Math.min(1, 110 / L);
+    if (this.coach) Object.assign(this.coach.o, { dx: (b.x - a.x) * k, dy: (b.y - a.y) * k });
+    return { x: a.x, y: a.y, r: 40 };
+  }
+
   worldToScreen(x, y, z = 0.5) {
     const v = new THREE.Vector3(X(x), Y(y), z).project(this.sc.camera);
     return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
@@ -685,6 +708,19 @@ export class StackClient {
       this.my.py = p.y;
       send({ t: 'in', k: 'grab', id: hit.def.i, x: p.x, y: p.y });
       this.renderDock();
+      // step two: where it goes
+      this.coach?.set({
+        target: () => {
+          const P = STACK.plinth;
+          let top = P.top;
+          for (const v of this.items.values()) if (v.tower && v.holder < 0 && !v.broken) top = Math.min(top, v.y - 24);
+          const s = this.worldToScreen((P.x0 + P.x1) / 2, top - 26);
+          return { x: s.x, y: s.y, r: 46 };
+        },
+        text: 'LET GO ON TOP',
+        move: 'none',
+        dim: false,
+      });
     });
     surface.addEventListener('pointermove', (e) => {
       if (e.pointerId !== this.my.pid) return;
@@ -697,6 +733,7 @@ export class StackClient {
     const end = (e) => {
       if (e.pointerId !== this.my.pid) return;
       this.dropMine();
+      this.coach?.done();
     };
     surface.addEventListener('pointerup', end);
     surface.addEventListener('pointercancel', end);
@@ -810,6 +847,8 @@ export class StackClient {
     root.style.touchAction = 'none';
     this.bindWorld(root);
     this.hud = { hud, time, height, place, alibi, toast, count, settle, dock, panel };
+    // first seconds: a hand on one prop, dragging it to the tower
+    this.coach = new Coach(this.app, root, { target: () => this.coachProp(), text: (this.app.device === 'pc' ? "DRAG THIS ONTO THE TOWER" : "DRAG THIS ONTO THE TOWER"), move: 'drag' });
     if (pc) panel.appendChild(alibi);
     this.renderPanel();
     this.renderDock();
@@ -887,7 +926,7 @@ export class StackClient {
       b.addEventListener('contextmenu', (ev) => ev.preventDefault());
       return b;
     };
-    e.dock.replaceChildren(rot(-1, '↺'), h('p', { class: 'sk-hint', text: holding ? 'Hold ↺ ↻ with your other thumb to turn it' : 'Hold a prop to carry it. Build on EXHIBIT A.' }), rot(1, '↻'));
+    e.dock.replaceChildren(rot(-1, '↺'), h('p', { class: 'sk-hint', text: holding ? 'Other thumb: hold ↺ ↻ to turn it' : 'Drag stuff onto the tower (EXHIBIT A)' }), rot(1, '↻'));
   }
 
   toast(big, sub, kind) {

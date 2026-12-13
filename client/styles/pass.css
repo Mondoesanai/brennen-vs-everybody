@@ -226,6 +226,16 @@
     transform 0.14s var(--spring),
     opacity 0.15s;
 }
+.pp-chips.many {
+  gap: 6px;
+}
+.pp-chips.many .pp-chip {
+  flex-basis: calc(25% - 6px);
+  min-height: 40px;
+  padding: 0 8px;
+  gap: 6px;
+  font-size: 13px;
+}
 .pp-chip::before {
   content: '';
   flex-shrink: 0;

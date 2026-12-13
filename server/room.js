@@ -13,7 +13,7 @@ import { createGame, AVAILABLE } from './games/index.js';
 import { buildReceipts, introLine } from './narrator.js';
 import { giftCopy, isGiftComplete, markGiftComplete } from './store.js';
 
-export const MAX_PLAYERS = 12;
+export const MAX_PLAYERS = 16;
 export const MIN_PLAYERS = Number(process.env.BVE_MIN_PLAYERS || 4);
 const HOST_HANDOFF_MS = 15000;
 
@@ -90,7 +90,7 @@ export class Room {
       return { ok: true, player: existing, rejoined: true };
     }
     const connectedCount = [...this.players.values()].length;
-    if (connectedCount >= MAX_PLAYERS) return { ok: false, code: 'full', message: 'This room is full (12 players).' };
+    if (connectedCount >= MAX_PLAYERS) return { ok: false, code: 'full', message: `This room is full (${MAX_PLAYERS} players).` };
     let name = cleanName(rawName);
     const wantsStar = seat === 'star';
     if (wantsStar) {

@@ -19,6 +19,7 @@ import { send, serverNow } from '../net.js';
 import { h, setText } from '../ui/dom.js';
 import { sfx, crowd, haptic } from '../audio.js';
 import { clock, ordinal } from '../ui/util.js';
+import { Coach } from '../ui/coach.js';
 
 const S = 1 / 40; // px → world units
 const X = (x) => (x - PACK.W / 2) * S;
@@ -783,6 +784,17 @@ export class PackClient {
       this.my.px = p.x;
       this.my.py = p.y;
       send({ t: 'in', k: 'grab', id: hit.def.i, x: p.x, y: p.y });
+      // step two: where it goes
+      this.coach?.set({
+        target: () => {
+          const b = PACK.bag;
+          const [x, y] = this.screenAt((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2);
+          return { x, y, r: 58 };
+        },
+        text: 'LET GO IN THE BAG',
+        move: 'none',
+        dim: false,
+      });
     });
     surface.addEventListener('pointermove', (e) => {
       if (e.pointerId !== this.my.pid) return;
@@ -795,6 +807,7 @@ export class PackClient {
     const end = (e) => {
       if (e.pointerId !== this.my.pid) return;
       this.dropMine();
+      this.coach?.done();
     };
     surface.addEventListener('pointerup', end);
     surface.addEventListener('pointercancel', end);
@@ -1033,6 +1046,25 @@ export class PackClient {
     root.style.touchAction = 'none';
     this.bindWorld(root);
     this.hud = { hud, time, val, place, deal, tagLayer, floats, toast, count, panel, board, tags: new Map(), who: new Map(), here: null };
+    // first seconds: a hand on one green-tag thing, dragging it up toward the bag
+    this.coach = new Coach(this.app, root, {
+      target: () => {
+        const tg = this.pickTarget();
+        if (!tg) return null;
+        const [x, y] = this.screenAt(tg.x, tg.y);
+        return { x, y, r: 40 };
+      },
+      text: 'DRAG THIS INTO THE BAG',
+      move: 'drag',
+      dy: -100,
+    });
+    // whoever has the tilt (first turn only): the ◀ ▶ buttons
+    this.coachTilt = new Coach(this.app, root, {
+      target: () => this.hud?.grav?.querySelector('.pk-ctl'),
+      text: () => (this.tilt.sensor ? 'TILT YOUR PHONE' : (this.app.device === 'pc' ? "HOLD Q OR E TO TILT" : "HOLD ◀ ▶ TO TILT THE ROOM")),
+      when: () => this.amCaptain() && this.coach.gone,
+      move: 'hold',
+    });
     this.buildPanel();
     this.updateHud();
     requestAnimationFrame(() => this.fitCamera());
@@ -1105,6 +1137,7 @@ export class PackClient {
       } catch {}
       this.tilt.hold = dir;
       btn.classList.add('held');
+      this.coachTilt?.done();
       sfx.click();
       haptic(8);
     });
@@ -1138,6 +1171,7 @@ export class PackClient {
         dial.setPointerCapture(pid);
       } catch {}
       dial.classList.add('held');
+      this.coachTilt?.done();
       set(ev);
     });
     dial.addEventListener('pointermove', (ev) => {

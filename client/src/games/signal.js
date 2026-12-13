@@ -9,6 +9,7 @@ import { send, serverNow } from '../net.js';
 import { h, setText } from '../ui/dom.js';
 import { sfx, crowd, haptic } from '../audio.js';
 import { clock } from '../ui/util.js';
+import { Coach } from '../ui/coach.js';
 
 const SYM = {
   heart: '<path d="M20 34C8 25.5 3.5 19.5 3.5 13 3.5 8 7.3 4.5 11.8 4.5c3.4 0 6.3 2 8.2 5 1.9-3 4.8-5 8.2-5 4.5 0 8.3 3.5 8.3 8.5 0 6.5-4.5 12.5-16.5 21z"/>',
@@ -369,6 +370,7 @@ export class SignalClient {
     const t = this.snap?.team;
     if (!t) return;
     send({ t: 'in', k: 'press', id: color });
+    this.coach?.done();
     sfx.tap();
     haptic(8);
   }
@@ -478,6 +480,24 @@ export class SignalClient {
     const hud = h('div', { class: 'sig-hud' + (pc ? ' pc' : '') }, flash, h('div', { class: 'sig-top', 'data-topbar': '' }, time, stage, score), deal, panel, board, count);
     root.appendChild(hud);
     this.hud = { hud, time, stage, score, deal, role, twist, dots, doBig, doSub, doLine, view, pre, monitor, talk, replayBtn, fieldWrap, lock, freeze, between, board, count, panel, keys, pops, flash };
+    // first seconds of each job: the watcher yells, the tapper taps
+    this.coachW = new Coach(this.app, root, {
+      target: () => this.hud?.monitor,
+      text: () => (this.jobRole() === 'solo' ? 'REMEMBER THESE COLORS' : 'YELL THESE COLORS OUT!'),
+      when: () => {
+        if (this.mode === 'monitor') return (this.coachSawMon = true);
+        if (this.coachSawMon) this.coachW.done();
+        return false;
+      },
+      move: 'none',
+      place: 'below',
+    });
+    this.coach = new Coach(this.app, root, {
+      target: () => this.hud?.fieldWrap,
+      text: () => (this.jobRole() === 'solo' ? 'NOW TAP THEM IN ORDER' : (this.app.device === 'pc' ? "CLICK THE COLORS THEY YELL" : "TAP THE COLORS THEY YELL")),
+      when: () => this.mode === 'pad' && !this.fieldView?.locked,
+      place: 'above',
+    });
     // The pad always fits the space left under the prompt, however many lines it takes.
     this.ro?.disconnect();
     if (window.ResizeObserver) {

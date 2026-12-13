@@ -18,6 +18,7 @@ import { send, serverNow } from '../net.js';
 import { h, btn, setText } from '../ui/dom.js';
 import { sfx, crowd, music, haptic } from '../audio.js';
 import { clock } from '../ui/util.js';
+import { Coach } from '../ui/coach.js';
 
 const fmt = fmtPoints;
 const signed = (n) => (n > 0 ? `+${fmt(n)}` : n < 0 ? `−${fmt(-n)}` : '0');
@@ -1016,6 +1017,8 @@ export class TrustClient {
     const hud = h('div', { class: 'tr-hud' + (pc ? ' pc' : '') }, top, fx, banner, pop, sheet);
     root.appendChild(hud);
     this.hud = { hud, time, stake, banner, fx, pop, sheet, main, lk };
+    // ring + hand only: the sheet's big heading already says what to do
+    this.coach = new Coach(this.app, root, { target: () => this.coachSpot(), text: '', when: () => Boolean(this.coachSpot()), ms: 9000 });
     this.renderSheet(true);
     this.paintLocks();
     this.restBanner();
@@ -1025,6 +1028,18 @@ export class TrustClient {
 
   unmountHud() {
     this.hud = null;
+  }
+
+  /** Where the finale's coach points, or null when nothing is owed. */
+  coachSpot() {
+    const e = this.hud;
+    if (!e || this.reveal || this.snap?.mine) return null;
+    const step = this.step();
+    const role = this.role();
+    const q = (s) => e.main.querySelector(s);
+    if (step === 'pick' && role === 'star') return this.pickSel == null ? q('.tr-cand') : q('.tr-sticky .btn');
+    if (step !== 'decide' || role === 'watch') return null;
+    return role === 'jury' || this.sel == null ? q('.tr-opts') : q('.tr-lock');
   }
 
   onDevice() {
@@ -1179,7 +1194,7 @@ export class TrustClient {
     } else if (step === 'pick') {
       if (role === 'star') {
         kids.push(...this.instr(`${fmt(stake)} points on the line`, 'PICK WHO YOU TRUST', null, 'gold'));
-        const list = h('div', { class: 'tr-cands' });
+        const list = h('div', { class: 'tr-cands' + (this.contestants.length > 7 ? ' many' : '') });
         this.contestants.forEach((id, i) => {
           const fct = this.facts?.[id];
           const b = h(

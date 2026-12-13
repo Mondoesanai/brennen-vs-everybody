@@ -1303,6 +1303,9 @@ body.tvmode .excuse-bubble .eb-txt {
   flex-wrap: wrap;
   gap: 28px;
 }
+.tvt-duel:has(> :nth-child(9)) {
+  gap: 12px 18px;
+}
 .tvt-side {
   display: grid;
   justify-items: center;

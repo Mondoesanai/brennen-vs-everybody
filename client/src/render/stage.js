@@ -359,7 +359,7 @@ export class StageScene extends BaseScene {
       const per = groups.length;
       groups.forEach((g, gi) => {
         const cx = per === 1 ? 0 : -4.2 + (gi % 4) * (8.4 / Math.max(1, Math.min(4, per) - 1));
-        const cz = gi < 4 ? 0.6 : -2.2;
+        const cz = 0.6 - 2.8 * Math.floor(gi / 4);
         g.forEach((id, k) => slots.push({ id, x: cx + (k - (g.length - 1) / 2) * 0.95, z: cz + (k % 2) * 0.1 }));
       });
     } else {
@@ -367,22 +367,16 @@ export class StageScene extends BaseScene {
       // curve, with a second staggered row past seven people
       const star = list.find((c) => c.p.isStar);
       const others = list.filter((c) => !c.p.isStar);
-      const front = others.slice(0, 6);
-      const back = others.slice(6);
       const sp = 1.55;
       const curve = (x) => 1.3 - 0.09 * x * x;
       if (star) slots.push({ id: star.p.id, x: 0, z: 1.5 });
-      front.forEach((c, i) => {
-        const k = Math.floor(i / 2) + 1;
+      // rows of six; odd rows sit in the gaps of the row in front (16 people = 3 rows)
+      others.forEach((c, j) => {
+        const row = Math.floor(j / 6);
+        const i = j % 6;
         const side = i % 2 ? 1 : -1;
-        const x = side * k * sp - (star ? 0 : side * sp * 0.5);
-        slots.push({ id: c.p.id, x, z: curve(x) });
-      });
-      back.forEach((c, i) => {
-        const k = Math.floor(i / 2);
-        const side = i % 2 ? 1 : -1;
-        const x = side * (k * sp + sp * 0.5);
-        slots.push({ id: c.p.id, x, z: curve(x) - 1.6 });
+        const x = row % 2 ? side * (Math.floor(i / 2) * sp + sp * 0.5) : side * (Math.floor(i / 2) + 1) * sp - (star ? 0 : side * sp * 0.5);
+        slots.push({ id: c.p.id, x, z: curve(x) - 1.6 * row });
       });
     }
     for (const s of slots) {

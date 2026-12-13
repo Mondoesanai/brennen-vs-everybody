@@ -11,6 +11,7 @@ import { send, serverNow } from '../net.js';
 import { h, setText } from '../ui/dom.js';
 import { sfx, crowd, haptic } from '../audio.js';
 import { clock } from '../ui/util.js';
+import { Coach } from '../ui/coach.js';
 import { buildItem, buildProjectile, buildCompanion, EFFECT_COLORS } from './arena-items.js';
 import { designById } from '../../../shared/characters.js';
 import { Sparks } from '../render/sparks.js';
@@ -1077,6 +1078,15 @@ export class ArenaClient {
   // ───── input ─────
   setStick(x, y) {
     const m = Math.hypot(x, y);
+    if (m > 0.3 && this.coach && !this.coachWalked && this.app.s?.phase?.name === 'play') {
+      this.coachWalked = true;
+      const star = () => this.app.name(this.app.s.starId).toUpperCase();
+      this.coach.set({
+        target: () => (this.app.device === 'pc' ? this.hud?.keys : this.hud?.actBtn),
+        text: () => (this.app.device === 'pc' ? 'HOLD SPACE TO HIT' : this.isStar ? 'HOLD TO HIT BACK' : `HOLD TO HIT ${star()}`),
+        move: 'hold',
+      });
+    }
     if (m > 1) {
       x /= m;
       y /= m;
@@ -1127,6 +1137,7 @@ export class ArenaClient {
   holdAct(on) {
     clearInterval(this.actRepeat);
     if (on) {
+      if (this.app.s?.phase?.name === 'play') this.coach?.done();
       this.act();
       this.actRepeat = setInterval(() => this.act(), 160);
     }
@@ -1400,6 +1411,15 @@ export class ArenaClient {
     const hud = h('div', { class: 'ar-hud' + (pc ? ' pc' : '') + (this.isStar ? ' is-star' : '') }, top, fx, arrow, toast, count, me, say, ctl, keys, board, splash, flash);
     root.appendChild(hud);
     this.hud = { hud, time, bossName, hpFill, hpGhost, armorFill, armorTag, bossBar, toast, count, fx, arrow, me, say, ctl, keys, board, splash, flash };
+    // first seconds: walk (the stick), then hit (the big button)
+    this.coachWalked = false;
+    this.coach = new Coach(this.app, root, {
+      target: () => (this.app.device === 'pc' ? this.hud?.keys : this.thumb?.el),
+      text: () => (this.app.device === 'pc' ? "PRESS WASD TO WALK" : "DRAG HERE TO WALK"),
+      move: 'drag',
+      dx: 50,
+      dy: -40,
+    });
     this.sayState = null;
     this.renderControls(true);
     this.updateHud();

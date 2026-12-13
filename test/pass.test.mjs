@@ -151,7 +151,7 @@ test('deal: paid only for three real passes to the named rival', () => {
 });
 
 test('bots passing at random: every burst is assigned, results rank fewest bursts first', () => {
-  for (const n of [4, 5, 8, 12]) {
+  for (const n of [4, 5, 8, 12, 16]) {
     const { g } = setup(n, 100 + n);
     let rnd = n * 7;
     const rand = () => ((rnd = (rnd * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);

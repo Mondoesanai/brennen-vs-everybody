@@ -15,6 +15,7 @@ import { send, serverNow } from '../net.js';
 import { h, setText } from '../ui/dom.js';
 import { sfx, haptic, crowd } from '../audio.js';
 import { clock, ordinal } from '../ui/util.js';
+import { Coach } from '../ui/coach.js';
 
 const S = 1 / 40; // px → world units
 const X = (x) => (x - ELEV.W / 2) * S;
@@ -783,6 +784,7 @@ export class ElevatorClient {
       this.my.px = p.x;
       this.my.py = p.y;
       this.grabbedOnce = true;
+      this.coach?.done();
       this.hud?.hint?.classList.add('gone');
       send({ t: 'in', k: 'grab', id: hit.def.i, x: p.x, y: p.y });
     });
@@ -873,12 +875,14 @@ export class ElevatorClient {
     const toast = h('div', { class: 'el-toast' }, h('p', { class: 'et-big display' }), h('p', { class: 'et-sub' }));
     const count = h('div', { class: 'el-count display' });
     const board = h('div', { class: 'el-board', 'data-occlude': '' });
-    const hint = h('div', { class: 'el-hint' }, pc ? 'Click and drag luggage · fling to shove' : 'Hold a bag to grab it · drag · flick to shove');
+    const hint = h('div', { class: 'el-hint' }, pc ? 'Drag bags to the high side. Fling one to shove.' : 'Drag bags to the high side. Flick one to shove.');
     const hud = h('div', { class: 'el-hud' + (pc ? ' pc' : '') }, h('div', { class: 'el-top', 'data-topbar': '' }, time, floor, place), meter, gold, deal, toast, count, board, hint);
     root.appendChild(hud);
     root.style.touchAction = 'none';
     this.bindWorld(root);
     this.hud = { hud, time, floor, place, meter, needle, gold, deal, toast, count, board, hint };
+    // first seconds: a hand on one bag, sliding it toward the high side
+    this.coach = new Coach(this.app, root, { target: () => this.coachBag(), text: 'DRAG BAGS · KEEP IT FLAT', move: 'drag' });
     if (this.grabbedOnce) hint.classList.add('gone');
     // the meter's green band is the real red line, to scale
     meter.style.setProperty('--ok', `${((ELEV.redLine / ELEV.maxTilt) * 50).toFixed(2)}%`);
@@ -891,6 +895,32 @@ export class ElevatorClient {
   unmountHud() {
     this.dropMine();
     this.hud = null;
+  }
+
+  /** The coach's bag: a free one on the deck, low side first (sticky), and which way to slide it. */
+  coachBag() {
+    const ang = this.view.ang;
+    const py = ELEV.pivot.y;
+    const ok = (v) => v && v.init && !v.lost && v.holder < 0 && v.y > py - 170 && v.y < py + 30;
+    let v = this.items.get(this.coachItem);
+    if (!ok(v)) {
+      const side = ang > 0.01 ? 1 : ang < -0.01 ? -1 : 0;
+      v = null;
+      let best = -Infinity;
+      for (const c of this.items.values()) {
+        if (!ok(c)) continue;
+        const sc = side ? (c.x - ELEV.W / 2) * side : -Math.abs(c.x - ELEV.W / 2);
+        if (sc > best) {
+          best = sc;
+          v = c;
+        }
+      }
+      this.coachItem = v ? v.def.i : null;
+    }
+    if (!v) return null;
+    if (this.coach) this.coach.o.dx = ang > 0.01 ? -80 : ang < -0.01 ? 80 : v.x > ELEV.W / 2 ? -70 : 70;
+    const q = new THREE.Vector3(X(v.x), Y(v.y), 0).project(this.sc.camera);
+    return { x: (q.x * 0.5 + 0.5) * window.innerWidth, y: (-q.y * 0.5 + 0.5) * window.innerHeight, r: 38 };
   }
 
   onDevice() {

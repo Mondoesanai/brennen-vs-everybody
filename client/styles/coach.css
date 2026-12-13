@@ -1,0 +1,171 @@
+/* First-seconds pointer (client/src/ui/coach.js): ring + hand + one short line. */
+.coach {
+  position: fixed;
+  inset: 0;
+  z-index: 58;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.25s var(--out), visibility 0s linear 0.25s;
+}
+.coach.on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.2s var(--out), visibility 0s;
+}
+.co-spot,
+.co-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+.co-dim,
+.co-ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+}
+/* everything else steps back a little so the one control pops */
+.co-dim {
+  box-shadow: 0 0 0 200vmax rgba(10, 4, 40, 0.34);
+}
+.co-ring {
+  border: 4px solid var(--gold);
+  box-shadow: 0 0 0 3px rgba(18, 11, 51, 0.55), 0 0 26px 6px rgba(255, 194, 61, 0.75), inset 0 0 18px rgba(255, 194, 61, 0.45);
+  animation: co-breathe 0.9s ease-in-out infinite alternate;
+}
+.co-ring::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 4px solid var(--gold);
+  animation: co-ping 1.1s var(--out) infinite;
+}
+@keyframes co-breathe {
+  from {
+    transform: translate(-50%, -50%) scale(1);
+  }
+  to {
+    transform: translate(-50%, -50%) scale(1.05);
+  }
+}
+@keyframes co-ping {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+.co-hand {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(var(--hx, 0px), var(--hy, 0px));
+}
+.co-finger {
+  display: block;
+  font-size: 54px;
+  line-height: 1;
+  margin: -2px 0 0 -24px; /* fingertip on the point */
+  filter: drop-shadow(0 4px 0 rgba(18, 11, 51, 0.55)) drop-shadow(0 0 10px rgba(255, 244, 224, 0.6));
+  animation: co-tap 0.8s var(--spring) infinite;
+}
+/* one instruction at a time: a game's own "do this" line steps aside while the pointer is up */
+.play:has(> .coach.on) .ar-say {
+  opacity: 0;
+}
+.coach.nodim .co-dim,
+.co-hand.none {
+  display: none;
+}
+.co-hand.hold .co-finger {
+  animation: co-hold 1.4s var(--out) infinite;
+}
+.co-hand.drag .co-finger {
+  animation: co-drag 1.5s var(--out) infinite;
+}
+@keyframes co-tap {
+  0%,
+  100% {
+    transform: translate(0, 16px) scale(1);
+  }
+  45% {
+    transform: translate(0, 0) scale(0.88);
+  }
+}
+@keyframes co-hold {
+  0% {
+    transform: translate(0, 18px) scale(1);
+  }
+  25%,
+  85% {
+    transform: translate(0, 0) scale(0.86);
+  }
+  100% {
+    transform: translate(0, 18px) scale(1);
+  }
+}
+@keyframes co-drag {
+  0% {
+    transform: translate(0, 10px) scale(1);
+    opacity: 0;
+  }
+  12% {
+    transform: translate(0, 0) scale(0.88);
+    opacity: 1;
+  }
+  80% {
+    transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(0.88);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(1);
+    opacity: 0;
+  }
+}
+.co-pill {
+  display: inline-block;
+  white-space: nowrap;
+  max-width: calc(100vw - 20px);
+  padding: 9px 18px 10px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: var(--ink);
+  font-size: clamp(19px, 5.6vw, 26px);
+  letter-spacing: 0.01em;
+  line-height: 1.05;
+  box-shadow: 0 5px 0 var(--gold-d), 0 16px 30px -10px rgba(8, 2, 50, 0.8);
+}
+.co-pill.pop {
+  animation: co-pop 0.45s var(--spring) both, co-bob 1.6s ease-in-out 0.45s infinite alternate;
+}
+@keyframes co-pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes co-bob {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-5px);
+  }
+}
+body.reduced .co-ring,
+body.reduced .co-ring::after,
+body.reduced .co-finger,
+body.reduced .co-pill.pop {
+  animation: none;
+}
