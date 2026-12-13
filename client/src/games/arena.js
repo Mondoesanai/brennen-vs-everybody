@@ -25,6 +25,9 @@ const F_BOOST = 32;
 const F_INVULN = 128;
 const STAR_SCALE = 1.5;
 const CH_SCALE = 0.92;
+// Brennan is one against everybody: his camera shows more of the floor so he
+// sees who is coming. Presentation only; reach, damage and scoring are untouched.
+const STAR_VIEW = 6;
 
 // The equip step, simplified: six big tiles (one already picked for you),
 // typing your own item is still there for the brave.
@@ -322,9 +325,10 @@ export class ArenaClient {
       cone.material = cone.material.clone();
       sc.add(cone);
     }
-    this.sparks = new Sparks(sc);
+    this.sparks = new Sparks(sc, 640);
+    this.sparks.pts.material.size = 0.5;
     // reusable shockwave rings
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 12; i++) {
       const r = mesh(G.torus(1, 0.06, Math.PI * 2, 64), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0, depthWrite: false }), { rx: Math.PI / 2, y: 0.08 });
       r.visible = false;
       sc.add(r);
@@ -517,7 +521,7 @@ export class ArenaClient {
     const elev = THREE.MathUtils.degToRad(equip ? 16 : portrait ? 52 : 47);
     const cs = (this.isStar ? STAR_SCALE : CH_SCALE) / 0.95;
     const dir = new THREE.Vector3(0, Math.sin(elev), Math.cos(elev));
-    const view = equip ? 1.05 * cs : ARENA.view;
+    const view = equip ? 1.05 * cs : this.viewR();
     const pts = [];
     if (equip) {
       for (const [x, y, z] of [[-1, 0, 0], [1, 0, 0], [0, 2.3, 0], [0, -0.05, 0.6]]) pts.push(new THREE.Vector3(x * view, y * cs, z * cs));
@@ -573,6 +577,20 @@ export class ArenaClient {
     this.sc.labels.setClip({ top: fr.t + 2, right: W - fr.r, bottom: 0 });
   }
 
+  /** Radius of floor this screen shows around its follow point. */
+  viewR() {
+    return this.isStar ? STAR_VIEW : ARENA.view;
+  }
+
+  /** Hit-stop: the fighters freeze for a beat on a big hit (never back to back). */
+  hitStop(ms) {
+    if (this.app.reduced) return;
+    const now = performance.now();
+    if (now < (this.stopReady || 0)) return;
+    this.stopUntil = now + ms;
+    this.stopReady = now + ms + 220;
+  }
+
   followPoint(out) {
     const me = this.ents[this.meIdx];
     if (this.cam?.equip) {
@@ -604,7 +622,7 @@ export class ArenaClient {
     }
     // keep the view on the stage
     const m = Math.hypot(fx, fy);
-    const lim = ARENA.R - ARENA.view * 0.55;
+    const lim = ARENA.R - this.viewR() * 0.55;
     if (m > lim) {
       fx *= lim / m;
       fy *= lim / m;
@@ -681,8 +699,10 @@ export class ArenaClient {
     const kind = e?.st?.family || 'projectile';
     const m = buildProjectile(e?.bp || { palette: ['#FFF', '#FFF', '#FFF'], shape: 'ball', effect: 'spark' }, kind);
     m.position.set(wx(x), 0.75, wz(y));
+    m.scale.multiplyScalar(1.5);
     this.scene.add(m);
-    const q = { id, owner, m, sx: x, sy: y, x, y, vx, vy, at: performance.now(), born: performance.now(), kind };
+    const trail = EFFECT_COLORS[e?.bp?.effect] || EFFECT_COLORS.spark;
+    const q = { id, owner, m, sx: x, sy: y, x, y, vx, vy, at: performance.now(), born: performance.now(), kind, trail };
     if (kind === 'tether' && e?.bp) {
       // a streamer that unrolls behind the throw
       const tail = mesh(G.box(0.08, 0.012, 1), M(e.bp.palette[0], { rough: 0.9 }), {});
@@ -702,7 +722,7 @@ export class ArenaClient {
     if (splat) {
       const e = this.ents[q.owner];
       const fx = EFFECT_COLORS[e?.bp?.effect] || EFFECT_COLORS.spark;
-      this.sparks.burst(wx(x ?? q.x), 0.6, wz(y ?? q.y), fx, 8, 2.5, 2);
+      this.sparks.burst(wx(x ?? q.x), 0.6, wz(y ?? q.y), fx, 16, 3.5, 2.5);
     }
   }
 
@@ -895,7 +915,10 @@ export class ArenaClient {
       if (mine || onMe) sfx.latch();
     } else {
       const big = m.d >= 20;
-      this.sparks.burst(hx, hy, hz, fx, mine ? 20 : 12, mine ? 4.5 : 3.5, 3);
+      this.sparks.burst(hx, hy, hz, fx, mine ? 34 : 20, mine ? 6 : 4.5, 4);
+      this.sparks.burst(hx, hy, hz, ['#FFFFFF'], big ? 18 : 8, big ? 7.5 : 5, 2);
+      this.ring(t.x, t.y, big ? 2.6 : 1.5, fx[0], big ? 0.45 : 0.3);
+      if (big) this.ring(t.x, t.y, 1.4, '#FFFFFF', 0.3);
       if (t.ch.state === 'hit') t.ch.stateT = 0;
       t.ch.setState('hit', { blend: 0.04 });
       t.anim = 'hit';
@@ -911,16 +934,26 @@ export class ArenaClient {
       }
       if (mine) {
         (sfx[HIT_SFX[m.fx]] || sfx.bonk)();
+        sfx.thud();
         if (big) sfx.crash();
         haptic(big ? [20, 30, 40] : 18);
         if (t.boss) this.bumpCombo(t);
         this.kick = calm ? 0 : Math.max(this.kick, big ? 1 : 0.6);
-        this.shake = Math.max(this.shake, calm ? 0 : big ? 0.3 : 0.12);
+        this.shake = Math.max(this.shake, calm ? 0 : big ? 0.45 : 0.2);
+        this.hitStop(big ? 110 : 45);
       }
       if (onMe) {
         sfx.thud();
-        haptic(30);
-        this.shake = Math.max(this.shake, calm ? 0 : 0.22);
+        if (big) sfx.crash();
+        haptic(big ? [30, 30, 60] : 30);
+        this.shake = Math.max(this.shake, calm ? 0 : big ? 0.5 : 0.3);
+        if (big) this.hitStop(110);
+      }
+      if (!mine && !onMe) {
+        // everyone else still feels the big ones
+        if (big) sfx.bonk();
+        this.shake = Math.max(this.shake, calm ? 0 : big ? 0.25 : t.boss ? 0.08 : 0);
+        if (big) this.hitStop(70);
       }
       if (t.boss && by && !by.boss) by.ch.express('joy', 0.9);
       // the room reacts: big hits get an OOH, the rest a laugh now and then
@@ -951,7 +984,11 @@ export class ArenaClient {
     e.alive = false;
     e.koT = 0.001;
     e.ch.setState('ko');
-    this.sparks.burst(wx(e.x), 1, wz(e.y), ['#FFD84A', '#FFFFFF', '#FF6B57'], 22, 4.5, 4);
+    this.sparks.burst(wx(e.x), 1, wz(e.y), ['#FFD84A', '#FFFFFF', '#FF6B57'], 40, 6.5, 5);
+    this.ring(e.x, e.y, 3, '#FF6B57', 0.55);
+    this.ring(e.x, e.y, 1.8, '#FFFFFF', 0.4);
+    this.hitStop(140);
+    this.shake = Math.max(this.shake, calm ? 0 : 0.3);
     this.koN = (this.koN || 0) + 1;
     this.floater(e, KO_WORDS[this.koN % KO_WORDS.length], 'ko');
     const b = this.ents[m.by];
@@ -966,13 +1003,13 @@ export class ArenaClient {
       haptic([40, 50, 90]);
       sfx.crash();
       setTimeout(() => sfx.sad(), 250);
-      this.shake = Math.max(this.shake, calm ? 0 : 0.4);
+      this.shake = Math.max(this.shake, calm ? 0 : 0.6);
     } else if (m.by === this.meIdx) {
       sfx.ding();
       sfx.crash();
       haptic([20, 30, 20]);
       this.floater(b || e, 'GOT ONE!', 'combo');
-      this.shake = Math.max(this.shake, calm ? 0 : 0.25);
+      this.shake = Math.max(this.shake, calm ? 0 : 0.45);
     } else sfx.thud();
     this.react(Math.random() < 0.5 ? 'ooh' : 'laugh', 1.8);
   }
@@ -1656,7 +1693,9 @@ export class ArenaClient {
     const t = now / 1000;
     const phase = this.phase();
     const age = this.snapAt ? Math.min(0.12, (now - this.snapAt) / 1000) : 0;
-    const k = 1 - Math.exp(-16 * dt);
+    // hit-stop: fighters freeze for a beat; camera, shake and sparks keep going
+    const adt = now < (this.stopUntil || 0) ? dt * 0.06 : dt;
+    const k = 1 - Math.exp(-16 * adt);
     const equip = phase === 'equip';
     for (const e of this.ents) {
       // position: chase the extrapolated server position
@@ -1701,7 +1740,7 @@ export class ArenaClient {
         else ch.setState('idle');
         e.anim = null;
       }
-      ch.update(dt);
+      ch.update(adt);
       // status visuals
       const slowed = Boolean(e.flags & F_SLOW) && e.alive;
       e.wrap.visible = slowed;
@@ -1749,8 +1788,10 @@ export class ArenaClient {
       const qa = (now - q.at) / 1000;
       q.x = q.sx + q.vx * qa;
       q.y = q.sy + q.vy * qa;
-      q.m.position.set(wx(q.x), 0.75, wz(q.y));
+      const hop = Math.sin(Math.min(1, qa / 0.6) * Math.PI) * 0.35;
+      q.m.position.set(wx(q.x), 0.75 + hop, wz(q.y));
       q.m.rotation.y = Math.atan2(q.vx, -q.vy) + Math.PI;
+      if (Math.random() < 0.6) this.sparks.burst(wx(q.x), 0.75 + hop, wz(q.y), q.trail, 1, 0.5, 0.4);
       if (q.m.userData.spin) q.m.rotation.x += dt * q.m.userData.spin;
       if (q.tail) {
         const len = Math.min(2.2, (now - q.born) / 1000 * 12);
@@ -1800,8 +1841,9 @@ export class ArenaClient {
         cam.position.copy(this.camAt).addScaledVector(this.cam.dir, D);
         if (this.shake > 0) {
           this.shake = Math.max(0, this.shake - dt * 1.6);
-          cam.position.x += (Math.random() - 0.5) * this.shake * 0.5;
-          cam.position.y += (Math.random() - 0.5) * this.shake * 0.4;
+          const amp = this.shake * Math.max(0.5, D * 0.055);
+          cam.position.x += (Math.random() - 0.5) * amp;
+          cam.position.y += (Math.random() - 0.5) * amp * 0.8;
         }
         cam.lookAt(this.camAt);
         this.sc.sun.position.set(this.camAt.x - 6, 18, this.camAt.z + 9);

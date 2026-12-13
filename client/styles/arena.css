@@ -161,7 +161,7 @@
   left: 0;
   top: 0;
   font-family: var(--display);
-  font-size: 26px;
+  font-size: 30px;
   line-height: 1;
   color: var(--cream);
   white-space: nowrap;
@@ -177,7 +177,7 @@
   -webkit-text-stroke-width: 4px;
 }
 .ar-float.ko {
-  font-size: 38px;
+  font-size: 48px;
   color: var(--coral);
 }
 .ar-float.armor {
@@ -185,12 +185,12 @@
   color: #ffe08a;
 }
 .ar-float.boss {
-  font-size: 30px;
+  font-size: 36px;
   color: var(--pink);
 }
 /* my own hits: bigger, gold, on a comic starburst */
 .ar-float.mine {
-  font-size: 40px;
+  font-size: 46px;
   color: var(--gold);
   z-index: 2;
 }
@@ -211,7 +211,7 @@
   background: #8a6a1a;
 }
 .ar-float.big {
-  font-size: 36px;
+  font-size: 44px;
   color: var(--lime);
 }
 .ar-float.ouch {
@@ -236,11 +236,11 @@
 }
 @keyframes ar-float {
   0% {
-    scale: 1.7;
+    scale: 2.3;
     opacity: 0;
   }
   14% {
-    scale: 0.92;
+    scale: 0.88;
     opacity: 1;
   }
   26% {
