@@ -19,6 +19,7 @@ import { h, btn, setText } from '../ui/dom.js';
 import { sfx, crowd, music, haptic } from '../audio.js';
 import { clock } from '../ui/util.js';
 import { Coach } from '../ui/coach.js';
+import { facePicker } from '../ui/facepick.js';
 
 const fmt = fmtPoints;
 const signed = (n) => (n > 0 ? `+${fmt(n)}` : n < 0 ? `−${fmt(-n)}` : '0');
@@ -940,10 +941,11 @@ export class TrustClient {
 
   // ───── input ─────
   pick(i) {
-    if (this.step() !== 'pick' || this.role() !== 'star' || this.phase() !== 'play') return;
-    if (!this.contestants[i]) return;
+    if (this.step() !== 'pick' || this.role() !== 'star' || this.phase() !== 'play') return false;
+    if (!this.contestants[i]) return false;
     send({ t: 'in', k: 'pick', c: i });
     haptic(15);
+    return true;
   }
 
   /** For the star: how far first place is, so the choice means something. */
@@ -984,12 +986,7 @@ export class TrustClient {
     if (step === 'pick' && this.role() === 'star') {
       if (Number.isInteger(n) && n >= 1 && n <= this.contestants.length) {
         e.preventDefault();
-        this.pickSel = n - 1;
-        sfx.click();
-        this.renderSheet(true);
-      } else if (e.key === 'Enter' && this.pickSel != null) {
-        e.preventDefault();
-        this.pick(this.pickSel);
+        this.pickEl?.querySelectorAll('.fp-cell:not(.off)')[n - 1]?.click();
       }
     } else if (step === 'decide') {
       if (n === 1 || n === 2) {
@@ -1028,6 +1025,46 @@ export class TrustClient {
 
   unmountHud() {
     this.hud = null;
+    this.pickEl = null;
+    this.pickSig = null;
+  }
+
+  /**
+   * Brennan's pick: the whole phone becomes big faces. One tap picks. Shown
+   * only while it's his turn to pick; gone the moment the step moves on.
+   */
+  paintPicker(on) {
+    const e = this.hud;
+    if (!e) return;
+    e.hud.classList.toggle('tr-picking', Boolean(on));
+    if (!on) {
+      this.pickEl?.remove();
+      this.pickEl = null;
+      this.pickSig = null;
+      e.pickTime = null;
+      return;
+    }
+    const pc = this.app.device === 'pc';
+    const sig = JSON.stringify([this.contestants, this.facts || null, this.stake || 0, pc]);
+    if (this.pickEl && sig === this.pickSig) return;
+    this.pickEl?.remove();
+    this.pickSig = sig;
+    const time = h('span', { class: 'chip fp-time display' });
+    const bribes = (n) => (n === 1 ? 'a bribe' : `${n} bribes`);
+    this.pickEl = facePicker(this.app, {
+      tone: 'trust',
+      eyebrow: `${fmt(this.stake || 0)} points on the line`,
+      title: 'WHO DO YOU TRUST?',
+      sub: 'Tap a face. They might help you… or rob you.',
+      corner: time,
+      people: this.contestants.map((id, i) => {
+        const f = this.facts?.[id];
+        return { id, key: pc && i < 9 ? String(i + 1) : null, tag: f?.paid ? `Took ${bribes(f.paid)}` : f?.rejected ? `Said no${f.rejected > 1 ? ` ×${f.rejected}` : ''}` : null, tone: f?.paid ? 'bad' : f?.rejected ? 'good' : null };
+      }),
+      onPick: (id) => this.pick(this.contestants.indexOf(id)),
+    });
+    e.pickTime = time;
+    e.hud.appendChild(this.pickEl);
   }
 
   /** Where the finale's coach points, or null when nothing is owed. */
@@ -1037,7 +1074,7 @@ export class TrustClient {
     const step = this.step();
     const role = this.role();
     const q = (s) => e.main.querySelector(s);
-    if (step === 'pick' && role === 'star') return this.pickSel == null ? q('.tr-cand') : q('.tr-sticky .btn');
+    if (step === 'pick' && role === 'star') return this.pickEl?.querySelector('.fp-cell:not(.off)') || null;
     if (step !== 'decide' || role === 'watch') return null;
     return role === 'jury' || this.sel == null ? q('.tr-opts') : q('.tr-lock');
   }
@@ -1194,28 +1231,6 @@ export class TrustClient {
     } else if (step === 'pick') {
       if (role === 'star') {
         kids.push(...this.instr(`${fmt(stake)} points on the line`, 'PICK WHO YOU TRUST', null, 'gold'));
-        const list = h('div', { class: 'tr-cands' + (this.contestants.length > 7 ? ' many' : '') });
-        this.contestants.forEach((id, i) => {
-          const fct = this.facts?.[id];
-          const b = h(
-            'button',
-            { class: 'tr-cand' + (this.pickSel === i ? ' sel' : ''), type: 'button', 'aria-pressed': this.pickSel === i ? 'true' : 'false' },
-            this.app.device === 'pc' && i < 9 ? h('span', { class: 'to-k', text: String(i + 1) }) : null,
-            this.portrait(id, 40),
-            h('span', { class: 'tc-txt' }, h('span', { class: 'tc-name', text: this.app.name(id) }), h('span', { class: 'tc-meta', text: this.rankLine(id) })),
-            h('span', { class: 'tc-fact' + (fct?.paid ? ' bad' : fct?.rejected ? ' good' : ''), text: this.factShort(id) }),
-          );
-          b.addEventListener('click', () => {
-            this.pickSel = i;
-            sfx.click();
-            haptic(8);
-            this.renderSheet(true);
-          });
-          list.appendChild(b);
-        });
-        kids.push(list);
-        const who = this.pickSel != null ? this.app.name(this.contestants[this.pickSel]) : null;
-        kids.push(h('div', { class: 'tr-sticky' }, btn(who ? `PICK ${who.toUpperCase()}` : 'TAP A NAME', { variant: who ? 'lime' : 'ink', big: true, block: true, disabled: who ? null : '', onClick: () => this.pick(this.pickSel) })));
       } else {
         kids.push(...this.instr('The Trust Account', `WAIT FOR ${SU}…`, role === 'watch' ? `${S} is picking who to trust.` : `${S} is picking one of you. Yell “PICK ME!”`));
         kids.push(h('p', { class: 'tr-gridcap', text: `Who gets what · ${fmt(stake)} at stake` }));
@@ -1251,6 +1266,7 @@ export class TrustClient {
       }
     }
     e.main.replaceChildren(...kids.filter(Boolean));
+    this.paintPicker(!this.reveal && step === 'pick' && role === 'star');
     requestAnimationFrame(() => this.fitCamera());
   }
 
@@ -1328,6 +1344,10 @@ export class TrustClient {
     const left = s && s.ends ? Math.max(0, (s.ends - serverNow()) / 1000) : 0;
     const live = step === 'pick' || step === 'decide';
     setText(e.time, live ? clock(left) : '★');
+    if (e.pickTime) {
+      setText(e.pickTime, clock(left));
+      e.pickTime.classList.toggle('urgent', left > 0 && left <= 5);
+    }
     e.time.classList.toggle('urgent', live && left > 0 && left <= 5);
     setText(e.stake, `${fmt(this.stake || 0)} AT STAKE`);
     // the last five seconds tick on the big screen, and buzz whoever still has to act

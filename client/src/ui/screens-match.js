@@ -12,6 +12,7 @@ import { TEACH } from '../../../shared/teach.js';
 import { fmtPoints } from '../../../shared/scoring.js';
 import { practiceFor } from '../games/index.js';
 import { alibiSummary } from '../games/stack.js';
+import { facePicker } from './facepick.js';
 
 const fmt = fmtPoints;
 const signed = (n) => (n < 0 ? `−${fmt(-n)}` : n > 0 ? `+${fmt(n)}` : '0');
@@ -335,7 +336,6 @@ export function producerScreen(app) {
   const timer = timerRing();
   const el = h('section', { class: 'producer' }, bar.el);
   let mode = null;
-  let picked = null;
   let tier = null;
   let pledge = null;
   const body = h('div', { class: 'prod-body', 'data-occlude': '' });
@@ -350,42 +350,31 @@ export function producerScreen(app) {
     }
     const offer = pv.offers.find((o) => o.tier === tier) || pv.offers[0];
     tier = offer.tier;
-    const affordable = pv.tokens - pv.reserved >= offer.cost;
-    const off = Object.entries(pv.offLimits || {});
-    const people = h(
-      'div',
-      { class: 'target-grid small' },
-      ...pv.eligible.map((id) => {
-        const b = h('button', { class: 'target' + (picked === id ? ' on' : ''), 'aria-pressed': String(picked === id) }, face(app, id, 44), h('span', { text: app.name(id) }));
-        b.addEventListener('click', () => {
-          picked = id;
-          sfx.click();
-          paintStar();
-        });
-        return b;
-      }),
-      ...off.map(([id, why]) => h('div', { class: 'target off', 'aria-disabled': 'true' }, face(app, id, 44, 'smug'), h('span', { text: app.name(id) }), h('small', { class: 'target-why', text: why }))),
-    );
+    const left = pv.tokens - pv.reserved;
+    const affordable = left >= offer.cost;
+    const skip = h('button', { class: 'skip-pill', type: 'button', text: 'No deal', onclick: () => send({ t: 'producer', a: 'pass' }) });
+    const people = [
+      ...pv.eligible.map((id) => ({ id, off: affordable ? null : 'Out of bribes' })),
+      ...Object.entries(pv.offLimits || {}).map(([id, why]) => ({ id, off: { 'Already on your payroll': 'On payroll', 'Bribed last round': 'Just bribed', 'No partner to betray': 'No partner' }[why] || why })),
+    ];
     body.replaceChildren(
-      h(
-        'div',
-        { class: 'booth sheet' },
-        h('div', { class: 'pick-head' }, h('div', {}, h('p', { class: 'eyebrow gold', text: 'SECRET · HIDE YOUR PHONE' }), h('h2', { class: 'h-m', text: 'Bribe someone to mess up?' })), h('div', { class: 'head-r' }, timer.el, h('button', { class: 'skip-pill', type: 'button', text: 'No deal', onclick: () => send({ t: 'producer', a: 'pass' }) }))),
-        h('div', { class: 'tokens-row' }, h('span', { class: 'muted', text: `${pv.tokens - pv.reserved} bribe${pv.tokens - pv.reserved === 1 ? '' : 's'} left` }), ...Array.from({ length: PRODUCER.startTokens }, (_, i) => h('span', { class: 'tok big' + (i < pv.tokens - pv.reserved ? ' on' : '') }))),
-        h(
+      facePicker(app, {
+        tone: 'gold',
+        eyebrow: 'Secret · hide your phone',
+        title: 'WHO DO YOU BRIBE?',
+        corner: h('div', { class: 'fp-corner-in' }, timer.el, skip),
+        extra: h(
           'div',
-          { class: 'deal-card' },
-          h('div', { class: 'deal-amt display', text: `${fmt(offer.reward)}` }),
-          h('div', {}, h('p', { class: 'deal-short display', text: offer.short }), h('p', { class: 'deal-txt', text: offer.text }), h('p', { class: 'deal-cost', text: `Paid by the show if they pull it off. Costs you ${offer.cost} bribe${offer.cost > 1 ? 's' : ''}, not points.` })),
+          { class: 'fp-deal' },
+          h('span', { class: 'fp-deal-amt' }, h('small', { text: 'They get' }), h('b', { class: 'display', text: `+${fmt(offer.reward)}` })),
+          h('span', { class: 'fp-deal-txt' }, h('b', { class: 'display', text: offer.short }), h('small', { text: `${offer.text} Costs ${offer.cost} of your ${left} bribe${left === 1 ? '' : 's'}.` })),
         ),
-        h('p', { class: 'eyebrow', text: 'Who do you corrupt?' }),
         people,
-        h(
-          'div',
-          { class: 'booth-actions' },
-          btn(picked ? `OFFER IT TO ${app.name(picked).toUpperCase()}` : 'TAP A FACE FIRST', { variant: picked ? 'gold' : 'ink', block: true, disabled: !picked || !affordable, onClick: () => { send({ t: 'producer', a: 'offer', target: picked, tier }); sfx.cash(); } }),
-        ),
-      ),
+        onPick: (id) => {
+          send({ t: 'producer', a: 'offer', target: id, tier });
+          sfx.cash();
+        },
+      }),
     );
   }
 
@@ -405,7 +394,7 @@ export function producerScreen(app) {
       bar.update();
       timer.update(app);
       if (app.isStar) {
-        const sig = JSON.stringify([app.s.producer, picked, tier]);
+        const sig = JSON.stringify([app.s.producer, tier]);
         if (sig !== mode) {
           mode = sig;
           paintStar();
@@ -415,6 +404,40 @@ export function producerScreen(app) {
   };
 }
 
+/**
+ * The secret offer takes over the whole phone. Everyone who did NOT get one sees
+ * a decoy with the same layout, colours, timer and two buttons, at the same
+ * moment, so from across the room you can't tell who got it.
+ */
+function secretCard(app, timer, o) {
+  const actions = h('div', { class: 'sec-actions' });
+  const paint = (done) => {
+    if (done) actions.replaceChildren(h('p', { class: 'sec-done display', text: done }));
+    else
+      actions.replaceChildren(
+        btn(o.yes, { variant: 'gold', big: true, block: true, cls: 'sec-yes', onClick: () => o.onYes(paint) }),
+        btn(o.no, { variant: 'ink', big: true, block: true, cls: 'sec-no', onClick: () => o.onNo(paint) }),
+      );
+  };
+  paint(o.done);
+  return h(
+    'div',
+    { class: 'secret glitch-in' + (o.decoy ? ' decoy' : ''), role: 'dialog', 'aria-label': 'Secret offer' },
+    h('div', { class: 'sec-tape', 'aria-hidden': 'true' }),
+    h('div', { class: 'sec-top' }, h('div', {}, h('p', { class: 'sec-title display', text: '📩 SECRET OFFER' }), h('p', { class: 'sec-hide', text: 'HIDE YOUR SCREEN' })), h('div', { class: 'sec-timer' }, timer.el)),
+    h(
+      'div',
+      { class: 'sec-mid' },
+      h('p', { class: 'sec-amt display', text: o.amt }),
+      h('p', { class: 'sec-if', text: o.decoy ? 'POINTS FOR YOU. INSTEAD:' : 'POINTS IF YOU…' }),
+      h('h2', { class: 'sec-short display', text: o.short }),
+      h('p', { class: 'sec-txt', text: o.text }),
+      h('p', { class: 'sec-fine', text: o.fine }),
+    ),
+    actions,
+  );
+}
+
 export function offerScreen(app) {
   const bar = matchBar(app);
   const timer = timerRing();
@@ -422,7 +445,6 @@ export function offerScreen(app) {
   const body = h('div', { class: 'prod-body', 'data-occlude': '' });
   el.appendChild(body);
   let mode = null;
-  let pledge = null;
   return {
     el,
     update() {
@@ -431,54 +453,64 @@ export function offerScreen(app) {
       const s = app.s;
       if (s.offer) {
         if (mode !== 'offer:' + s.offer.status) {
+          const first = mode == null;
           mode = 'offer:' + s.offer.status;
           const o = s.offer;
-          const decided = o.status !== 'offered';
-          body.replaceChildren(
-            h(
-              'div',
-              { class: 'offer-card glitch-in' },
-              h('p', { class: 'offer-eyebrow', text: 'PRIVATE OFFER · ONLY YOU CAN SEE THIS' }),
-              h('h2', { class: 'offer-amt display', text: `${fmt(o.reward)} POINTS.` }),
-              h('h3', { class: 'offer-short display', text: o.short }),
-              h('p', { class: 'offer-txt', text: o.text }),
-              o.flavor ? h('p', { class: 'offer-flavor', text: o.flavor }) : null,
-              h('p', { class: 'offer-fine', text: `${app.starName}'s idea, the show's money. Paid only if you really do it. Your normal points still count.` }),
-              decided
-                ? h('p', { class: 'offer-done display', text: o.status === 'accepted' ? 'DEAL. ACT NATURAL.' : 'DECLINED.' })
-                : h('div', { class: 'offer-actions' }, btn('TAKE THE DEAL', { variant: 'gold', big: true, block: true, onClick: () => { send({ t: 'offer', accept: true }); sfx.cash(); haptic(30); } }), btn('NO THANKS', { variant: 'ink', block: true, onClick: () => { send({ t: 'offer', accept: false }); sfx.click(); } })),
-              h('div', { class: 'offer-timer' }, timer.el),
-            ),
-          );
+          const done = o.status === 'offered' ? null : o.status === 'accepted' ? 'DEAL. ACT NATURAL.' : 'DECLINED. HOW NOBLE.';
+          // once decided, the card stays put (no second glitch-in from across the room)
+          const card = secretCard(app, timer, {
+            amt: `+${fmt(o.reward)}`,
+            short: o.short,
+            text: o.text,
+            fine: o.flavor || `${app.starName}'s idea. The show pays, only if you really do it.`,
+            yes: 'YES, DEAL',
+            no: 'NO WAY',
+            done,
+            onYes: (paint) => {
+              send({ t: 'offer', accept: true });
+              sfx.cash();
+              haptic(30);
+              paint('DEAL. ACT NATURAL.');
+            },
+            onNo: (paint) => {
+              send({ t: 'offer', accept: false });
+              sfx.click();
+              paint('DECLINED. HOW NOBLE.');
+            },
+          });
+          if (!first) card.classList.remove('glitch-in');
+          body.replaceChildren(card);
         }
       } else if (app.isStar && s.myOffer) {
         if (mode !== 'star:' + s.myOffer.status) {
           mode = 'star:' + s.myOffer.status;
           body.replaceChildren(h('div', { class: 'booth sheet' }, h('p', { class: 'eyebrow gold', text: 'Producer booth' }), h('h2', { class: 'h-m', text: s.myOffer.status === 'waiting' ? `Waiting on ${app.name(s.myOffer.recipientId)}…` : s.myOffer.status === 'accepted' ? `${app.name(s.myOffer.recipientId)} took the deal.` : `${app.name(s.myOffer.recipientId)} said no.` }), h('p', { class: 'muted', text: 'Keep a straight face.' })));
         }
-      } else {
-        // Everyone else gets a decoy that looks like the real thing from
-        // across the room, so nobody can spot who was bribed by their screen.
-        if (mode !== 'decoy') {
-          mode = 'decoy';
-          pledge = pledgeBlock(app);
-          let shifty = 0;
-          const shiftyLines = ['Good. Very shifty.', 'Too shifty. Dial it back.', 'Now look at someone else.', 'Perfect. Nobody suspects you.'];
-          const note = h('p', { class: 'offer-fine', text: 'No deal for you this time. Somebody else got one.' });
-          body.replaceChildren(
-            h(
-              'div',
-              { class: 'offer-card decoy glitch-in' },
-              h('p', { class: 'offer-eyebrow', text: 'PRIVATE OFFER · ONLY YOU CAN SEE THIS' }),
-              h('h2', { class: 'offer-amt display', text: 'NOTHING.' }),
-              h('h3', { class: 'offer-short display', text: 'LOOK SHIFTY ANYWAY' }),
-              note,
-              h('div', { class: 'offer-actions' }, btn('LOOK SHIFTY', { variant: 'gold', big: true, block: true, onClick: () => { sfx.squeak(); haptic(12); setText(note, shiftyLines[shifty++ % shiftyLines.length]); } })),
-              pledge,
-              h('div', { class: 'offer-timer' }, timer.el),
-            ),
-          );
-        } else pledge?.paint?.();
+      } else if (mode !== 'decoy') {
+        mode = 'decoy';
+        const lines = ['PERFECT. NOBODY SUSPECTS YOU.', 'VERY CONVINCING. TOO CONVINCING.', 'NOW STARE AT SOMEONE ELSE.'];
+        let k = 0;
+        body.replaceChildren(
+          secretCard(app, timer, {
+            decoy: true,
+            amt: '+0',
+            short: 'LOOK SHIFTY ANYWAY',
+            text: 'No offer for you. Somebody else got one. Act like it was you.',
+            fine: 'Same screen as the real one, so nobody can tell.',
+            yes: 'LOOK GUILTY',
+            no: 'LOOK INNOCENT',
+            onYes: (paint) => {
+              sfx.squeak();
+              haptic(12);
+              paint(lines[k++ % lines.length]);
+            },
+            onNo: (paint) => {
+              sfx.squeak();
+              haptic(12);
+              paint(lines[k++ % lines.length]);
+            },
+          }),
+        );
       }
     },
   };
@@ -723,6 +755,12 @@ export function resultsScreen(app) {
     }, t0 + 1800);
   }
   if (r.deal?.status === 'paid' && r.deal.recipientId === s.you) setTimeout(() => sfx.cash(), t0 + 1100);
+  // speech bubbles over whoever the receipts are about, once the stamps are gone
+  const bubbles = dealBubbles(app, r);
+  if (bubbles)
+    setTimeout(() => {
+      if (el.isConnected) app.stage.setBubbles?.(bubbles, 9000, () => el.isConnected);
+    }, t0 + 500);
   // dead last gets the trombone, on their own phone and on the big screen
   const lastIds = r.game !== 'trust' && r.rows.length > 2 ? r.rows.filter((x) => x.rank === lastRank && x.valid).flatMap((x) => x.ids) : [];
   if (lastIds.length && lastRank > 1) {
@@ -841,6 +879,33 @@ function winnerStamp(app, r, delay = 0) {
 }
 
 const RECEIPT_MS = 3000;
+
+/**
+ * At most three short first-person bubbles for the stage: the secret deal first
+ * (only what the receipts already made public), then whoever the receipts roast
+ * or praise. Same lines on every screen.
+ */
+function dealBubbles(app, r) {
+  const out = {};
+  const seed = (r.receipts || []).reduce((n, x) => n + (x.text?.length || 0), 0);
+  const add = (id, text, tone = '') => {
+    if (!id || out[id] || Object.keys(out).length >= 3 || !app.player(id)) return;
+    out[id] = [text, tone];
+  };
+  const one = (arr, k = 0) => arr[(seed + k) % arr.length];
+  const d = r.deal;
+  if (d?.status === 'paid') add(d.recipientId, 'I TOOK THE MONEY 💰', 'bad');
+  else if (d?.status === 'rejected') add(d.recipientId, 'I SAID NO 😇', 'good');
+  else if (d?.status === 'unfulfilled') add(d.recipientId, 'I FORGOT TO DO IT', 'meh');
+  (r.receipts || []).forEach((rc, i) => {
+    const ids = rc.ids || [];
+    if (rc.kind === 'betrayal') ids.slice(1).forEach((id) => add(id, one(['WAIT, WHAT?!', 'I TRUSTED YOU!'], i), 'hot'));
+    else if (rc.kind === 'loyal') add(ids[0], 'I SAID NO 😇', 'good');
+    else if (rc.kind === 'praise') add(ids[0], /never|not one|zero/i.test(rc.text || '') ? 'NEVER CAUGHT 😎' : one(['NAILED IT', 'TOO EASY', 'I’M A NATURAL'], i), 'good');
+    else if (rc.kind === 'roast') add(ids[0], one(['NOT MY FAULT', 'I MEANT TO DO THAT', 'NO COMMENT'], i));
+  });
+  return Object.keys(out).length ? out : null;
+}
 
 /** A paid bribe is the best moment of the night: it gets the whole screen. */
 function receiptStamp(app, r) {

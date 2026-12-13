@@ -530,6 +530,7 @@ export class StageScene extends BaseScene {
     this.lookNow.lerp(this.camT.look, camK);
     this.camera.position.x += Math.sin(this.t * 0.25) * 0.004;
     this.camera.lookAt(this.lookNow);
+    if (this.bubbleAlive && !this.bubbleAlive()) this.setBubbles(null);
     this.labels.update(this.camera);
   }
 
@@ -537,6 +538,18 @@ export class StageScene extends BaseScene {
   tagText(p) {
     const t = this.pointTags && performance.now() < this.pointTagsUntil ? this.pointTags[p.id] : null;
     return t ? `${p.name} ${t}` : p.name;
+  }
+
+  /**
+   * Results: up to three short speech bubbles ("I TOOK THE MONEY") over the
+   * people this round's receipts are about. Gone after ms, or as soon as
+   * alive() says the results screen has left.
+   */
+  setBubbles(map, ms = 9000, alive = null) {
+    this.bubbleAlive = alive;
+    for (const [id] of this.cast) this.labels.setBubble(id, map?.[id]?.[0] || null, map?.[id]?.[1] || '');
+    clearTimeout(this.bubblesT);
+    if (map) this.bubblesT = setTimeout(() => this.setBubbles(null), ms);
   }
 
   /** Results: everyone's points ride above their head for a while. */

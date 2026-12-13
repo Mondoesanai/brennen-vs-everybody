@@ -210,19 +210,24 @@ async function playRound(r, { shots = true } = {}) {
     await wait(500);
     if (shots) await shot(bren, `${game}-producer`);
     if (shots) await shot(clients[2], `${game}-break`); // what everyone else sees meanwhile
-    // Brisa when she can be bribed, else anyone who can (off-limits cards are greyed and unclickable)
-    let target = bren.page.locator('.target:not(.off)').filter({ hasText: 'Brisa' });
-    if (!(await target.count())) target = bren.page.locator('button.target:not(.off)');
+    // Brisa when she can be bribed, else anyone who can (off-limits faces are greyed and unclickable).
+    // One tap on a face sends the offer.
+    let target = bren.page.locator('button.fp-cell').filter({ hasText: 'Brisa' });
+    if (!(await target.count())) target = bren.page.locator('button.fp-cell');
     if (await target.count()) {
-      const who = ((await target.first().textContent().catch(() => '')) || '').trim();
+      const who = ((await target.first().locator('.fp-name').textContent().catch(() => '')) || '').trim();
       await target.first().click().catch(() => {});
-      await click(bren, /OFFER IT TO/, { timeout: 3000 });
       ph = await waitFor(host, ['offer', 'reveal', 'countdown', 'play', 'equip'], 15000);
       if (ph === 'offer') {
         const rcpt = clients.find((c) => c.label && who.startsWith(c.label)) || clients.find((c) => c.label === 'Brisa');
         await wait(600);
-        if (shots) await shot(rcpt, `${game}-offer`);
-        await click(rcpt, 'TAKE THE DEAL', { timeout: 3000 });
+        if (shots) {
+          await shot(rcpt, `${game}-offer`);
+          // the decoy everyone else sees at the same moment: must look the same from across the room
+          const other = clients.find((c) => c !== rcpt && c !== bren && c.kind === 'phone');
+          if (other) await shot(other, `${game}-offer-decoy`);
+        }
+        await click(rcpt, 'YES, DEAL', { timeout: 3000 });
       }
     } else {
       await click(bren, 'NO DEAL', { timeout: 3000 });

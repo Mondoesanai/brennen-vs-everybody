@@ -59,6 +59,26 @@ export class Labels {
     it.w = 0;
   }
 
+  /** A short speech bubble riding above the name tag (null clears it). */
+  setBubble(id, text, tone = '') {
+    const it = this.items.get(id);
+    if (!it) return;
+    const want = text ? `${tone}|${text}` : null;
+    if (it.bubble === want) return;
+    it.bubble = want;
+    let b = it.el.querySelector('.tag-bubble');
+    if (!text) b?.remove();
+    else {
+      if (!b) {
+        b = document.createElement('span');
+        it.el.prepend(b);
+      }
+      b.className = `tag-bubble${tone ? ' ' + tone : ''}`;
+      b.textContent = text;
+    }
+    it.w = 0;
+  }
+
   remove(id) {
     const it = this.items.get(id);
     if (it) {
@@ -103,6 +123,7 @@ export class Labels {
       if (!it.w) {
         it.w = it.el.offsetWidth || 60;
         it.h = it.el.offsetHeight || 22;
+        it.nh = it.bubble ? it.el.querySelector('.tag-name')?.offsetHeight || 22 : it.h;
       }
       placed.push({ it, x, y, depth: _v.z });
     }
@@ -125,7 +146,7 @@ export class Labels {
         }
       }
       boxes.push({ x, y, hw, h: p.it.h });
-      const blocked = y - p.it.h < clip.top || x > w - clip.right || y > h - clip.bottom;
+      const blocked = y - (p.it.nh || p.it.h) < clip.top || x > w - clip.right || y > h - clip.bottom;
       p.it.el.style.opacity = blocked ? '0' : dim ? '0.28' : '1';
       p.it.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`;
     }

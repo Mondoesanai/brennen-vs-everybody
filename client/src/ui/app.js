@@ -225,7 +225,8 @@ export class App {
     if (name === 'countdown') this.showJob();
     else if (name === 'play') this.hideJob(this.jobEl?.classList.contains('on') ? 1200 : 0); // it had the whole countdown; get out of the way fast
     else this.hideJob(0);
-    if (name === 'offer' && s.offer) {
+    // every phone but the star's buzzes, real offer or decoy: the buzz can't give anyone away
+    if (name === 'offer' && !this.tv && !this.isStar) {
       sfx.glitch();
       haptic([20, 40, 20]);
     }
